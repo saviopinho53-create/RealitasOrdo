@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BANCO DE DADOS — ORDEM PARANORMAL (LIVRO BASE + SOBREVIVENDO AO HORROR)
+   ORDO REALITAS // BANCO DE DADOS (LIVRO BASE + SOBREVIVENDO AO HORROR)
    ========================================================================== */
 
 window.ORDEM_DATA = {
@@ -143,31 +143,27 @@ window.ORDEM_DATA = {
         { nome: "Esotérico", fonte: "Sobrevivendo ao Horror", descricao: "Sensibilidade inicial ao Outro Lado." }
       ]
     }
-  }
-   },
+  },
 
   equipamentos: [
-    { nome: "Faca", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d4", critico: "19", alcance: "Curto", tipoDano: "Corte" },
-    { nome: "Bastão", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d6", critico: "x2", alcance: "Adjacente", tipoDano: "Impacto" },
-    { nome: "Machete", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d6", critico: "19", alcance: "Adjacente", tipoDano: "Corte" },
-    { nome: "Revólver", tipo: "Arma Simples", categoria: 1, espacos: 1, dano: "1d6", critico: "19/x2", alcance: "Curto", tipoDano: "Balístico" },
-    { nome: "Arco", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d6", critico: "x3", alcance: "Médio", tipoDano: "Perfuração" },
-    { nome: "Katana", tipo: "Arma Tática", categoria: 1, espacos: 1, dano: "1d10", critico: "19", alcance: "Adjacente", tipoDano: "Corte" },
-    { nome: "Machado", tipo: "Arma Tática", categoria: 1, espacos: 1, dano: "1d8", critico: "x3", alcance: "Adjacente", tipoDano: "Corte" },
-    { nome: "Acha", tipo: "Arma Tática", categoria: 1, espacos: 2, dano: "1d12", critico: "x3", alcance: "Adjacente", tipoDano: "Corte" },
-    { nome: "Pistola", tipo: "Arma Tática", categoria: 1, espacos: 1, dano: "1d12", critico: "18/x2", alcance: "Curto", tipoDano: "Balístico" },
-    { nome: "Espingarda", tipo: "Arma Tática", categoria: 1, espacos: 2, dano: "4d6", critico: "x3", alcance: "Curto", tipoDano: "Balístico" },
-    { nome: "Submetralhadora", tipo: "Arma Tática", categoria: 1, espacos: 2, dano: "2d6", critico: "19/x2", alcance: "Curto", tipoDano: "Balístico" },
-    { nome: "Fuzil de Assalto", tipo: "Arma Tática", categoria: 2, espacos: 2, dano: "2d10", critico: "19/x3", alcance: "Médio", tipoDano: "Balístico" },
-    { nome: "Fuzil de Precisão", tipo: "Arma Tática", categoria: 2, espacos: 2, dano: "2d10", critico: "19/x3", alcance: "Longo", tipoDano: "Balístico" },
-    { nome: "Proteção Leve", tipo: "Proteção", categoria: 1, espacos: 2, bonusDefesa: 5 },
-    { nome: "Proteção Pesada", tipo: "Proteção", categoria: 2, espacos: 5, bonusDefesa: 10 },
-    { nome: "Escudo", tipo: "Proteção", categoria: 1, espacos: 2, bonusDefesa: 2 },
+    { nome: "Faca", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d4", critico: "19", alcance: "Curto" },
+    { nome: "Bastão", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d6", critico: "x2", alcance: "Adjacente" },
+    { nome: "Machete", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d6", critico: "19", alcance: "Adjacente" },
+    { nome: "Revólver", tipo: "Arma Simples", categoria: 1, espacos: 1, dano: "1d6", critico: "19/x2", alcance: "Curto" },
+    { nome: "Arco", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d6", critico: "x3", alcance: "Médio" },
+    { nome: "Katana", tipo: "Arma Tática", categoria: 1, espacos: 1, dano: "1d10", critico: "19", alcance: "Adjacente" },
+    { nome: "Machado", tipo: "Arma Tática", categoria: 1, espacos: 1, dano: "1d8", critico: "x3", alcance: "Adjacente" },
+    { nome: "Acha", tipo: "Arma Tática", categoria: 1, espacos: 2, dano: "1d12", critico: "x3", alcance: "Adjacente" },
+    { nome: "Pistola", tipo: "Arma Tática", categoria: 1, espacos: 1, dano: "1d12", critico: "18/x2", alcance: "Curto" },
+    { nome: "Espingarda", tipo: "Arma Tática", categoria: 1, espacos: 2, dano: "4d6", critico: "x3", alcance: "Curto" },
+    { nome: "Submetralhadora", tipo: "Arma Tática", categoria: 1, espacos: 2, dano: "2d6", critico: "19/x2", alcance: "Curto" },
+    { nome: "Fuzil de Assalto", tipo: "Arma Tática", categoria: 2, espacos: 2, dano: "2d10", critico: "19/x3", alcance: "Médio" },
+    { nome: "Proteção Leve", tipo: "Proteção", categoria: 1, espacos: 2 },
+    { nome: "Proteção Pesada", tipo: "Proteção", categoria: 2, espacos: 5 },
+    { nome: "Escudo", tipo: "Proteção", categoria: 1, espacos: 2 },
     { nome: "Munição Curta", tipo: "Munição", categoria: 0, espacos: 1 },
     { nome: "Munição Longa", tipo: "Munição", categoria: 1, espacos: 1 },
-    { nome: "Cartuchos (Espingarda)", tipo: "Munição", categoria: 1, espacos: 1 },
     { nome: "Kit de Perícia", tipo: "Item Geral", categoria: 0, espacos: 1 },
-    { nome: "Amuleto Sagrado", tipo: "Item Paranormal", categoria: 1, espacos: 1 },
     { nome: "Componentes Ritualísticos", tipo: "Item Paranormal", categoria: 0, espacos: 1 }
   ],
 
