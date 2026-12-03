@@ -1347,11 +1347,21 @@
     });
   }
 
-  function renderGroupedRitualsHtml(ritualNames) {
+  function getBaseRitualCost(circle, agent) {
+    let cost = Math.max(1, Number(circle || 1));
+    if (agent?.classId === "ocultista" && (agent.pickedPowers || []).some((p) => p.includes("Tatuagem Ritualística"))) {
+      cost = Math.max(1, cost - 1);
+    }
+    return cost;
+  }
+
+  function renderGroupedRitualsHtml(ritualNames, agent) {
     if (!ritualNames || ritualNames.length === 0) {
       return "<p class='section-sub'>Nenhum ritual adicionado.</p>";
     }
 
+    const isNoSan = agent?.ruleMode === "no_sanity";
+    const resLabel = isNoSan ? "PD" : "PE";
     const elementOrder = ["Sangue", "Morte", "Conhecimento", "Energia", "Medo"];
     const elementColors = {
       Sangue: "#f43f5e",
@@ -1384,10 +1394,11 @@
           .map((c) => {
             const items = byElement.filter((r) => Number(r.circle) === c);
             if (items.length === 0) return "";
+            const baseCost = getBaseRitualCost(c, agent);
             return `
               <div style="margin-top:10px;">
                 <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.08em;color:var(--ink-secondary);margin-bottom:6px;">
-                  ${c}º CÍRCULO
+                  ${c}º CÍRCULO (BASE ${baseCost} ${resLabel})
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   ${items.map((rObj) => `
@@ -1396,7 +1407,22 @@
                         <strong>${escapeHtml(rObj.name)}</strong>
                         <span class="badge-src">${escapeHtml(rObj.exec || "Padrão")} · ${escapeHtml(rObj.range || "—")} · ${escapeHtml(rObj.duration || "—")}</span>
                       </div>
-                      <p style="margin:5px 0 0;font-size:12px;color:var(--ink-secondary);">${escapeHtml(rObj.desc || "")}</p>
+                      <p style="margin:5px 0 10px;font-size:12px;color:var(--ink-secondary);">${escapeHtml(rObj.desc || "")}</p>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                        <button type="button" class="primary-action sm cast-ritual-btn" data-rname="${escapeAttr(rObj.name)}" data-cost="${baseCost}" data-extra="0">
+                          Conjurar (${baseCost} ${resLabel})
+                        </button>
+                        <button type="button" class="ghost-btn sm cast-ritual-btn" data-rname="${escapeAttr(rObj.name)}" data-cost="${baseCost}" data-extra="2">
+                          Discente (+2 ${resLabel})
+                        </button>
+                        <button type="button" class="ghost-btn sm cast-ritual-btn" data-rname="${escapeAttr(rObj.name)}" data-cost="${baseCost}" data-extra="5">
+                          Verdadeiro (+5 ${resLabel})
+                        </button>
+                        <input type="number" min="0" value="${baseCost}" class="vital-current-input custom-ritual-cost" data-rname="${escapeAttr(rObj.name)}" style="width:58px;font-size:12px;padding:4px 6px;" title="Custo personalizado em ${resLabel}" />
+                        <button type="button" class="ghost-btn sm cast-custom-ritual-btn" data-rname="${escapeAttr(rObj.name)}">
+                          Gastar ${resLabel}
+                        </button>
+                      </div>
                     </div>
                   `).join("")}
                 </div>
@@ -1418,6 +1444,30 @@
         `;
       })
       .join("");
+  }
+
+  async function spendAgentEffort(agent, cost, sourceLabel) {
+    const amount = Math.max(0, Number(cost || 0));
+    const isNoSan = agent.ruleMode === "no_sanity";
+    const d = computeDerivedStats(agent);
+
+    if (isNoSan) {
+      const cur = agent.currentPd ?? d.maxPd;
+      agent.currentPd = Math.max(0, cur - amount);
+    } else {
+      const cur = agent.currentPe ?? d.maxPe;
+      agent.currentPe = Math.max(0, cur - amount);
+    }
+
+    state.diceLog.unshift({
+      title: `Ritual: ${sourceLabel}`,
+      total: `-${amount} ${isNoSan ? "PD" : "PE"}`,
+      detail: `Restante: ${isNoSan ? `${agent.currentPd}/${d.maxPd} PD` : `${agent.currentPe}/${d.maxPe} PE`}`
+    });
+    if (state.diceLog.length > 25) state.diceLog.pop();
+
+    await persistAgentMutation(agent);
+    renderActiveSheet();
   }
 
   function renderSheetTabContent(agent) {
@@ -1565,7 +1615,7 @@
               </select>
               <button type="button" class="primary-action sm" id="sheetAddRitualBtn">+ Aprender</button>
             </div>
-            ${renderGroupedRitualsHtml(agent.pickedRituals)}
+            ${renderGroupedRitualsHtml(agent.pickedRituals, agent)}
           </div>
         </div>
       `;
@@ -1577,6 +1627,24 @@
           await persistAgentMutation(agent);
           renderActiveSheet();
         }
+      });
+
+      wrap.querySelectorAll(".cast-ritual-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const rName = btn.dataset.rname;
+          const totalCost = Number(btn.dataset.cost || 0) + Number(btn.dataset.extra || 0);
+          const modeTag = Number(btn.dataset.extra) === 2 ? " (Discente)" : Number(btn.dataset.extra) === 5 ? " (Verdadeiro)" : "";
+          await spendAgentEffort(agent, totalCost, `${rName}${modeTag}`);
+        });
+      });
+
+      wrap.querySelectorAll(".cast-custom-ritual-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const rName = btn.dataset.rname;
+          const inputEl = wrap.querySelector(`.custom-ritual-cost[data-rname="${CSS.escape(rName)}"]`);
+          const customCost = Number(inputEl?.value || 0);
+          await spendAgentEffort(agent, customCost, `${rName} (Custom)`);
+        });
       });
     } else if (state.sheetTab === "gear") {
       wrap.innerHTML = `
