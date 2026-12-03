@@ -217,13 +217,30 @@
     };
   }
 
+  function normalizeWeaponEntry(wEntry) {
+    if (typeof wEntry === "string") return { name: wEntry, mods: [], curses: [] };
+    return {
+      name: wEntry?.name || "",
+      mods: Array.isArray(wEntry?.mods) ? wEntry.mods : [],
+      curses: Array.isArray(wEntry?.curses) ? wEntry.curses : []
+    };
+  }
+
   function calcCurrentLoad(agent) {
     const organized = (agent.pickedPowers || []).some((p) => p.includes("Inventário Organizado"));
     let total = 0;
 
-    (agent.weapons || []).forEach((wName) => {
-      const w = DATA.WEAPONS.find((x) => x.name === wName);
-      if (w) total += w.spaces || 0;
+    (agent.weapons || []).forEach((wEntry) => {
+      const nw = normalizeWeaponEntry(wEntry);
+      const w = DATA.WEAPONS.find((x) => x.name === nw.name);
+      if (w) {
+        let sp = Number(w.spaces || 0);
+        nw.mods.forEach((mName) => {
+          const mObj = (DATA.WEAPON_MODS || []).find((m) => m.name === mName);
+          if (mObj && mObj.spaceDelta) sp += Number(mObj.spaceDelta);
+        });
+        total += Math.max(0, sp);
+      }
     });
     (agent.protections || []).forEach((pName) => {
       const p = DATA.PROTECTIONS.find((x) => x.name === pName);
@@ -875,6 +892,8 @@
     const needed = getRequiredExtraSkillCount(draft);
     const picked = (draft.trainedSkills || []).filter((s) => !originSkills.includes(s) && !lockedSkills.includes(s));
 
+    const weaponDisplayList = (draft.weapons || []).map((w) => normalizeWeaponEntry(w).name);
+
     stage.innerHTML = `
       <div class="wizard-split">
         <div>
@@ -946,7 +965,7 @@
 
           <div class="overview-box">
             <h4>Arsenal &amp; Rituais Selecionados</h4>
-            <p class="section-sub" style="margin-bottom:8px;"><strong>Armas:</strong> ${(draft.weapons || []).join(", ") || "Nenhuma"}</p>
+            <p class="section-sub" style="margin-bottom:8px;"><strong>Armas:</strong> ${weaponDisplayList.join(", ") || "Nenhuma"}</p>
             <p class="section-sub" style="margin-bottom:8px;"><strong>Proteções:</strong> ${(draft.protections || []).join(", ") || "Nenhuma"}</p>
             <p class="section-sub" style="margin-bottom:8px;"><strong>Itens:</strong> ${(draft.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ") || "Nenhum"}</p>
             <p class="section-sub" style="margin:0;"><strong>Rituais:</strong> ${(draft.pickedRituals || []).join(", ") || "Nenhum"}</p>
@@ -975,7 +994,7 @@
 
     document.getElementById("wizAddWeapon")?.addEventListener("click", () => {
       const val = document.getElementById("wizWeaponSel").value;
-      draft.weapons = [...(draft.weapons || []), val];
+      draft.weapons = [...(draft.weapons || []), { name: val, mods: [], curses: [] }];
       renderWizard();
     });
     document.getElementById("wizAddProt")?.addEventListener("click", () => {
@@ -1007,6 +1026,7 @@
     const trail = (cls.trails || []).find((t) => t.id === draft.trailId);
     const allTrained = Array.from(new Set([...getOriginSkills(draft), ...getLockedClassSkills(draft), ...(draft.trainedSkills || [])]));
     draft.trainedSkills = allTrained;
+    const weaponDisplayList = (draft.weapons || []).map((w) => normalizeWeaponEntry(w).name);
 
     stage.innerHTML = `
       <div class="overview-banner">
@@ -1053,7 +1073,7 @@
           <h4>Perícias Treinadas (${allTrained.length})</h4>
           <p>${allTrained.map((s) => escapeHtml(s)).join(", ") || "Nenhuma"}</p>
           <h4 style="margin-top:12px;">Arsenal &amp; Rituais</h4>
-          <p><strong>Armas:</strong> ${(draft.weapons || []).join(", ") || "Nenhuma"}</p>
+          <p><strong>Armas:</strong> ${weaponDisplayList.join(", ") || "Nenhuma"}</p>
           <p><strong>Proteções:</strong> ${(draft.protections || []).join(", ") || "Nenhuma"}</p>
           <p><strong>Itens:</strong> ${(draft.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ") || "Nenhum"}</p>
           <p><strong>Rituais:</strong> ${(draft.pickedRituals || []).join(", ") || "Nenhum"}</p>
@@ -1487,9 +1507,13 @@
       counts[k] = (counts[k] || 0) + qty;
     };
 
-    (agent.weapons || []).forEach((wName) => {
-      const w = DATA.WEAPONS.find((x) => x.name === wName);
-      if (w) addCat(w.category, 1);
+    (agent.weapons || []).forEach((wEntry) => {
+      const nw = normalizeWeaponEntry(wEntry);
+      const w = DATA.WEAPONS.find((x) => x.name === nw.name);
+      if (w) {
+        const cat = Number(w.category || 0) + nw.mods.length + (nw.curses.length > 0 ? 1 + Math.max(0, nw.curses.length - 1) : 0);
+        addCat(cat, 1);
+      }
     });
     (agent.protections || []).forEach((pName) => {
       const p = DATA.PROTECTIONS.find((x) => x.name === pName);
@@ -1506,7 +1530,8 @@
     return counts;
   }
 
-  function triggerWeaponAttackRoll(agent, weaponObj) {
+  function triggerWeaponAttackRoll(agent, nw) {
+    const weaponObj = DATA.WEAPONS.find((x) => x.name === nw.name) || { name: nw.name, type: "", desc: "" };
     const isRanged = /Fogo|Disparo|Arremesso/i.test(weaponObj.type || "");
     const isAgile = /ágil/i.test(weaponObj.desc || "");
     const hasLamina = agent.classId === "ocultista" && agent.trailId === "lamina_paranormal" && Number(agent.nex || 5) >= 10;
@@ -1523,7 +1548,11 @@
     }
 
     const attrVal = Number(agent.attributes?.[attrKey] ?? 1);
-    const { bonus } = getSkillBonus(agent, skObj);
+    let bonus = getSkillBonus(agent, skObj).bonus;
+    (nw.mods || []).forEach((mName) => {
+      const mObj = (DATA.WEAPON_MODS || []).find((m) => m.name === mName);
+      if (mObj && mObj.atkBonus) bonus += Number(mObj.atkBonus);
+    });
 
     openDiceDrawer();
     const sel = document.getElementById("diceSkillSelect");
@@ -1536,19 +1565,31 @@
     executeSkillRoll(`Ataque: ${weaponObj.name} (${skillName})`, attrVal, bonus);
   }
 
-  function triggerWeaponDamageRoll(agent, weaponObj) {
-    const rawDmg = String(weaponObj.damage || "1d4").split("/")[0].trim();
+  function triggerWeaponDamageRoll(agent, nw) {
+    const weaponObj = DATA.WEAPONS.find((x) => x.name === nw.name) || { name: nw.name, damage: "1d4", type: "", desc: "" };
+    let rawDmg = String(weaponObj.damage || "1d4").split("/")[0].trim();
     const isMeleeOrThrown = /Corpo a corpo|Arremesso/i.test(weaponObj.type || "");
     const isAgile = /ágil/i.test(weaponObj.desc || "");
     const forVal = Number(agent.attributes?.for || 0);
     const agiVal = Number(agent.attributes?.agi || 0);
 
-    let attrMod = 0;
+    const extraDiceParts = [];
+    let flatBonus = 0;
+
+    if ((nw.mods || []).includes("Calibre Grosso")) {
+      const mDie = rawDmg.match(/^(\d+)(d\d+)/i);
+      if (mDie) rawDmg = `${Number(mDie[1]) + 1}${mDie[2]}`;
+    }
+    if ((nw.mods || []).includes("Cruel")) flatBonus += 2;
+    if ((nw.curses || []).includes("Lancinante")) extraDiceParts.push("1d8");
+    if ((nw.curses || []).includes("Erosiva")) extraDiceParts.push("1d8");
+
     if (isMeleeOrThrown) {
-      attrMod = isAgile ? Math.max(forVal, agiVal) : forVal;
+      flatBonus += isAgile ? Math.max(forVal, agiVal) : forVal;
     }
 
-    const formula = attrMod > 0 ? `${rawDmg}+${attrMod}` : attrMod < 0 ? `${rawDmg}${attrMod}` : rawDmg;
+    const baseFormula = [rawDmg, ...extraDiceParts].join("+");
+    const formula = flatBonus > 0 ? `${baseFormula}+${flatBonus}` : flatBonus < 0 ? `${baseFormula}${flatBonus}` : baseFormula;
     openDiceDrawer();
     const fInput = document.getElementById("customDiceFormula");
     if (fInput) fInput.value = formula;
@@ -1575,27 +1616,53 @@
       catalogList = DATA.CURSED_ARTIFACTS.filter((c) => !q || `${c.name} ${c.element} ${c.desc}`.toLowerCase().includes(q));
     }
 
-    const weaponsCards = (agent.weapons || []).map((wName, idx) => {
-      const w = DATA.WEAPONS.find((x) => x.name === wName) || { name: wName, category: 0, damage: "—", crit: "20", range: "—", dmgType: "—", spaces: 1, desc: "" };
+    const weaponsCards = (agent.weapons || []).map((wEntry, idx) => {
+      const nw = normalizeWeaponEntry(wEntry);
+      const w = DATA.WEAPONS.find((x) => x.name === nw.name) || { name: nw.name, category: 0, damage: "—", crit: "20", range: "—", dmgType: "—", spaces: 1, desc: "" };
+      const effCat = Number(w.category || 0) + nw.mods.length + (nw.curses.length > 0 ? 1 + Math.max(0, nw.curses.length - 1) : 0);
+      let effSp = Number(w.spaces || 0);
+      nw.mods.forEach((mName) => {
+        const mObj = (DATA.WEAPON_MODS || []).find((m) => m.name === mName);
+        if (mObj && mObj.spaceDelta) effSp += Number(mObj.spaceDelta);
+      });
+      effSp = Math.max(0, effSp);
+
+      const modSelectOptions = (DATA.WEAPON_MODS || [])
+        .map((m) => `<option value="${escapeAttr(m.name)}">+Mod: ${escapeHtml(m.name)}</option>`)
+        .join("");
+      const curseSelectOptions = (DATA.CURSES_WEAPON || [])
+        .map((c) => `<option value="${escapeAttr(c.name)}">+Mald [${c.element}]: ${escapeHtml(c.name)}</option>`)
+        .join("");
+
       return `
         <div class="gear-item-card">
           <div class="gear-item-top">
             <div>
               <strong>${escapeHtml(w.name)}</strong>
               <div class="gear-item-badges">
-                <span class="badge-src">Cat ${formatRomanCat(w.category)}</span>
-                <span class="badge-src">${w.spaces} esp</span>
+                <span class="badge-src">Cat ${formatRomanCat(effCat)}</span>
+                <span class="badge-src">${effSp} esp</span>
                 <span class="badge-src">${escapeHtml(w.dmgType || "—")}</span>
                 <span class="badge-src">Crít ${escapeHtml(w.crit || "20")}</span>
                 <span class="badge-src">${escapeHtml(w.range || "Curto")}</span>
+                ${nw.mods.map((m) => `<button type="button" class="badge-src rm-wpn-mod" data-widx="${idx}" data-mname="${escapeAttr(m)}" style="color:var(--ok);cursor:pointer;" title="Clique para remover modificação">Mod: ${escapeHtml(m)} ✕</button>`).join("")}
+                ${nw.curses.map((c) => `<button type="button" class="badge-src rm-wpn-curse" data-widx="${idx}" data-cname="${escapeAttr(c)}" style="color:#fda4af;cursor:pointer;" title="Clique para remover maldição">Mald: ${escapeHtml(c)} ✕</button>`).join("")}
               </div>
             </div>
             <button type="button" class="ghost-btn sm danger-text rm-weapon-btn" data-idx="${idx}" title="Remover arma">✕</button>
           </div>
           ${w.desc ? `<p class="gear-item-desc">${escapeHtml(w.desc)}</p>` : ""}
           <div class="gear-item-actions">
-            <button type="button" class="primary-action sm roll-wpn-atk" data-wname="${escapeAttr(w.name)}">🎯 Rolar Ataque</button>
-            <button type="button" class="ghost-btn sm roll-wpn-dmg" data-wname="${escapeAttr(w.name)}">💥 Dano (${escapeHtml(w.damage)})</button>
+            <button type="button" class="primary-action sm roll-wpn-atk" data-widx="${idx}">🎯 Rolar Ataque</button>
+            <button type="button" class="ghost-btn sm roll-wpn-dmg" data-widx="${idx}">💥 Dano (${escapeHtml(w.damage)})</button>
+            <select class="compact-select wpn-add-mod-sel" data-widx="${idx}" style="max-width:170px;">
+              <option value="">Aplicar modificação...</option>
+              ${modSelectOptions}
+            </select>
+            <select class="compact-select wpn-add-curse-sel" data-widx="${idx}" style="max-width:185px;">
+              <option value="">Aplicar maldição...</option>
+              ${curseSelectOptions}
+            </select>
           </div>
         </div>
       `;
@@ -1949,7 +2016,7 @@
           const etype = btn.dataset.etype;
           const ename = btn.dataset.ename;
           if (etype === "weapons") {
-            agent.weapons = [...(agent.weapons || []), ename];
+            agent.weapons = [...(agent.weapons || []), { name: ename, mods: [], curses: [] }];
           } else if (etype === "protections") {
             if (!(agent.protections || []).includes(ename)) {
               agent.protections = [...(agent.protections || []), ename];
@@ -2020,15 +2087,69 @@
 
       wrap.querySelectorAll(".roll-wpn-atk").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const w = DATA.WEAPONS.find((x) => x.name === btn.dataset.wname);
-          if (w) triggerWeaponAttackRoll(agent, w);
+          const idx = Number(btn.dataset.widx);
+          const nw = normalizeWeaponEntry((agent.weapons || [])[idx]);
+          if (nw.name) triggerWeaponAttackRoll(agent, nw);
         });
       });
 
       wrap.querySelectorAll(".roll-wpn-dmg").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const w = DATA.WEAPONS.find((x) => x.name === btn.dataset.wname);
-          if (w) triggerWeaponDamageRoll(agent, w);
+          const idx = Number(btn.dataset.widx);
+          const nw = normalizeWeaponEntry((agent.weapons || [])[idx]);
+          if (nw.name) triggerWeaponDamageRoll(agent, nw);
+        });
+      });
+
+      wrap.querySelectorAll(".wpn-add-mod-sel").forEach((sel) => {
+        sel.addEventListener("change", async (e) => {
+          const modName = e.target.value;
+          if (!modName) return;
+          const idx = Number(sel.dataset.widx);
+          agent.weapons = agent.weapons || [];
+          const nw = normalizeWeaponEntry(agent.weapons[idx]);
+          if (!nw.mods.includes(modName)) nw.mods.push(modName);
+          agent.weapons[idx] = nw;
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".wpn-add-curse-sel").forEach((sel) => {
+        sel.addEventListener("change", async (e) => {
+          const curseName = e.target.value;
+          if (!curseName) return;
+          const idx = Number(sel.dataset.widx);
+          agent.weapons = agent.weapons || [];
+          const nw = normalizeWeaponEntry(agent.weapons[idx]);
+          if (!nw.curses.includes(curseName)) nw.curses.push(curseName);
+          agent.weapons[idx] = nw;
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".rm-wpn-mod").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.widx);
+          const mName = btn.dataset.mname;
+          const nw = normalizeWeaponEntry((agent.weapons || [])[idx]);
+          nw.mods = nw.mods.filter((m) => m !== mName);
+          agent.weapons[idx] = nw;
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".rm-wpn-curse").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.widx);
+          const cName = btn.dataset.cname;
+          const nw = normalizeWeaponEntry((agent.weapons || [])[idx]);
+          nw.curses = nw.curses.filter((c) => c !== cName);
+          agent.weapons[idx] = nw;
+          await persistAgentMutation(agent);
+          renderActiveSheet();
         });
       });
     } else {
