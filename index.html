@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arquivo C.R.I.S. // Ordem Paranormal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-tag">ORDO REALITAS // ARQUIVO</span>
+      <h1>C.R.I.S.</h1>
+    </div>
+
+    <nav class="main-nav" id="main-nav">
+      <button type="button" class="nav-btn active" data-view="agentes">Agentes</button>
+      <button type="button" class="nav-btn" data-view="campanhas">Campanhas</button>
+      <button type="button" class="nav-btn" data-view="rituais">Rituais</button>
+      <button type="button" class="nav-btn" data-view="ameacas">Ameaças</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn-outline" id="btn-importar">Importar</button>
+      <button type="button" class="btn-primary" id="btn-novo-agente">+ Novo Agente</button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+
+    <!-- BIBLIOTECA DE AGENTES -->
+    <section id="view-agentes" class="view active">
+      <div class="section-bar">
+        <div>
+          <h2>Agentes</h2>
+          <p class="muted">Dossiês salvos no navegador</p>
+        </div>
+        <input type="text" id="search-agente" class="ctrl-input" placeholder="Buscar agente, origem ou classe...">
+      </div>
+      <div id="lista-agentes" class="cards-grid"></div>
+    </section>
+
+    <!-- CAMPANHAS -->
+    <section id="view-campanhas" class="view">
+      <div class="section-bar">
+        <div>
+          <h2>Campanhas</h2>
+          <p class="muted">Operações e cenas ativas</p>
+        </div>
+        <button type="button" class="btn-primary" id="btn-nova-campanha">+ Nova Campanha</button>
+      </div>
+      <div id="lista-campanhas" class="cards-grid"></div>
+    </section>
+
+    <!-- RITUAIS -->
+    <section id="view-rituais" class="view">
+      <div class="section-bar">
+        <div>
+          <h2>Rituais</h2>
+          <p class="muted">Consulta por círculo, elemento e nome</p>
+        </div>
+        <div class="filters">
+          <input type="text" id="search-ritual" class="ctrl-input" placeholder="Buscar ritual...">
+          <select id="filter-circulo" class="ctrl-input">
+            <option value="todos">Todos os Círculos</option>
+            <option value="1">1º Círculo</option>
+            <option value="2">2º Círculo</option>
+            <option value="3">3º Círculo</option>
+            <option value="4">4º Círculo</option>
+          </select>
+          <select id="filter-elemento" class="ctrl-input">
+            <option value="todos">Todos os Elementos</option>
+            <option value="Sangue">Sangue</option>
+            <option value="Morte">Morte</option>
+            <option value="Conhecimento">Conhecimento</option>
+            <option value="Energia">Energia</option>
+            <option value="Medo">Medo</option>
+          </select>
+        </div>
+      </div>
+      <div id="lista-rituais" class="cards-grid"></div>
+    </section>
+
+    <!-- AMEAÇAS -->
+    <section id="view-ameacas" class="view">
+      <div class="section-bar">
+        <div>
+          <h2>Ameaças</h2>
+          <p class="muted">Criaturas e perigos paranormais</p>
+        </div>
+        <input type="text" id="search-ameaca" class="ctrl-input" placeholder="Buscar ameaça, VD ou elemento...">
+      </div>
+      <div id="lista-ameacas" class="cards-grid"></div>
+    </section>
+
+    <!-- FICHA + WIZARD PASSO A PASSO -->
+    <section id="view-ficha" class="view">
+      <div class="sheet-top-bar">
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn-outline" id="btn-voltar-biblioteca">← Voltar</button>
+          <button type="button" class="btn-outline" id="btn-toggle-wizard">Guia / Wizard</button>
+        </div>
+
+        <div class="wizard-pills" id="wizard-pills">
+          <button type="button" class="pill-btn active" data-step="1">1. Identidade</button>
+          <button type="button" class="pill-btn" data-step="2">2. Atributos</button>
+          <button type="button" class="pill-btn" data-step="3">3. Perícias</button>
+          <button type="button" class="pill-btn" data-step="4">4. Itens & Rituais</button>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-salvar-ficha">Salvar Ficha</button>
+      </div>
+
+      <div id="ficha-app" class="sheet-paper"></div>
+    </section>
+
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
