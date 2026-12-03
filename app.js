@@ -281,13 +281,14 @@
     return base;
   }
 
+  // Corrigido: retorna apenas a quantidade de perícias adicionais à escolha da classe + INT
   function getRequiredExtraSkillCount(draft) {
     const cls = DATA.CLASSES[draft.classId] || DATA.CLASSES.combatente;
     const intVal = Number(draft.attributes?.int || 1);
     if (draft.classId === "sobrevivente") return Math.max(0, 1 + intVal);
-    if (draft.classId === "combatente") return Math.max(0, 2 + 1 + intVal); // 1 luta/pontaria + 1 fort/reflexos + 1+INT
+    if (draft.classId === "combatente") return Math.max(0, 1 + intVal);
     if (draft.classId === "especialista") return Math.max(0, 7 + intVal);
-    if (draft.classId === "ocultista") return Math.max(0, 2 + 3 + intVal); // ocultismo + vontade + 3+INT
+    if (draft.classId === "ocultista") return Math.max(0, 3 + intVal);
     return cls.skillFormulaLabel ? 3 + intVal : 3;
   }
 
@@ -305,10 +306,8 @@
   }
 
   function applyThemeFromAgent(agent) {
+    const keepDiceOpen = document.body.classList.contains("dice-open");
     document.body.className = document.body.className.replace(/\btheme-\S+/g, "").trim();
-    if (state.diceLog) {
-      // preserva dice-open se aberto
-    }
     let theme = "theme-void";
     const aff = (agent?.affinity || "").toLowerCase();
     if (aff === "sangue") theme = "theme-sangue";
@@ -320,7 +319,7 @@
     else if (agent?.classId === "combatente") theme = "theme-sangue";
 
     document.body.classList.add(theme);
-    if (document.getElementById("diceDrawer")?.classList.contains("open-drawer")) {
+    if (keepDiceOpen || document.getElementById("diceDrawer")?.classList.contains("open-drawer")) {
       document.body.classList.add("dice-open");
     }
   }
@@ -1348,6 +1347,79 @@
     });
   }
 
+  function renderGroupedRitualsHtml(ritualNames) {
+    if (!ritualNames || ritualNames.length === 0) {
+      return "<p class='section-sub'>Nenhum ritual adicionado.</p>";
+    }
+
+    const elementOrder = ["Sangue", "Morte", "Conhecimento", "Energia", "Medo"];
+    const elementColors = {
+      Sangue: "#f43f5e",
+      Morte: "#cbd5e1",
+      Conhecimento: "#eab308",
+      Energia: "#d946ef",
+      Medo: "#f8fafc"
+    };
+
+    const enriched = ritualNames.map((rName) => {
+      const found = DATA.RITUALS.find((x) => x.name === rName);
+      return found || {
+        name: rName,
+        element: "Medo",
+        circle: 1,
+        exec: "Padrão",
+        range: "—",
+        duration: "—",
+        source: "Customizado",
+        desc: "Ritual registrado na ficha."
+      };
+    });
+
+    return elementOrder
+      .map((el) => {
+        const byElement = enriched.filter((r) => r.element === el);
+        if (byElement.length === 0) return "";
+
+        const circles = [1, 2, 3, 4]
+          .map((c) => {
+            const items = byElement.filter((r) => Number(r.circle) === c);
+            if (items.length === 0) return "";
+            return `
+              <div style="margin-top:10px;">
+                <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.08em;color:var(--ink-secondary);margin-bottom:6px;">
+                  ${c}º CÍRCULO
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  ${items.map((rObj) => `
+                    <div style="padding:11px 13px;border-radius:8px;background:var(--bg-surface-sunken);border:1px solid var(--border-subtle);">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong>${escapeHtml(rObj.name)}</strong>
+                        <span class="badge-src">${escapeHtml(rObj.exec || "Padrão")} · ${escapeHtml(rObj.range || "—")} · ${escapeHtml(rObj.duration || "—")}</span>
+                      </div>
+                      <p style="margin:5px 0 0;font-size:12px;color:var(--ink-secondary);">${escapeHtml(rObj.desc || "")}</p>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <div style="margin-bottom:16px;padding:14px;border-radius:10px;background:rgba(255,255,255,0.015);border-left:3px solid ${elementColors[el] || "var(--accent)"};border-top:1px solid var(--border-subtle);border-right:1px solid var(--border-subtle);border-bottom:1px solid var(--border-subtle);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:0.08em;color:${elementColors[el] || "var(--accent)"};text-transform:uppercase;">
+                ${escapeHtml(el)}
+              </span>
+              <span class="badge-src">${byElement.length} ritual(is)</span>
+            </div>
+            ${circles}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   function renderSheetTabContent(agent) {
     const wrap = document.getElementById("sheetTabContent");
     if (!wrap) return;
@@ -1486,27 +1558,14 @@
           </div>
 
           <div class="surface-box">
-            <h3>Rituais Conhecidos (DT ${getRitualDt(agent)})</h3>
+            <h3>Rituais Conhecidos por Elemento &amp; Círculo (DT ${getRitualDt(agent)})</h3>
             <div style="display:flex;gap:8px;margin-bottom:14px;">
               <select class="line-select" id="sheetAddRitualSel">
                 ${DATA.RITUALS.map((r) => `<option value="${escapeAttr(r.name)}">[${r.element} · ${r.circle}º] ${escapeHtml(r.name)}</option>`).join("")}
               </select>
               <button type="button" class="primary-action sm" id="sheetAddRitualBtn">+ Aprender</button>
             </div>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${(agent.pickedRituals || []).map((rName) => {
-                const rObj = DATA.RITUALS.find((x) => x.name === rName);
-                return `
-                  <div style="padding:12px;border-radius:8px;background:var(--bg-surface-sunken);border:1px solid var(--border-subtle);">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <strong>${escapeHtml(rName)}</strong>
-                      <span class="badge-src">${rObj ? `${rObj.element} · ${rObj.circle}º Círculo · ${rObj.source}` : "Ritual"}</span>
-                    </div>
-                    <p style="margin:6px 0 0;font-size:12px;color:var(--ink-secondary);">${escapeHtml(rObj?.desc || "")}</p>
-                  </div>
-                `;
-              }).join("") || "<p class='section-sub'>Nenhum ritual adicionado.</p>"}
-            </div>
+            ${renderGroupedRitualsHtml(agent.pickedRituals)}
           </div>
         </div>
       `;
