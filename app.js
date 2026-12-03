@@ -1,1247 +1,1011 @@
-// app.js — C.R.I.S. Ordem Paranormal RPG (v1.3)
-const App = {
-  state: {
+(function () {
+  const STORAGE_KEY = "ordem_paranormal_agents_v1";
+
+  const state = {
     view: "library",
-    agents: [],
-    activeId: null,
-    sheetTab: "ficha",
-    wizard: {
-      step: 0,
-      draft: null,
-      ritualQuery: "",
-      ritualElem: "",
-      ritualCircle: ""
-    }
-  },
+    agents: loadAgents(),
+    search: "",
+    activeAgentId: null,
+    activeTab: "resumo",
+    wizardStep: 0,
+    editingId: null,
+    draft: createEmptyDraft()
+  };
 
-  init() {
-    this.state.agents = [];
-    this.renderLibrary();
-    this.bindGlobalHook();
-  },
+  const els = {
+    viewLibrary: document.getElementById("view-library"),
+    viewWizard: document.getElementById("view-wizard"),
+    viewSheet: document.getElementById("view-sheet"),
+    btnViewLibrary: document.getElementById("btn-view-library"),
+    btnViewWizard: document.getElementById("btn-view-wizard"),
+    btnCancelWizard: document.getElementById("btn-cancel-wizard"),
+    btnPrevStep: document.getElementById("btn-prev-step"),
+    btnNextStep: document.getElementById("btn-next-step"),
+    btnSaveAgent: document.getElementById("btn-save-agent"),
+    wizardSteps: document.getElementById("wizard-steps"),
+    wizardBody: document.getElementById("wizard-body"),
+    wizardTitle: document.getElementById("wizard-title"),
+    agentsList: document.getElementById("agents-list"),
+    searchAgents: document.getElementById("search-agents"),
+    btnImportJson: document.getElementById("btn-import-json"),
+    fileImportJson: document.getElementById("file-import-json"),
+    sheetContainer: document.getElementById("sheet-container")
+  };
 
-  bindGlobalHook() {
-    window.App = this;
-  },
+  const STEPS = [
+    "Identidade & NEX",
+    "Atributos",
+    "Classe & Trilha",
+    "Origem & Perícias",
+    "Poderes, Rituais & Itens"
+  ];
 
-  async onCloudReady() {
-    if (window.CloudStore && typeof window.CloudStore.loadAgents === "function") {
-      this.state.agents = await window.CloudStore.loadAgents();
-    }
-    this.renderLibrary();
-    if (this.state.view === "sheet" && this.state.activeId) {
-      this.renderSheet();
-    }
-  },
-
-  switchView(viewId) {
-    document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
-    const target = document.getElementById(viewId);
-    if (target) target.classList.add("active");
-  },
-
-  goLibrary() {
-    this.state.view = "library";
-    this.state.activeId = null;
-    this.switchView("view-library");
-    this.renderLibrary();
-  },
-
-  toast(message) {
-    const box = document.getElementById("toastBox");
-    if (!box) return;
-    const item = document.createElement("div");
-    item.className = "toast";
-    item.textContent = message;
-    box.appendChild(item);
-    setTimeout(() => item.remove(), 3000);
-  },
-
-  closeModal() {
-    const overlay = document.getElementById("modalOverlay");
-    if (overlay) overlay.classList.remove("open");
-  },
-
-  openModal(html) {
-    const panel = document.getElementById("modalPanel");
-    const overlay = document.getElementById("modalOverlay");
-    if (!panel || !overlay) return;
-    panel.innerHTML = html;
-    overlay.classList.add("open");
-  },
-
-  openAccountModal() {
-    const user = window.CloudStore?.getUser?.();
-    const statusText = user
-      ? (user.email ? `${user.email} (${user.uid.slice(0, 8)}...)` : `Anônimo (${user.uid.slice(0, 8)}...)`)
-      : "Sem sessão ativa";
-
-    this.openModal(`
-      <div class="sheet-card-head">
-        <span>CONTA DE USUÁRIO // FIREBASE</span>
-        <button class="btn-sm" onclick="App.closeModal()">✕</button>
-      </div>
-      <p style="font-size:12.5px;color:var(--ink-dim);margin-bottom:12px;">
-        Sessão atual: <strong>${this.esc(statusText)}</strong>
-      </p>
-      <div class="grid-2" style="margin-bottom:12px;">
-        <div>
-          <label class="lbl">E-mail</label>
-          <input type="email" id="accEmail" placeholder="agente@ordem.org" />
-        </div>
-        <div>
-          <label class="lbl">Senha</label>
-          <input type="password" id="accPass" placeholder="mínimo 6 caracteres" />
-        </div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <button class="btn-dark btn-sm" onclick="App.doSignIn()">Entrar</button>
-        <button class="btn-sm" onclick="App.doSignUp()">Criar Conta</button>
-        ${user && !user.isAnonymous ? `<button class="btn-danger btn-sm" onclick="App.doSignOut()">Sair</button>` : ""}
-      </div>
-    `);
-  },
-
-  async doSignIn() {
-    const email = document.getElementById("accEmail")?.value?.trim() || "";
-    const pass = document.getElementById("accPass")?.value || "";
-    try {
-      await window.CloudStore.signInEmail(email, pass);
-      this.toast("Login realizado.");
-      this.closeModal();
-    } catch (err) {
-      this.toast("Erro no login: " + err.message);
-    }
-  },
-
-  async doSignUp() {
-    const email = document.getElementById("accEmail")?.value?.trim() || "";
-    const pass = document.getElementById("accPass")?.value || "";
-    try {
-      await window.CloudStore.signUpEmail(email, pass);
-      this.toast("Conta criada.");
-      this.closeModal();
-    } catch (err) {
-      this.toast("Erro ao criar conta: " + err.message);
-    }
-  },
-
-  async doSignOut() {
-    try {
-      await window.CloudStore.signOutUser();
-      this.toast("Sessão encerrada.");
-      this.closeModal();
-    } catch (err) {
-      this.toast("Erro ao sair: " + err.message);
-    }
-  },
-
-  createBlankDraft() {
+  function createEmptyDraft() {
     return {
-      id: "ag_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-      nome: "",
-      jogador: "",
-      conceito: "",
+      id: null,
+      name: "",
+      player: "",
       nex: 5,
-      patente: "Recruta",
-      pp: 0,
-      atributos: { agi: 1, for: 1, int: 1, pre: 1, vig: 1 },
-      origem: "Acadêmico",
-      classe: "Combatente",
-      trilha: "",
-      afinidade: "",
-      periciasTreinadas: [],
-      periciasVeteranas: [],
-      periciasExperts: [],
-      poderes: [],
-      poderesParanormais: [],
-      rituais: [],
-      armas: [],
-      protecao: "",
-      itens: [],
-      descricao: {
-        idade: "",
-        genero: "",
-        aparencia: "",
-        personalidade: "",
-        historico: "",
-        objetivo: ""
-      },
-      atual: { pv: 0, pe: 0, san: 0 }
+      attributes: { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
+      className: "Combatente",
+      trackId: "aniquilador",
+      originId: "academico",
+      trainedSkills: [],
+      powers: [],
+      rituals: [],
+      items: [],
+      modifications: [],
+      notes: "",
+      currentPv: null,
+      currentPe: null,
+      currentSan: null
     };
-  },
+  }
 
-  computeStats(ag) {
-    const cls = ORDEM_DATA.classes[ag.classe] || ORDEM_DATA.classes.Combatente;
-    const attr = ag.atributos || { agi: 1, for: 1, int: 1, pre: 1, vig: 1 };
-    const nex = Number(ag.nex || 5);
-    const passos = nex > 0 ? Math.max(0, Math.floor((nex - 5) / 5)) : 0;
-    const passos5 = Math.floor(nex / 5);
-
-    let pvMax = cls.pvInicial + attr.vig + passos * (cls.pvPorNex + attr.vig);
-    let peMax = cls.peInicial + attr.pre + passos * (cls.pePorNex + attr.pre);
-    let sanMax = cls.sanInicial + passos * cls.sanPorNex;
-    let peLimite = ORDEM_DATA.peLimitByNex[nex] ?? 1;
-
-    if (ag.origem === "Desgarrado") pvMax += passos5;
-    if (ag.origem === "Vítima") sanMax += passos5;
-    if (ag.origem === "Universitário") {
-      const impares = ORDEM_DATA.nexLevels.filter((n) => n <= nex && (n / 5) % 2 === 1).length;
-      peMax += 1 + impares;
-      peLimite += 1;
+  function loadAgents() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
-    if (ag.origem === "Cultista Arrependido") {
-      sanMax = Math.floor(sanMax / 2);
+  }
+
+  function saveAgents() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.agents));
+    } catch (err) {
+      console.error("Erro ao salvar no localStorage:", err);
+    }
+  }
+
+  function getNexInfo(nex) {
+    return ORDEM_DATA.nexTable.find((row) => row.nex === Number(nex)) || ORDEM_DATA.nexTable[0];
+  }
+
+  function getClassInfo(className) {
+    return ORDEM_DATA.classes[className] || ORDEM_DATA.classes.Combatente;
+  }
+
+  function getOriginInfo(originId) {
+    return ORDEM_DATA.origins.find((o) => o.id === originId) || ORDEM_DATA.origins[0];
+  }
+
+  function getRequiredSkillsCount(agent) {
+    const cls = getClassInfo(agent.className);
+    const intBonus = Math.max(0, Number(agent.attributes.INT || 0));
+    return cls.baseSkillsCount + intBonus;
+  }
+
+  function calculateStats(agent) {
+    const nexRow = getNexInfo(agent.nex);
+    const cls = getClassInfo(agent.className);
+    const origin = getOriginInfo(agent.originId);
+    const stepsAbove5 = Math.max(0, (Number(agent.nex) - 5) / 5);
+
+    const vig = Number(agent.attributes.VIG || 0);
+    const pre = Number(agent.attributes.PRE || 0);
+    const agi = Number(agent.attributes.AGI || 0);
+
+    let maxPv = cls.pvInit + vig + stepsAbove5 * (cls.pvLevel + vig);
+    let maxPe = cls.peInit + pre + stepsAbove5 * (cls.peLevel + pre);
+    let maxSan = cls.sanInit + stepsAbove5 * cls.sanLevel;
+
+    if (origin.id === "desgarrado") {
+      maxPv += stepsAbove5 * 1;
+    }
+    if (origin.id === "universitario") {
+      maxPe += 1 + stepsAbove5 * 1;
+    }
+    if (origin.id === "vitima") {
+      maxSan += stepsAbove5 * 1;
+    }
+    if (origin.id === "cultista_arrependido") {
+      maxSan = Math.max(1, maxSan - 10);
+    }
+    if (agent.powers.includes("sangue_de_ferro")) {
+      maxPv += stepsAbove5 * 2;
+    }
+    if (agent.powers.includes("potencial_aprimorado")) {
+      maxPe += stepsAbove5 * 1;
     }
 
-    if (ag.trilha === "Tropa de Choque" && nex >= 10) {
-      pvMax += passos5;
-    }
-
-    let defesa = 10 + attr.agi;
-    if (ag.origem === "Policial") defesa += 2;
-    const protObj = ORDEM_DATA.protecoes.find((p) => p.nome === ag.protecao);
-    if (protObj) defesa += protObj.def;
-
-    const dtRituais = 10 + peLimite + attr.pre;
-
-    let cargaMax = attr.for > 0 ? attr.for * 5 : 2;
-    if (ag.classe === "Especialista" && ag.trilha === "Técnico" && nex >= 10) {
-      cargaMax += attr.int;
-    }
-    if ((ag.itens || []).some((i) => i.nome === "Mochila Militar")) {
-      cargaMax += 2;
-    }
-
-    let cargaAtual = 0;
-    (ag.armas || []).forEach((w) => {
-      let esp = Number(w.esp || 1);
-      if ((w.mods || []).includes("Discreta")) esp = Math.max(1, esp - 1);
-      cargaAtual += esp;
-    });
-    if (protObj) cargaAtual += protObj.esp;
-    (ag.itens || []).forEach((it) => {
-      cargaAtual += Number(it.esp || 1);
-    });
+    const defense = 10 + agi;
+    const displacement = 9; // 6 quadrados / 9 metros padrão
 
     return {
-      pvMax,
-      peMax,
-      sanMax,
-      peLimite,
-      defesa,
-      dtRituais,
-      cargaMax,
-      cargaAtual,
-      sobrecarregado: cargaAtual > cargaMax
+      rank: nexRow.rank,
+      peLimit: nexRow.peLimit,
+      maxPv: Math.max(1, Math.round(maxPv)),
+      maxPe: Math.max(1, Math.round(maxPe)),
+      maxSan: Math.max(1, Math.round(maxSan)),
+      defense,
+      displacement
     };
-  },
+  }
 
-  getSkillBonus(ag, skill) {
-    let bonus = 0;
-    if ((ag.periciasTreinadas || []).includes(skill.nome)) bonus = 5;
-    if ((ag.periciasVeteranas || []).includes(skill.nome)) bonus = 10;
-    if ((ag.periciasExperts || []).includes(skill.nome)) bonus = 15;
-    return bonus;
-  },
+  function getSkillTrainingBonus(agent, skillName) {
+    const origin = getOriginInfo(agent.originId);
+    const isOriginSkill = origin.skill === skillName;
+    const isTrained = isOriginSkill || agent.trainedSkills.includes(skillName);
+    if (!isTrained) return 0;
+    if (Number(agent.nex) >= 70) return 15;
+    if (Number(agent.nex) >= 35) return 10;
+    return 5;
+  }
 
-  formatDice(attrVal) {
-    const v = Number(attrVal ?? 1);
-    if (v > 0) return `${v}d20`;
-    if (v === 0) return "2d20p";
-    return `${Math.abs(v) + 2}d20p`;
-  },
+  function setView(viewName) {
+    state.view = viewName;
+    els.viewLibrary.classList.toggle("is-active", viewName === "library");
+    els.viewWizard.classList.toggle("is-active", viewName === "wizard");
+    els.viewSheet.classList.toggle("is-active", viewName === "sheet");
 
-  renderLibrary() {
-    const listEl = document.getElementById("libraryList");
-    if (!listEl) return;
+    els.btnViewLibrary.classList.toggle("is-active", viewName === "library");
+    els.btnViewWizard.classList.toggle("is-active", viewName === "wizard");
 
-    if (!this.state.agents.length) {
-      listEl.innerHTML = `
-        <div class="sheet-card" style="grid-column:1/-1;text-align:center;padding:34px 20px;">
-          <p style="font-family:var(--font-mono);font-size:13px;font-weight:700;margin-bottom:6px;">ARQUIVO LIMPO</p>
-          <p style="font-size:13px;color:var(--ink-dim);margin-bottom:14px;">Nenhum agente registrado. Use <strong>+ Novo Agente</strong> para iniciar o Wizard ou importe um arquivo <code>.json</code>.</p>
-          <button class="btn-dark" onclick="App.startWizard()">+ Novo Agente</button>
+    if (viewName === "library") renderLibrary();
+    if (viewName === "wizard") renderWizard();
+    if (viewName === "sheet") renderSheet();
+  }
+
+  function openWizard(existingAgent = null) {
+    if (existingAgent) {
+      state.editingId = existingAgent.id;
+      state.draft = JSON.parse(JSON.stringify(existingAgent));
+      els.wizardTitle.textContent = `Editando Agente — ${existingAgent.name || "Sem Nome"}`;
+    } else {
+      state.editingId = null;
+      state.draft = createEmptyDraft();
+      els.wizardTitle.textContent = "Criação de Agente";
+    }
+    state.wizardStep = 0;
+    setView("wizard");
+  }
+
+  function renderLibrary() {
+    const q = state.search.trim().toLowerCase();
+    const filtered = state.agents.filter((a) => {
+      const cls = getClassInfo(a.className);
+      const track = cls.tracks.find((t) => t.id === a.trackId);
+      const text = `${a.name} ${a.player} ${a.className} ${track ? track.name : ""} ${a.nex}%`.toLowerCase();
+      return !q || text.includes(q);
+    });
+
+    if (!filtered.length) {
+      els.agentsList.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <h3>Nenhuma ficha encontrada</h3>
+          <p class="muted">Crie um novo agente ou importe um arquivo JSON para começar.</p>
+          <div style="margin-top: 14px;">
+            <button type="button" id="btn-empty-create" class="btn btn-primary">+ Criar Primeiro Agente</button>
+          </div>
         </div>
       `;
+      const btnEmpty = document.getElementById("btn-empty-create");
+      if (btnEmpty) btnEmpty.addEventListener("click", () => openWizard());
       return;
     }
 
-    listEl.innerHTML = this.state.agents
-      .map((ag) => {
-        const st = this.computeStats(ag);
+    els.agentsList.innerHTML = filtered
+      .map((agent) => {
+        const stats = calculateStats(agent);
+        const cls = getClassInfo(agent.className);
+        const track = cls.tracks.find((t) => t.id === agent.trackId);
         return `
-          <div class="agent-card">
+          <article class="agent-card">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <strong style="font-size:15px;">${this.esc(ag.nome || "Agente Sem Nome")}</strong>
-                <span class="badge badge-crimson">NEX ${ag.nex ?? 5}%</span>
-              </div>
-              <div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-dim);margin-top:4px;">
-                ${this.esc(ag.classe)}${ag.trilha ? " • " + this.esc(ag.trilha) : ""} • ${this.esc(ag.origem)}
-              </div>
-              <div style="font-family:var(--font-mono);font-size:11.5px;margin-top:8px;display:flex;gap:10px;">
-                <span>PV ${st.pvMax}</span>
-                <span>PE ${st.peMax}</span>
-                <span>SAN ${st.sanMax}</span>
-                <span>DEF ${st.defesa}</span>
+              <div class="agent-meta">NEX ${agent.nex}% · ${stats.rank}</div>
+              <h3>${escapeHtml(agent.name || "Agente sem nome")}</h3>
+              <div class="muted">${escapeHtml(agent.className)} — ${escapeHtml(track ? track.name : "")}</div>
+              <div class="agent-meta" style="margin-top: 10px;">
+                PV ${stats.maxPv} · PE ${stats.maxPe} · SAN ${stats.maxSan} · DEF ${stats.defense}
               </div>
             </div>
-            <div style="display:flex;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
-              <button class="btn-dark btn-sm" onclick="App.openSheet('${ag.id}')">Abrir Ficha</button>
-              <button class="btn-danger btn-sm" onclick="App.deleteAgent('${ag.id}')">Excluir</button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary btn-sm" data-open-agent="${agent.id}">Abrir Dossiê</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-edit-agent="${agent.id}">Editar</button>
+              <button type="button" class="btn btn-danger btn-sm" data-delete-agent="${agent.id}">Excluir</button>
             </div>
-          </div>
+          </article>
         `;
       })
       .join("");
-  },
 
-  startWizard() {
-    this.state.wizard = {
-      step: 0,
-      draft: this.createBlankDraft(),
-      ritualQuery: "",
-      ritualElem: "",
-      ritualCircle: ""
+    els.agentsList.querySelectorAll("[data-open-agent]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeAgentId = btn.dataset.openAgent;
+        state.activeTab = "resumo";
+        setView("sheet");
+      });
+    });
+
+    els.agentsList.querySelectorAll("[data-edit-agent]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = state.agents.find((a) => a.id === btn.dataset.editAgent);
+        if (found) openWizard(found);
+      });
+    });
+
+    els.agentsList.querySelectorAll("[data-delete-agent]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.deleteAgent;
+        state.agents = state.agents.filter((a) => a.id !== id);
+        saveAgents();
+        renderLibrary();
+      });
+    });
+  }
+
+  function renderWizard() {
+    els.wizardSteps.innerHTML = STEPS.map((label, idx) => {
+      const cls =
+        idx === state.wizardStep
+          ? "step-item is-current"
+          : idx < state.wizardStep
+          ? "step-item is-done"
+          : "step-item";
+      return `<li class="${cls}" data-step-jump="${idx}"><strong>ETAPA 0${idx + 1}</strong>${label}</li>`;
+    }).join("");
+
+    els.wizardSteps.querySelectorAll("[data-step-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.wizardStep = Number(el.dataset.stepJump);
+        renderWizard();
+      });
+    });
+
+    els.btnPrevStep.disabled = state.wizardStep === 0;
+    const isLast = state.wizardStep === STEPS.length - 1;
+    els.btnNextStep.hidden = isLast;
+    els.btnSaveAgent.hidden = !isLast;
+
+    if (state.wizardStep === 0) renderStepIdentity();
+    if (state.wizardStep === 1) renderStepAttributes();
+    if (state.wizardStep === 2) renderStepClassTrack();
+    if (state.wizardStep === 3) renderStepOriginSkills();
+    if (state.wizardStep === 4) renderStepPowersRitualsItems();
+  }
+
+  function renderStepIdentity() {
+    const d = state.draft;
+    const nexInfo = getNexInfo(d.nex);
+    els.wizardBody.innerHTML = `
+      <div class="grid-3">
+        <div class="field">
+          <label for="wiz-name">Nome do Agente</label>
+          <input id="wiz-name" type="text" class="input" value="${escapeAttr(d.name)}" placeholder="Ex: Arthur Cervero" />
+        </div>
+        <div class="field">
+          <label for="wiz-player">Jogador</label>
+          <input id="wiz-player" type="text" class="input" value="${escapeAttr(d.player)}" placeholder="Seu nome" />
+        </div>
+        <div class="field">
+          <label for="wiz-nex">NEX (Exposição Paranormal)</label>
+          <select id="wiz-nex" class="select">
+            ${ORDEM_DATA.nexTable
+              .map(
+                (row) =>
+                  `<option value="${row.nex}" ${Number(d.nex) === row.nex ? "selected" : ""}>${row.nex}% — ${row.rank}</option>`
+              )
+              .join("")}
+          </select>
+        </div>
+      </div>
+      <div style="margin-top: 16px;" class="agent-meta">
+        Patente automática: <strong>${nexInfo.rank}</strong> · Limite de PE por turno: <strong>${nexInfo.peLimit} PE</strong>
+      </div>
+    `;
+
+    // Atualiza draft sem destruir o input em foco
+    document.getElementById("wiz-name").addEventListener("input", (e) => {
+      state.draft.name = e.target.value;
+    });
+    document.getElementById("wiz-player").addEventListener("input", (e) => {
+      state.draft.player = e.target.value;
+    });
+    document.getElementById("wiz-nex").addEventListener("change", (e) => {
+      state.draft.nex = Number(e.target.value);
+      renderStepIdentity();
+    });
+  }
+
+  function buildPentagonSvg(attrs) {
+    const order = ["AGI", "FOR", "INT", "PRE", "VIG"];
+    const cx = 135;
+    const cy = 128;
+    const maxR = 82;
+    const maxVal = 5;
+
+    const pointAt = (index, ratio) => {
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / 5;
+      const r = maxR * ratio;
+      return {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle)
+      };
     };
-    this.switchView("view-wizard");
-    this.renderWizard();
-  },
 
-  wizGo(stepIndex) {
-    this.state.wizard.step = stepIndex;
-    this.renderWizard();
-  },
+    const rings = [0.25, 0.5, 0.75, 1]
+      .map((ratio) => {
+        const pts = order
+          .map((_, i) => {
+            const p = pointAt(i, ratio);
+            return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+          })
+          .join(" ");
+        return `<polygon class="pentagon-web" points="${pts}" />`;
+      })
+      .join("");
 
-  wizPrev() {
-    if (this.state.wizard.step > 0) {
-      this.state.wizard.step--;
-      this.renderWizard();
-    }
-  },
+    const axes = order
+      .map((_, i) => {
+        const p = pointAt(i, 1);
+        return `<line class="pentagon-axis" x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" />`;
+      })
+      .join("");
 
-  async wizNext() {
-    const d = this.state.wizard.draft;
-    if (this.state.wizard.step === 0 && !d.nome.trim()) {
-      d.nome = "Agente Sem Nome";
-    }
-    if (this.state.wizard.step < 5) {
-      this.state.wizard.step++;
-      this.renderWizard();
+    const valuePoints = order
+      .map((code, i) => {
+        const val = Math.max(0, Math.min(maxVal, Number(attrs[code] || 0)));
+        const ratio = Math.max(0.08, val / maxVal);
+        const p = pointAt(i, ratio);
+        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      })
+      .join(" ");
+
+    const labels = order
+      .map((code, i) => {
+        const p = pointAt(i, 1.24);
+        const val = Number(attrs[code] || 0);
+        return `
+          <text class="pentagon-label" x="${p.x.toFixed(1)}" y="${(p.y - 4).toFixed(1)}" text-anchor="middle">${code}</text>
+          <text class="pentagon-val" x="${p.x.toFixed(1)}" y="${(p.y + 10).toFixed(1)}" text-anchor="middle">(${val})</text>
+        `;
+      })
+      .join("");
+
+    return `
+      <svg class="pentagon-svg" viewBox="0 0 270 255" role="img" aria-label="Pentágono de Atributos">
+        ${rings}
+        ${axes}
+        <polygon class="pentagon-shape" points="${valuePoints}" />
+        ${labels}
+      </svg>
+    `;
+  }
+
+  function renderStepAttributes() {
+    const attrs = state.draft.attributes;
+    const nexInfo = getNexInfo(state.draft.nex);
+    const totalPointsAllowed = 4 + nexInfo.attrIncreases;
+    const currentSum = Object.values(attrs).reduce((acc, v) => acc + Number(v || 0), 0);
+
+    els.wizardBody.innerHTML = `
+      <div class="attr-layout">
+        <div class="pentagon-box">
+          ${buildPentagonSvg(attrs)}
+          <div class="agent-meta">Pontos alocados: <strong>${currentSum}</strong> / ${totalPointsAllowed} (NEX ${state.draft.nex}%)</div>
+        </div>
+        <div>
+          <p class="muted" style="margin-bottom: 14px;">
+            Distribua os pontos entre os 5 atributos (padrão inicial 1 em cada, até 5).
+          </p>
+          <div class="grid-5">
+            ${ORDEM_DATA.attributes
+              .map((a) => {
+                const val = Number(attrs[a.code] || 0);
+                return `
+                  <div class="attr-card">
+                    <div class="attr-code">${a.code}</div>
+                    <div style="font-size: 0.78rem; color: var(--muted);">${a.name}</div>
+                    <div class="attr-value">${val}</div>
+                    <div class="attr-controls">
+                      <button type="button" class="btn btn-ghost btn-sm" data-attr-dec="${a.code}">-</button>
+                      <button type="button" class="btn btn-ghost btn-sm" data-attr-inc="${a.code}">+</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    els.wizardBody.querySelectorAll("[data-attr-dec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.attrDec;
+        state.draft.attributes[code] = Math.max(0, Number(state.draft.attributes[code] || 0) - 1);
+        renderStepAttributes();
+      });
+    });
+
+    els.wizardBody.querySelectorAll("[data-attr-inc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.attrInc;
+        state.draft.attributes[code] = Math.min(5, Number(state.draft.attributes[code] || 0) + 1);
+        renderStepAttributes();
+      });
+    });
+  }
+
+  function renderStepClassTrack() {
+    const d = state.draft;
+    const cls = getClassInfo(d.className);
+
+    els.wizardBody.innerHTML = `
+      <div class="field">
+        <label>Classe</label>
+        <div class="option-grid">
+          ${Object.keys(ORDEM_DATA.classes)
+            .map((cName) => {
+              const cInfo = ORDEM_DATA.classes[cName];
+              return `
+                <button type="button" class="option-card ${d.className === cName ? "is-selected" : ""}" data-select-class="${cName}">
+                  <span class="option-title">${cName}</span>
+                  <span class="option-desc">${cInfo.summary}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+
+      <div class="field" style="margin-top: 20px;">
+        <label>Trilha de ${d.className}</label>
+        <div class="option-grid">
+          ${cls.tracks
+            .map(
+              (tr) => `
+                <button type="button" class="option-card ${d.trackId === tr.id ? "is-selected" : ""}" data-select-track="${tr.id}">
+                  <span class="option-title">${tr.name}</span>
+                  <span class="option-desc">${tr.desc}</span>
+                </button>
+              `
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    els.wizardBody.querySelectorAll("[data-select-class]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosen = btn.dataset.selectClass;
+        state.draft.className = chosen;
+        const firstTrack = ORDEM_DATA.classes[chosen].tracks[0];
+        state.draft.trackId = firstTrack ? firstTrack.id : "";
+        renderStepClassTrack();
+      });
+    });
+
+    els.wizardBody.querySelectorAll("[data-select-track]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.draft.trackId = btn.dataset.selectTrack;
+        renderStepClassTrack();
+      });
+    });
+  }
+
+  function renderStepOriginSkills() {
+    const d = state.draft;
+    const origin = getOriginInfo(d.originId);
+    const maxSkills = getRequiredSkillsCount(d);
+
+    els.wizardBody.innerHTML = `
+      <div class="field">
+        <label for="wiz-origin">Origem</label>
+        <select id="wiz-origin" class="select">
+          ${ORDEM_DATA.origins
+            .map(
+              (o) =>
+                `<option value="${o.id}" ${d.originId === o.id ? "selected" : ""}>${o.name} (Perícia: ${o.skill})</option>`
+            )
+            .join("")}
+        </select>
+        <div class="panel" style="margin-top: 10px; background: var(--surface-alt);">
+          <strong>Poder da Origem — ${origin.powerName}:</strong>
+          <p class="muted">${origin.powerDesc}</p>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top: 20px;">
+        <label>
+          Perícias Treinadas adicionais: <strong>${d.trainedSkills.length}</strong> / ${maxSkills}
+          <span class="muted">(Perícia da origem <strong>${origin.skill}</strong> já aplicada automaticamente)</span>
+        </label>
+        <div class="skills-grid">
+          ${ORDEM_DATA.skills
+            .map((sk) => {
+              const isOrigin = origin.skill === sk.name;
+              const isSelected = isOrigin || d.trainedSkills.includes(sk.name);
+              return `
+                <button type="button" class="skill-chip ${isSelected ? "is-selected" : ""}" data-skill-name="${sk.name}" ${isOrigin ? "disabled" : ""}>
+                  <span>${sk.name} <small class="muted">(${sk.attr})</small></span>
+                  <span>${isOrigin ? "Origem" : isSelected ? "✓" : "+"}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    document.getElementById("wiz-origin").addEventListener("change", (e) => {
+      state.draft.originId = e.target.value;
+      const newOrigin = getOriginInfo(e.target.value);
+      state.draft.trainedSkills = state.draft.trainedSkills.filter((s) => s !== newOrigin.skill);
+      renderStepOriginSkills();
+    });
+
+    els.wizardBody.querySelectorAll("[data-skill-name]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sName = btn.dataset.skillName;
+        const idx = state.draft.trainedSkills.indexOf(sName);
+        if (idx >= 0) {
+          state.draft.trainedSkills.splice(idx, 1);
+        } else if (state.draft.trainedSkills.length < maxSkills) {
+          state.draft.trainedSkills.push(sName);
+        }
+        renderStepOriginSkills();
+      });
+    });
+  }
+
+  function renderStepPowersRitualsItems() {
+    const d = state.draft;
+    const itemsText = d.items.join("\n");
+
+    els.wizardBody.innerHTML = `
+      <div class="field">
+        <label>Poderes</label>
+        <div class="option-grid">
+          ${ORDEM_DATA.powers
+            .map((pw) => {
+              const active = d.powers.includes(pw.id);
+              return `
+                <button type="button" class="option-card ${active ? "is-selected" : ""}" data-toggle-power="${pw.id}">
+                  <span class="option-title">${pw.name} <span class="badge">${pw.type}</span></span>
+                  <span class="option-desc">${pw.desc}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+
+      <div class="field" style="margin-top: 22px;">
+        <label>Rituais (inclui Amaldiçoar Arma em Sangue, Morte, Conhecimento e Energia)</label>
+        <div class="option-grid">
+          ${ORDEM_DATA.rituals
+            .map((rt) => {
+              const active = d.rituals.includes(rt.id);
+              return `
+                <button type="button" class="option-card ${active ? "is-selected" : ""}" data-toggle-ritual="${rt.id}">
+                  <span class="option-title">${rt.name} <span class="badge">${rt.element}</span></span>
+                  <span class="option-desc">${rt.desc}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 22px;">
+        <div class="field">
+          <label for="wiz-items">Inventário (um item por linha)</label>
+          <textarea id="wiz-items" class="textarea" placeholder="Ex: Pistola (Cat. I)&#10;Bandoleira (Cat. I)">${escapeHtml(itemsText)}</textarea>
+        </div>
+        <div class="field">
+          <label>Melhorias de Item</label>
+          <div class="option-grid">
+            ${ORDEM_DATA.modifications
+              .map((mod) => {
+                const active = d.modifications.includes(mod.id);
+                return `
+                  <button type="button" class="option-card ${active ? "is-selected" : ""}" data-toggle-mod="${mod.id}">
+                    <span class="option-title">${mod.name} (+Cat. ${mod.categoryCost})</span>
+                    <span class="option-desc">${mod.desc}</span>
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top: 18px;">
+        <label for="wiz-notes">Anotações / Histórico</label>
+        <textarea id="wiz-notes" class="textarea" placeholder="Anotações de investigação, aparências ou objetivos...">${escapeHtml(d.notes)}</textarea>
+      </div>
+    `;
+
+    els.wizardBody.querySelectorAll("[data-toggle-power]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.togglePower;
+        toggleInArray(state.draft.powers, id);
+        renderStepPowersRitualsItems();
+      });
+    });
+
+    els.wizardBody.querySelectorAll("[data-toggle-ritual]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.toggleRitual;
+        toggleInArray(state.draft.rituals, id);
+        renderStepPowersRitualsItems();
+      });
+    });
+
+    els.wizardBody.querySelectorAll("[data-toggle-mod]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.toggleMod;
+        toggleInArray(state.draft.modifications, id);
+        renderStepPowersRitualsItems();
+      });
+    });
+
+    document.getElementById("wiz-items").addEventListener("input", (e) => {
+      state.draft.items = e.target.value
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    });
+
+    document.getElementById("wiz-notes").addEventListener("input", (e) => {
+      state.draft.notes = e.target.value;
+    });
+  }
+
+  function toggleInArray(arr, value) {
+    const idx = arr.indexOf(value);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(value);
+  }
+
+  function saveDraftAgent() {
+    const stats = calculateStats(state.draft);
+    const agent = {
+      ...state.draft,
+      id: state.editingId || `agent_${Date.now()}`,
+      name: (state.draft.name || "Agente sem nome").trim(),
+      currentPv: state.draft.currentPv !== null ? state.draft.currentPv : stats.maxPv,
+      currentPe: state.draft.currentPe !== null ? state.draft.currentPe : stats.maxPe,
+      currentSan: state.draft.currentSan !== null ? state.draft.currentSan : stats.maxSan
+    };
+
+    const existingIdx = state.agents.findIndex((a) => a.id === agent.id);
+    if (existingIdx >= 0) state.agents[existingIdx] = agent;
+    else state.agents.unshift(agent);
+
+    saveAgents();
+    state.activeAgentId = agent.id;
+    state.activeTab = "resumo";
+    setView("sheet");
+  }
+
+  function renderSheet() {
+    const agent = state.agents.find((a) => a.id === state.activeAgentId);
+    if (!agent) {
+      setView("library");
       return;
     }
 
-    const st = this.computeStats(d);
-    d.atual = { pv: st.pvMax, pe: st.peMax, san: st.sanMax };
-    this.state.agents.unshift(d);
-    await window.CloudStore?.saveAgent?.(d);
-    this.toast(`Ficha "${d.nome}" salva.`);
-    this.openSheet(d.id);
-  },
+    const stats = calculateStats(agent);
+    const cls = getClassInfo(agent.className);
+    const track = cls.tracks.find((t) => t.id === agent.trackId);
+    const origin = getOriginInfo(agent.originId);
 
-  renderWizard() {
-    const step = this.state.wizard.step;
-    const d = this.state.wizard.draft;
-    const labels = [
-      "1. Conceito",
-      "2. Atributos",
-      "3. Origem",
-      "4. Classe & Trilha",
-      "5. Perícias",
-      "6. Equipamentos & Rituais"
-    ];
+    const curPv = agent.currentPv ?? stats.maxPv;
+    const curPe = agent.currentPe ?? stats.maxPe;
+    const curSan = agent.currentSan ?? stats.maxSan;
 
-    const nav = document.getElementById("wizNav");
-    if (nav) {
-      nav.innerHTML = labels
-        .map(
-          (lbl, i) => `
-          <button class="wiz-step-btn ${i === step ? "active" : ""} ${i < step ? "done" : ""}" onclick="App.wizGo(${i})">${lbl}</button>
-        `
-        )
-        .join("");
-    }
-
-    const stage = document.getElementById("wizardStage");
-    if (!stage) return;
-
-    if (step === 0) {
-      stage.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>CONCEITO & IDENTIDADE</span></div>
-          <div class="grid-2" style="margin-bottom:12px;">
-            <div>
-              <label class="lbl">Nome do Agente</label>
-              <input type="text" value="${this.esc(d.nome)}" oninput="App.setDraft('nome', this.value)" placeholder="Nome do personagem" />
-            </div>
-            <div>
-              <label class="lbl">Jogador</label>
-              <input type="text" value="${this.esc(d.jogador)}" oninput="App.setDraft('jogador', this.value)" placeholder="Seu nome" />
-            </div>
-          </div>
-          <div style="margin-bottom:12px;">
-            <label class="lbl">Conceito (Frase Curta)</label>
-            <input type="text" value="${this.esc(d.conceito)}" oninput="App.setDraft('conceito', this.value)" placeholder="O que fazia antes da Ordem e como age em investigação e combate" />
-          </div>
-          <div class="grid-3">
-            <div>
-              <label class="lbl">Idade</label>
-              <input type="text" value="${this.esc(d.descricao.idade)}" oninput="App.setDesc('idade', this.value)" placeholder="Ex.: 21" />
-            </div>
-            <div>
-              <label class="lbl">Gênero</label>
-              <input type="text" value="${this.esc(d.descricao.genero)}" oninput="App.setDesc('genero', this.value)" placeholder="Gênero" />
-            </div>
-            <div>
-              <label class="lbl">Objetivo</label>
-              <input type="text" value="${this.esc(d.descricao.objetivo)}" oninput="App.setDesc('objetivo', this.value)" placeholder="Objetivo principal" />
-            </div>
-          </div>
-        </div>
-      `;
-    } else if (step === 1) {
-      const basePool = d.classe === "Mundano" || Number(d.nex) === 0 ? 3 : 4;
-      const zeroBonus = Object.values(d.atributos).some((v) => v === 0) ? 1 : 0;
-      const totalPool = basePool + zeroBonus;
-      const spent = Object.values(d.atributos).reduce((acc, v) => acc + Math.max(0, v - 1), 0);
-      const remaining = totalPool - spent;
-
-      const pos = {
-        agi: { left: "50%", top: "14%" },
-        int: { left: "84%", top: "39%" },
-        vig: { left: "71%", top: "79%" },
-        pre: { left: "29%", top: "79%" },
-        for: { left: "16%", top: "39%" }
-      };
-
-      stage.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head">
-            <span>ATRIBUTOS (PENTÁGONO)</span>
-            <span class="badge ${remaining < 0 ? "badge-crimson" : ""}">PONTOS: ${remaining} / ${totalPool}</span>
-          </div>
-          <div class="pent-layout">
-            <div class="pent-stage">
-              <svg viewBox="0 0 300 285" width="300" height="285" style="position:absolute;inset:0;">
-                <polygon points="150,38 252,111 213,225 87,225 48,111" fill="rgba(22,22,24,0.03)" stroke="#161618" stroke-width="1.5" />
-                <polygon points="150,80 212,124 188,194 112,194 88,124" fill="none" stroke="#c8c4b8" stroke-width="1" stroke-dasharray="3 3" />
-              </svg>
-              ${["agi", "int", "vig", "pre", "for"]
-                .map(
-                  (k) => `
-                  <div class="pent-node" style="left:${pos[k].left};top:${pos[k].top};">
-                    <div class="k">${k.toUpperCase()}</div>
-                    <div class="v">${d.atributos[k]}</div>
-                    <div class="btns">
-                      <button class="btn-sm" onclick="App.adjAttr('${k}', -1)">-</button>
-                      <button class="btn-sm" onclick="App.adjAttr('${k}', 1)">+</button>
-                    </div>
-                  </div>
-                `
-                )
-                .join("")}
-            </div>
-            <div>
-              <p style="font-size:13px;color:var(--ink-dim);margin-bottom:8px;">
-                Cada atributo começa em <strong>1</strong>; máximo inicial <strong>3</strong>. Você pode reduzir um único atributo a <strong>0</strong> (rola 2d20 e usa o pior) para receber <strong>+1 ponto</strong>.
-              </p>
-              <div style="font-size:12px;color:var(--ink-dim);display:grid;gap:5px;">
-                <div><strong>AGI (Agilidade):</strong> Acrobacia, Crime, Furtividade, Iniciativa, Pilotagem, Pontaria, Reflexos.</div>
-                <div><strong>FOR (Força):</strong> Atletismo, Luta e dano corpo a corpo / arremesso.</div>
-                <div><strong>INT (Intelecto):</strong> Atualidades, Ciências, Investigação, Medicina, Ocultismo, Profissão, Sobrevivência, Tática, Tecnologia + perícias extras.</div>
-                <div><strong>PRE (Presença):</strong> Diplomacia, Enganação, Intimidação, Intuição, Percepção, Religião, Vontade + PE.</div>
-                <div><strong>VIG (Vigor):</strong> Fortitude + PV.</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    } else if (step === 2) {
-      const entries = Object.entries(ORDEM_DATA.origens);
-      stage.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>ORIGENS (${entries.length})</span></div>
-          <div class="pick-grid">
-            ${entries
-              .map(
-                ([nome, info]) => `
-                <div class="pick-item ${d.origem === nome ? "selected" : ""}" onclick="App.pickOrigem('${this.escAttr(nome)}')">
-                  <div style="font-weight:700;font-size:13px;">${this.esc(nome)}</div>
-                  <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--crimson);margin:2px 0 4px;">
-                    ${info.pericias.length ? info.pericias.join(", ") : "À escolha do Mestre"} • ${info.poder}
-                  </div>
-                  <div style="font-size:12px;color:var(--ink-dim);">${this.esc(info.desc)}</div>
-                </div>
-              `
-              )
-              .join("")}
-          </div>
-        </div>
-      `;
-    } else if (step === 3) {
-      const clsObj = ORDEM_DATA.classes[d.classe] || ORDEM_DATA.classes.Combatente;
-      const trilhas = Object.keys(clsObj.trilhas || {});
-      const isMundano = d.classe === "Mundano";
-
-      stage.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>CLASSE, NEX E TRILHA</span></div>
-          <div class="grid-3" style="margin-bottom:12px;">
-            <div>
-              <label class="lbl">Classe</label>
-              <select onchange="App.pickClasse(this.value)">
-                ${Object.keys(ORDEM_DATA.classes)
-                  .map((c) => `<option value="${c}" ${d.classe === c ? "selected" : ""}>${c}</option>`)
-                  .join("")}
-              </select>
-            </div>
-            <div>
-              <label class="lbl">NEX</label>
-              ${
-                isMundano
-                  ? `<input type="text" value="0% (Mundano)" disabled />`
-                  : `<select onchange="App.setDraft('nex', Number(this.value))">
-                      ${ORDEM_DATA.nexLevels
-                        .map((n) => `<option value="${n}" ${Number(d.nex) === n ? "selected" : ""}>NEX ${n}%</option>`)
-                        .join("")}
-                    </select>`
-              }
-            </div>
-            <div>
-              <label class="lbl">Trilha (NEX 10%+)</label>
-              <select onchange="App.setDraft('trilha', this.value)">
-                <option value="">— Sem trilha —</option>
-                ${trilhas.map((t) => `<option value="${t}" ${d.trilha === t ? "selected" : ""}>${t}</option>`).join("")}
-              </select>
-            </div>
-          </div>
-          <div style="font-size:12px;color:var(--ink-dim);padding:10px;background:var(--paper-bg);border:1px solid var(--border);">
-            <strong>Proficiências:</strong> ${clsObj.proficiencias.join(", ")} •
-            <strong>PV:</strong> ${clsObj.pvInicial} + VIG (${clsObj.pvPorNex} + VIG/NEX) •
-            <strong>PE:</strong> ${clsObj.peInicial} + PRE (${clsObj.pePorNex} + PRE/NEX) •
-            <strong>SAN:</strong> ${clsObj.sanInicial} (${clsObj.sanPorNex}/NEX)
-          </div>
-        </div>
-      `;
-    } else if (step === 4) {
-      const clsObj = ORDEM_DATA.classes[d.classe] || ORDEM_DATA.classes.Combatente;
-      const origPer = ORDEM_DATA.origens[d.origem]?.pericias || [];
-      const maxFree = clsObj.periciasLivresBase + Math.max(0, d.atributos.int);
-      const freeChosen = (d.periciasTreinadas || []).filter((p) => !origPer.includes(p));
-
-      stage.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head">
-            <span>PERÍCIAS TREINADAS (+5)</span>
-            <span class="badge">LIVRES: ${freeChosen.length} / ${maxFree}</span>
-          </div>
-          <p style="font-size:12px;color:var(--ink-dim);margin-bottom:10px;">
-            Origem fornece: <strong>${origPer.length ? origPer.join(", ") : "nenhuma fixa"}</strong>.
-          </p>
-          <div class="pick-grid">
-            ${ORDEM_DATA.pericias
-              .map((p) => {
-                const isFixed = origPer.includes(p.nome);
-                const isSelected = isFixed || (d.periciasTreinadas || []).includes(p.nome);
-                return `
-                  <div class="pick-item ${isSelected ? "selected" : ""}" onclick="App.toggleSkill('${p.nome}', ${isFixed}, ${maxFree})">
-                    <div style="font-weight:700;font-size:12.5px;">${p.nome} <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">(${p.attr.toUpperCase()})</span></div>
-                    <div style="font-size:11.5px;color:var(--ink-dim);">${isFixed ? "Da Origem" : (p.treinada ? "Somente Treinada" : "Geral")}${p.carga ? " • Carga" : ""}</div>
-                  </div>
-                `;
-              })
-              .join("")}
-          </div>
-        </div>
-      `;
-    } else {
-      const q = (this.state.wizard.ritualQuery || "").toLowerCase();
-      const fElem = this.state.wizard.ritualElem;
-      const fCirc = this.state.wizard.ritualCircle;
-      const rituaisFiltrados = ORDEM_DATA.rituais.filter((r) => {
-        if (fElem && r.elem !== fElem) return false;
-        if (fCirc && String(r.circulo) !== String(fCirc)) return false;
-        if (q && !r.nome.toLowerCase().includes(q) && !r.resumo.toLowerCase().includes(q)) return false;
-        return true;
-      });
-
-      stage.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>ARMAS (${ORDEM_DATA.armas.length})</span></div>
-          <div class="pick-grid">
-            ${ORDEM_DATA.armas
-              .map((w) => {
-                const has = (d.armas || []).some((x) => x.nome === w.nome);
-                return `
-                  <div class="pick-item ${has ? "selected" : ""}" onclick="App.toggleWeapon('${this.escAttr(w.nome)}')">
-                    <div style="font-weight:700;font-size:12.5px;">${w.nome} <span style="font-family:var(--font-mono);font-size:11px;">(${w.dano})</span></div>
-                    <div style="font-size:11.5px;color:var(--ink-dim);">${w.tipo} • Crítico ${w.crit} • Cat ${w.cat} • ${w.esp} esp.</div>
-                  </div>
-                `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>PROTEÇÕES & EQUIPAMENTOS GERAIS</span></div>
-          <div class="pick-grid">
-            ${[...ORDEM_DATA.protecoes, ...ORDEM_DATA.equipamentosGerais]
-              .map((it) => {
-                const has = (d.itens || []).some((x) => x.nome === it.nome);
-                return `
-                  <div class="pick-item ${has ? "selected" : ""}" onclick="App.toggleItem('${this.escAttr(it.nome)}')">
-                    <div style="font-weight:700;font-size:12.5px;">${it.nome}</div>
-                    <div style="font-size:11.5px;color:var(--ink-dim);">Cat ${it.cat} • ${it.esp} esp. — ${it.desc}</div>
-                  </div>
-                `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>RITUAIS (${rituaisFiltrados.length})</span></div>
-          <div class="grid-3" style="margin-bottom:12px;">
-            <div>
-              <label class="lbl">Buscar</label>
-              <input type="text" value="${this.esc(this.state.wizard.ritualQuery)}" oninput="App.setWizardFilter('ritualQuery', this.value)" placeholder="Nome ou efeito..." />
-            </div>
-            <div>
-              <label class="lbl">Elemento</label>
-              <select onchange="App.setWizardFilter('ritualElem', this.value)">
-                <option value="">Todos</option>
-                ${["Sangue", "Morte", "Conhecimento", "Energia", "Medo"]
-                  .map((el) => `<option value="${el}" ${fElem === el ? "selected" : ""}>${el}</option>`)
-                  .join("")}
-              </select>
-            </div>
-            <div>
-              <label class="lbl">Círculo</label>
-              <select onchange="App.setWizardFilter('ritualCircle', this.value)">
-                <option value="">Todos</option>
-                ${[1, 2, 3, 4]
-                  .map((c) => `<option value="${c}" ${String(fCirc) === String(c) ? "selected" : ""}>${c}º Círculo</option>`)
-                  .join("")}
-              </select>
-            </div>
-          </div>
-          <div class="pick-grid">
-            ${rituaisFiltrados
-              .map((r) => {
-                const has = (d.rituais || []).includes(r.nome);
-                return `
-                  <div class="pick-item ${has ? "selected" : ""}" onclick="App.toggleRitual('${this.escAttr(r.nome)}')">
-                    <div style="font-weight:700;font-size:12.5px;">${r.nome} <span class="badge">${r.elem} ${r.circulo}º</span></div>
-                    <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);margin:2px 0;">${r.exec} • ${r.alcance} • ${r.custo} PE</div>
-                    <div style="font-size:12px;color:var(--ink-dim);">${r.resumo}</div>
-                  </div>
-                `;
-              })
-              .join("")}
-          </div>
-        </div>
-      `;
-    }
-
-    const prevBtn = document.getElementById("btnWizPrev");
-    const nextBtn = document.getElementById("btnWizNext");
-    if (prevBtn) prevBtn.disabled = step === 0;
-    if (nextBtn) nextBtn.textContent = step === 5 ? "Finalizar e Salvar Ficha ✓" : "Próximo →";
-  },
-
-  setDraft(key, val) {
-    this.state.wizard.draft[key] = val;
-    this.renderWizard();
-  },
-
-  setDesc(key, val) {
-    this.state.wizard.draft.descricao[key] = val;
-  },
-
-  setWizardFilter(key, val) {
-    this.state.wizard[key] = val;
-    this.renderWizard();
-  },
-
-  adjAttr(attrKey, delta) {
-    const a = this.state.wizard.draft.atributos;
-    const next = a[attrKey] + delta;
-    if (next < 0 || next > 3) return;
-    a[attrKey] = next;
-    this.renderWizard();
-  },
-
-  pickOrigem(nome) {
-    const d = this.state.wizard.draft;
-    d.origem = nome;
-    const origPer = ORDEM_DATA.origens[nome]?.pericias || [];
-    const free = (d.periciasTreinadas || []).filter((p) => !origPer.includes(p));
-    d.periciasTreinadas = Array.from(new Set([...origPer, ...free]));
-    this.renderWizard();
-  },
-
-  pickClasse(classe) {
-    this.state.wizard.draft.classe = classe;
-    this.state.wizard.draft.trilha = "";
-    this.renderWizard();
-  },
-
-  toggleSkill(nome, isFixed, maxFree) {
-    if (isFixed) return;
-    const d = this.state.wizard.draft;
-    const origPer = ORDEM_DATA.origens[d.origem]?.pericias || [];
-    let free = (d.periciasTreinadas || []).filter((p) => !origPer.includes(p));
-    if (free.includes(nome)) {
-      free = free.filter((p) => p !== nome);
-    } else {
-      if (free.length >= maxFree) {
-        this.toast(`Limite de ${maxFree} perícia(s) livre(s).`);
-        return;
-      }
-      free.push(nome);
-    }
-    d.periciasTreinadas = Array.from(new Set([...origPer, ...free]));
-    this.renderWizard();
-  },
-
-  toggleWeapon(nome) {
-    const d = this.state.wizard.draft;
-    const idx = (d.armas || []).findIndex((w) => w.nome === nome);
-    if (idx >= 0) d.armas.splice(idx, 1);
-    else {
-      const base = ORDEM_DATA.armas.find((w) => w.nome === nome);
-      if (base) d.armas.push({ ...base, mods: [], maldicoes: [] });
-    }
-    this.renderWizard();
-  },
-
-  toggleItem(nome) {
-    const d = this.state.wizard.draft;
-    const idx = (d.itens || []).findIndex((i) => i.nome === nome);
-    if (idx >= 0) d.itens.splice(idx, 1);
-    else {
-      const all = [...ORDEM_DATA.protecoes, ...ORDEM_DATA.equipamentosGerais];
-      const found = all.find((x) => x.nome === nome);
-      if (found) d.itens.push({ ...found });
-    }
-    this.renderWizard();
-  },
-
-  toggleRitual(nome) {
-    const d = this.state.wizard.draft;
-    if ((d.rituais || []).includes(nome)) {
-      d.rituais = d.rituais.filter((r) => r !== nome);
-    } else {
-      d.rituais.push(nome);
-    }
-    this.renderWizard();
-  },
-
-  openSheet(id) {
-    if (!this.state.agents.some((a) => a.id === id)) return;
-    this.state.activeId = id;
-    this.state.sheetTab = "ficha";
-    this.switchView("view-sheet");
-    this.renderSheet();
-  },
-
-  async deleteAgent(id) {
-    await window.CloudStore?.deleteAgent?.(id);
-    this.state.agents = this.state.agents.filter((a) => a.id !== id);
-    this.toast("Agente excluído.");
-    this.goLibrary();
-  },
-
-  renderSheet() {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return this.goLibrary();
-
-    const st = this.computeStats(ag);
-    if (!ag.atual) ag.atual = { pv: st.pvMax, pe: st.peMax, san: st.sanMax };
-
-    const root = document.getElementById("sheetRoot");
-    if (!root) return;
-
-    root.innerHTML = `
-      <div class="doc-header">
+    els.sheetContainer.innerHTML = `
+      <div class="sheet-header">
         <div>
-          <div class="doc-kicker">DOSSIÊ // NEX ${ag.nex ?? 5}%</div>
-          <h1 class="doc-title">${this.esc(ag.nome || "Agente Sem Nome")}</h1>
-          <p class="doc-sub">
-            ${this.esc(ag.classe)}${ag.trilha ? " • " + this.esc(ag.trilha) : ""} • Origem: <strong>${this.esc(ag.origem)}</strong>
-            • Limite PE/Turno: <strong>${st.peLimite}</strong> • DT Rituais: <strong>${st.dtRituais}</strong>
-          </p>
+          <div class="agent-meta">NEX ${agent.nex}% · ${stats.rank} · Limite PE/Turno: ${stats.peLimit}</div>
+          <h2 style="margin: 2px 0;">${escapeHtml(agent.name)}</h2>
+          <div class="muted">${escapeHtml(agent.className)} (${escapeHtml(track ? track.name : "")}) · Origem: ${escapeHtml(origin.name)}</div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn-accent btn-sm" onclick="App.openLevelUpModal()">▲ Subir NEX / Transcender</button>
-          <button class="btn-sm" onclick="App.saveActiveAgent()">Salvar</button>
-          <button class="btn-sm" onclick="App.goLibrary()">← Arquivo</button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="btn-sheet-nex-up" class="btn btn-ghost btn-sm">+5% NEX</button>
+          <button type="button" id="btn-sheet-edit" class="btn btn-ghost btn-sm">Editar</button>
+          <button type="button" id="btn-sheet-export" class="btn btn-ghost btn-sm">Exportar JSON</button>
+          <button type="button" id="btn-sheet-back" class="btn btn-primary btn-sm">Voltar</button>
         </div>
       </div>
 
-      <div class="vitals-grid">
-        <div class="vital-card">
-          <div class="vital-top"><span>PV</span><span>${ag.atual.pv <= Math.floor(st.pvMax / 2) && ag.atual.pv > 0 ? "MACHUCADO" : (ag.atual.pv <= 0 ? "MORRENDO" : "OK")}</span></div>
-          <div class="vital-row">
-            <input type="number" value="${ag.atual.pv}" onchange="App.setVital('pv', this.value)" />
-            <span style="font-family:var(--font-mono);font-size:12px;color:var(--ink-dim);">/ ${st.pvMax}</span>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button class="btn-sm" onclick="App.modVital('pv', -5)">-5</button>
-            <button class="btn-sm" onclick="App.modVital('pv', -1)">-1</button>
-            <button class="btn-sm" onclick="App.modVital('pv', 1)">+1</button>
-            <button class="btn-sm" onclick="App.modVital('pv', 5)">+5</button>
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-label">PONTOS DE VIDA (PV)</div>
+          <div class="stat-num">${curPv} / ${stats.maxPv}</div>
+          <div class="stat-adjust">
+            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPv:-1">-1</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPv:1">+1</button>
           </div>
         </div>
-
-        <div class="vital-card">
-          <div class="vital-top"><span>PE</span><span>LIM ${st.peLimite}/T</span></div>
-          <div class="vital-row">
-            <input type="number" value="${ag.atual.pe}" onchange="App.setVital('pe', this.value)" />
-            <span style="font-family:var(--font-mono);font-size:12px;color:var(--ink-dim);">/ ${st.peMax}</span>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button class="btn-sm" onclick="App.modVital('pe', -2)">-2</button>
-            <button class="btn-sm" onclick="App.modVital('pe', -1)">-1</button>
-            <button class="btn-sm" onclick="App.modVital('pe', 1)">+1</button>
-            <button class="btn-sm" onclick="App.modVital('pe', 2)">+2</button>
+        <div class="stat-box">
+          <div class="stat-label">PONTOS DE ESFORÇO (PE)</div>
+          <div class="stat-num">${curPe} / ${stats.maxPe}</div>
+          <div class="stat-adjust">
+            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPe:-1">-1</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPe:1">+1</button>
           </div>
         </div>
-
-        <div class="vital-card">
-          <div class="vital-top"><span>SAN</span><span>${ag.atual.san < Math.floor(st.sanMax / 2) && ag.atual.san > 0 ? "PERTURBADO" : (ag.atual.san <= 0 ? "ENLOUQUECENDO" : "OK")}</span></div>
-          <div class="vital-row">
-            <input type="number" value="${ag.atual.san}" onchange="App.setVital('san', this.value)" />
-            <span style="font-family:var(--font-mono);font-size:12px;color:var(--ink-dim);">/ ${st.sanMax}</span>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button class="btn-sm" onclick="App.modVital('san', -3)">-3</button>
-            <button class="btn-sm" onclick="App.modVital('san', -1)">-1</button>
-            <button class="btn-sm" onclick="App.modVital('san', 1)">+1</button>
-            <button class="btn-sm" onclick="App.modVital('san', 3)">+3</button>
+        <div class="stat-box">
+          <div class="stat-label">SANIDADE (SAN)</div>
+          <div class="stat-num">${curSan} / ${stats.maxSan}</div>
+          <div class="stat-adjust">
+            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentSan:-1">-1</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentSan:1">+1</button>
           </div>
         </div>
-
-        <div class="vital-card">
-          <div class="vital-top"><span>DEFESA & CARGA</span><span>${st.sobrecarregado ? "SOBRECARGA" : "OK"}</span></div>
-          <div style="font-family:var(--font-mono);font-size:19px;font-weight:700;margin:6px 0 8px;">DEF ${st.defesa}</div>
-          <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-dim);">Carga: ${st.cargaAtual} / ${st.cargaMax} esp.</div>
+        <div class="stat-box">
+          <div class="stat-label">DEFESA</div>
+          <div class="stat-num">${stats.defense}</div>
+          <div class="muted" style="font-size: 0.78rem;">10 + AGI (${agent.attributes.AGI})</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">DESLOCAMENTO</div>
+          <div class="stat-num">${stats.displacement}m</div>
+          <div class="muted" style="font-size: 0.78rem;">6 quadrados</div>
         </div>
       </div>
 
-      <div class="sheet-tabs">
-        ${[
-          ["ficha", "Atributos & Perícias"],
-          ["poderes", "Poderes & Rituais"],
-          ["oficina", "Arsenal & Oficina"],
-          ["dossie", "Descrição & Notas"]
-        ]
-          .map(
-            ([k, lbl]) =>
-              `<button class="${this.state.sheetTab === k ? "active" : ""}" onclick="App.setSheetTab('${k}')">${lbl}</button>`
-          )
+      <div class="tabs" role="tablist">
+        ${["resumo", "pericias", "poderes_rituais", "inventario"]
+          .map((tab) => {
+            const labels = {
+              resumo: "Atributos & Resumo",
+              pericias: "Perícias",
+              poderes_rituais: "Poderes & Rituais",
+              inventario: "Inventário & Notas"
+            };
+            return `<button type="button" class="tab-btn ${state.activeTab === tab ? "is-active" : ""}" data-tab="${tab}">${labels[tab]}</button>`;
+          })
           .join("")}
       </div>
 
-      <div id="sheetTabBody"></div>
+      <div id="sheet-tab-content" class="panel"></div>
     `;
 
-    this.renderSheetTab(ag);
-  },
+    document.getElementById("btn-sheet-back").addEventListener("click", () => setView("library"));
+    document.getElementById("btn-sheet-edit").addEventListener("click", () => openWizard(agent));
+    document.getElementById("btn-sheet-export").addEventListener("click", () => exportAgentJson(agent));
 
-  renderSheetTab(ag) {
-    const body = document.getElementById("sheetTabBody");
-    if (!body) return;
+    document.getElementById("btn-sheet-nex-up").addEventListener("click", () => {
+      const idx = ORDEM_DATA.nexTable.findIndex((r) => r.nex === Number(agent.nex));
+      if (idx >= 0 && idx < ORDEM_DATA.nexTable.length - 1) {
+        agent.nex = ORDEM_DATA.nexTable[idx + 1].nex;
+        const nextStats = calculateStats(agent);
+        agent.currentPv = nextStats.maxPv;
+        agent.currentPe = nextStats.maxPe;
+        agent.currentSan = nextStats.maxSan;
+        saveAgents();
+        renderSheet();
+      }
+    });
 
-    if (this.state.sheetTab === "ficha") {
-      const a = ag.atributos;
-      body.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>ATRIBUTOS</span></div>
-          <div class="grid-5" style="text-align:center;">
-            ${Object.entries(a)
-              .map(
-                ([k, v]) => `
-                <div style="background:var(--paper-bg);border:1px solid var(--border);padding:10px;">
-                  <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">${k.toUpperCase()}</div>
-                  <div style="font-family:var(--font-mono);font-size:21px;font-weight:700;">${v}</div>
-                  <div style="font-family:var(--font-mono);font-size:11px;color:var(--crimson);">${this.formatDice(v)}</div>
-                </div>
-              `
-              )
-              .join("")}
-          </div>
-        </div>
+    els.sheetContainer.querySelectorAll("[data-delta-stat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [field, deltaStr] = btn.dataset.deltaStat.split(":");
+        const delta = Number(deltaStr);
+        agent[field] = Math.max(0, Number(agent[field] ?? 0) + delta);
+        saveAgents();
+        renderSheet();
+      });
+    });
 
-        <div class="sheet-card" style="overflow-x:auto;">
-          <div class="sheet-card-head"><span>PERÍCIAS (${ORDEM_DATA.pericias.length})</span></div>
-          <table class="sheet-table">
-            <thead>
-              <tr><th>Perícia</th><th>Atr.</th><th>Dados</th><th>Bônus</th><th>Grau</th></tr>
-            </thead>
-            <tbody>
-              ${ORDEM_DATA.pericias
-                .map((p) => {
-                  const val = a[p.attr] ?? 1;
-                  const bon = this.getSkillBonus(ag, p);
-                  const grau = bon >= 15 ? "Expert" : bon >= 10 ? "Veterano" : bon >= 5 ? "Treinado" : "Leigo";
-                  return `
-                    <tr>
-                      <td><strong>${p.nome}</strong>${p.treinada ? " *" : ""}${p.carga ? " +" : ""}</td>
-                      <td style="font-family:var(--font-mono);font-size:11px;">${p.attr.toUpperCase()}</td>
-                      <td style="font-family:var(--font-mono);">${this.formatDice(val)}</td>
-                      <td style="font-family:var(--font-mono);font-weight:700;">+${bon}</td>
-                      <td style="font-family:var(--font-mono);font-size:11px;">${grau}</td>
-                    </tr>
-                  `;
-                })
-                .join("")}
-            </tbody>
-          </table>
-        </div>
-      `;
-    } else if (this.state.sheetTab === "poderes") {
-      const orig = ORDEM_DATA.origens[ag.origem];
-      body.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>ORIGEM & PODERES</span></div>
-          <p style="font-size:13px;margin-bottom:10px;">
-            <strong>${this.esc(ag.origem)} — ${this.esc(orig?.poder || "")}:</strong> ${this.esc(orig?.desc || "")}
-          </p>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
-            ${[...(ag.poderes || []), ...(ag.poderesParanormais || [])]
-              .map((p) => `<span class="badge">${this.esc(p)}</span>`)
-              .join("") || '<span style="font-size:12px;color:var(--ink-muted);">Nenhum poder adicional escolhido.</span>'}
-          </div>
-          <div class="sheet-card-head"><span>RITUAIS CONHECIDOS</span></div>
-          ${
-            (ag.rituais || []).length
-              ? (ag.rituais || [])
-                  .map((rNome) => {
-                    const r = ORDEM_DATA.rituais.find((x) => x.nome === rNome);
-                    return r
-                      ? `
-                      <div style="padding:10px;background:var(--paper-bg);border:1px solid var(--border);margin-bottom:8px;">
-                        <strong>${this.esc(r.nome)}</strong> <span class="badge badge-crimson">${r.elem} • ${r.circulo}º Círculo • ${r.custo} PE</span>
-                        <div style="font-size:12px;color:var(--ink-dim);margin-top:4px;">${this.esc(r.resumo)}</div>
-                      </div>
-                    `
-                      : "";
-                  })
-                  .join("")
-              : '<p style="font-size:12px;color:var(--ink-muted);">Nenhum ritual selecionado.</p>'
-          }
-        </div>
-      `;
-    } else if (this.state.sheetTab === "oficina") {
-      const armas = ag.armas || [];
-      body.innerHTML = `
-        <div class="sheet-card">
-          <div class="sheet-card-head"><span>ARSENAL & OFICINA DE MELHORIAS</span></div>
-          ${
-            !armas.length
-              ? '<p style="font-size:12px;color:var(--ink-muted);margin-bottom:10px;">Nenhuma arma equipada.</p>'
-              : armas
-                  .map((w, idx) => {
-                    const mods = w.mods || [];
-                    const mald = w.maldicoes || [];
-                    const cat = (w.cat || 0) + mods.length + (mald.length > 0 ? 1 + Math.max(0, mald.length - 1) : 0);
-                    return `
-                      <div style="padding:12px;background:var(--paper-bg);border:1px solid var(--border);margin-bottom:10px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                          <strong>${this.esc(w.nome)}</strong>
-                          <span class="badge badge-crimson">Categoria ${cat}</span>
-                        </div>
-                        <div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-dim);margin:4px 0 8px;">
-                          Dano ${w.dano} (${w.tipo}) • Crítico ${w.crit} • Mods: ${mods.join(", ") || "nenhuma"} • Maldições: ${mald.join(", ") || "nenhuma"}
-                        </div>
-                        <div class="grid-2" style="gap:8px;">
-                          <select onchange="if(this.value){App.addMod(${idx}, this.value);this.value='';}">
-                            <option value="">+ Modificação (+I Cat)</option>
-                            ${ORDEM_DATA.modificacoesArma.map((m) => `<option value="${m}">${m}</option>`).join("")}
-                          </select>
-                          <select onchange="if(this.value){App.addMald(${idx}, this.value);this.value='';}">
-                            <option value="">+ Maldição (+II na 1ª, +I extra)</option>
-                            ${ORDEM_DATA.maldicoesArma.map((m) => `<option value="${m}">${m}</option>`).join("")}
-                          </select>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join("")
-          }
-          <div class="grid-2" style="margin-top:12px;">
-            <div>
-              <label class="lbl">Adicionar Arma</label>
-              <select onchange="if(this.value){App.addWeaponToSheet(this.value);this.value='';}">
-                <option value="">Escolher arma...</option>
-                ${ORDEM_DATA.armas.map((w) => `<option value="${w.nome}">${w.nome} (${w.dano} ${w.tipo})</option>`).join("")}
-              </select>
-            </div>
-            <div>
-              <label class="lbl">Itens (${(ag.itens || []).length})</label>
-              <div style="font-size:12px;color:var(--ink-dim);padding:6px 0;">
-                ${(ag.itens || []).map((i) => this.esc(i.nome)).join(", ") || "Nenhum item adicional"}
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    } else {
-      body.innerHTML = `
-        <div class="sheet-card grid-2">
-          <div>
-            <div class="sheet-card-head"><span>DESCRIÇÃO DO AGENTE</span></div>
-            <label class="lbl">Aparência</label>
-            <textarea rows="3" onchange="App.setAgentDesc('aparencia', this.value)" style="margin-bottom:8px;">${this.esc(ag.descricao?.aparencia || "")}</textarea>
-            <label class="lbl">Personalidade</label>
-            <textarea rows="3" onchange="App.setAgentDesc('personalidade', this.value)">${this.esc(ag.descricao?.personalidade || "")}</textarea>
+    els.sheetContainer.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        renderSheet();
+      });
+    });
+
+    renderSheetTab(agent, origin, track);
+  }
+
+  function renderSheetTab(agent, origin, track) {
+    const tabEl = document.getElementById("sheet-tab-content");
+
+    if (state.activeTab === "resumo") {
+      tabEl.innerHTML = `
+        <div class="attr-layout">
+          <div class="pentagon-box">
+            ${buildPentagonSvg(agent.attributes)}
           </div>
           <div>
-            <div class="sheet-card-head"><span>HISTÓRICO & ANOTAÇÕES</span></div>
-            <label class="lbl">Histórico</label>
-            <textarea rows="7" onchange="App.setAgentDesc('historico', this.value)">${this.esc(ag.descricao?.historico || "")}</textarea>
+            <h3>Origem: ${escapeHtml(origin.name)}</h3>
+            <p class="muted"><strong>${escapeHtml(origin.powerName)}:</strong> ${escapeHtml(origin.powerDesc)}</p>
+            <h3 style="margin-top: 18px;">Trilha: ${escapeHtml(track ? track.name : "")}</h3>
+            <p class="muted">${escapeHtml(track ? track.desc : "")}</p>
           </div>
         </div>
       `;
     }
-  },
 
-  setSheetTab(tab) {
-    this.state.sheetTab = tab;
-    this.renderSheet();
-  },
-
-  async setVital(key, value) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return;
-    ag.atual[key] = Number(value || 0);
-    await window.CloudStore?.saveAgent?.(ag);
-    this.renderSheet();
-  },
-
-  async modVital(key, delta) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return;
-    ag.atual[key] = Number(ag.atual[key] || 0) + delta;
-    await window.CloudStore?.saveAgent?.(ag);
-    this.renderSheet();
-  },
-
-  async addWeaponToSheet(nome) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    const base = ORDEM_DATA.armas.find((w) => w.nome === nome);
-    if (!ag || !base) return;
-    ag.armas = ag.armas || [];
-    ag.armas.push({ ...base, mods: [], maldicoes: [] });
-    await window.CloudStore?.saveAgent?.(ag);
-    this.renderSheet();
-  },
-
-  async addMod(idx, mod) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag || !ag.armas?.[idx]) return;
-    ag.armas[idx].mods = ag.armas[idx].mods || [];
-    if (!ag.armas[idx].mods.includes(mod)) {
-      ag.armas[idx].mods.push(mod);
-      await window.CloudStore?.saveAgent?.(ag);
-      this.renderSheet();
-    }
-  },
-
-  async addMald(idx, mald) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag || !ag.armas?.[idx]) return;
-    ag.armas[idx].maldicoes = ag.armas[idx].maldicoes || [];
-    if (!ag.armas[idx].maldicoes.includes(mald)) {
-      ag.armas[idx].maldicoes.push(mald);
-      await window.CloudStore?.saveAgent?.(ag);
-      this.renderSheet();
-    }
-  },
-
-  async setAgentDesc(key, val) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return;
-    ag.descricao = ag.descricao || {};
-    ag.descricao[key] = val;
-    await window.CloudStore?.saveAgent?.(ag);
-  },
-
-  async saveActiveAgent() {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return;
-    await window.CloudStore?.saveAgent?.(ag);
-    this.toast("Ficha salva.");
-  },
-
-  openLevelUpModal() {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return;
-
-    const curNex = Number(ag.nex || 5);
-    const nextNex = ORDEM_DATA.nexLevels.find((n) => n > curNex) || 99;
-    const isAttrNex = [20, 50, 80, 95].includes(nextNex);
-    const classPowers = ORDEM_DATA.classes[ag.classe]?.poderes || [];
-    const trilhas = Object.keys(ORDEM_DATA.classes[ag.classe]?.trilhas || {});
-
-    this.openModal(`
-      <div class="sheet-card-head">
-        <span>EVOLUÇÃO → NEX ${nextNex}%</span>
-        <button class="btn-sm" onclick="App.closeModal()">✕</button>
-      </div>
-
-      <div class="grid-2" style="margin-bottom:12px;">
-        ${
-          isAttrNex
-            ? `<div>
-                <label class="lbl">Aumento de Atributo (+1, máx 5)</label>
-                <select id="evAttr">
-                  <option value="">Não aumentar agora</option>
-                  ${["agi", "for", "int", "pre", "vig"]
-                    .map((k) => `<option value="${k}">${k.toUpperCase()} (atual: ${ag.atributos[k]})</option>`)
-                    .join("")}
-                </select>
-              </div>`
-            : ""
-        }
-
-        ${
-          nextNex >= 10 && !ag.trilha && trilhas.length
-            ? `<div>
-                <label class="lbl">Escolher Trilha</label>
-                <select id="evTrilha">
-                  <option value="">Manter sem trilha</option>
-                  ${trilhas.map((t) => `<option value="${t}">${t}</option>`).join("")}
-                </select>
-              </div>`
-            : ""
-        }
-
-        ${
-          nextNex >= 50 && !ag.afinidade
-            ? `<div>
-                <label class="lbl">Afinidade Elemental (NEX 50%+)</label>
-                <select id="evAfin">
-                  <option value="">Definir depois</option>
-                  ${["Sangue", "Morte", "Conhecimento", "Energia"]
-                    .map((el) => `<option value="${el}">${el}</option>`)
-                    .join("")}
-                </select>
-              </div>`
-            : ""
-        }
-
-        <div>
-          <label class="lbl">Poder de Classe</label>
-          <select id="evPClass">
-            <option value="">Nenhum</option>
-            ${classPowers.map((p) => `<option value="${p}">${p}</option>`).join("")}
-          </select>
-        </div>
-
-        <div>
-          <label class="lbl">Transcender (Poder Paranormal — sem SAN no NEX)</label>
-          <select id="evPPara">
-            <option value="">Não transcender</option>
-            ${ORDEM_DATA.poderesParanormais
-              .map((p) => `<option value="${p.nome}">${p.nome} (${p.elem})</option>`)
+    if (state.activeTab === "pericias") {
+      tabEl.innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Perícia</th>
+              <th>Atributo</th>
+              <th>Bônus Treino</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ORDEM_DATA.skills
+              .map((sk) => {
+                const attrVal = Number(agent.attributes[sk.attr] || 0);
+                const trainBonus = getSkillTrainingBonus(agent, sk.name);
+                const total = attrVal + trainBonus;
+                return `
+                  <tr>
+                    <td>${escapeHtml(sk.name)}</td>
+                    <td><span class="badge">${sk.attr} (${attrVal})</span></td>
+                    <td>+${trainBonus}</td>
+                    <td><strong>+${total}</strong></td>
+                  </tr>
+                `;
+              })
               .join("")}
-          </select>
-        </div>
-      </div>
-
-      <button class="btn-dark" onclick="App.confirmLevelUp(${nextNex})">Confirmar NEX ${nextNex}%</button>
-    `);
-  },
-
-  async confirmLevelUp(nextNex) {
-    const ag = this.state.agents.find((a) => a.id === this.state.activeId);
-    if (!ag) return;
-
-    const evAttr = document.getElementById("evAttr");
-    if (evAttr && evAttr.value) {
-      ag.atributos[evAttr.value] = Math.min(5, (ag.atributos[evAttr.value] || 1) + 1);
+          </tbody>
+        </table>
+      `;
     }
 
-    const evTrilha = document.getElementById("evTrilha");
-    if (evTrilha && evTrilha.value) ag.trilha = evTrilha.value;
+    if (state.activeTab === "poderes_rituais") {
+      const selectedPowers = ORDEM_DATA.powers.filter((p) => agent.powers.includes(p.id));
+      const selectedRituals = ORDEM_DATA.rituals.filter((r) => agent.rituals.includes(r.id));
 
-    const evAfin = document.getElementById("evAfin");
-    if (evAfin && evAfin.value) ag.afinidade = evAfin.value;
+      tabEl.innerHTML = `
+        <h3>Poderes (${selectedPowers.length})</h3>
+        ${
+          selectedPowers.length
+            ? `<div class="option-grid">${selectedPowers
+                .map(
+                  (p) =>
+                    `<div class="option-card"><span class="option-title">${escapeHtml(p.name)}</span><span class="option-desc">${escapeHtml(p.desc)}</span></div>`
+                )
+                .join("")}</div>`
+            : `<p class="muted">Nenhum poder selecionado.</p>`
+        }
 
-    const evPClass = document.getElementById("evPClass");
-    if (evPClass && evPClass.value) {
-      ag.poderes = ag.poderes || [];
-      if (!ag.poderes.includes(evPClass.value)) ag.poderes.push(evPClass.value);
+        <h3 style="margin-top: 22px;">Rituais (${selectedRituals.length})</h3>
+        ${
+          selectedRituals.length
+            ? `<div class="option-grid">${selectedRituals
+                .map(
+                  (r) =>
+                    `<div class="option-card"><span class="option-title">${escapeHtml(r.name)} <span class="badge">${r.element}</span></span><span class="option-desc">${escapeHtml(r.desc)}</span></div>`
+                )
+                .join("")}</div>`
+            : `<p class="muted">Nenhum ritual selecionado.</p>`
+        }
+      `;
     }
 
-    const evPPara = document.getElementById("evPPara");
-    let transcendeu = false;
-    if (evPPara && evPPara.value) {
-      ag.poderesParanormais = ag.poderesParanormais || [];
-      if (!ag.poderesParanormais.includes(evPPara.value)) ag.poderesParanormais.push(evPPara.value);
-      ag.poderes = ag.poderes || [];
-      if (!ag.poderes.includes("Transcender")) ag.poderes.push("Transcender");
-      transcendeu = true;
+    if (state.activeTab === "inventario") {
+      const mods = ORDEM_DATA.modifications.filter((m) => agent.modifications.includes(m.id));
+      tabEl.innerHTML = `
+        <h3>Itens</h3>
+        ${
+          agent.items.length
+            ? `<ul>${agent.items.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}</ul>`
+            : `<p class="muted">Nenhum item registrado.</p>`
+        }
+
+        <h3 style="margin-top: 18px;">Melhorias</h3>
+        ${
+          mods.length
+            ? `<ul>${mods.map((m) => `<li><strong>${escapeHtml(m.name)}</strong> — ${escapeHtml(m.desc)}</li>`).join("")}</ul>`
+            : `<p class="muted">Nenhuma melhoria selecionada.</p>`
+        }
+
+        <h3 style="margin-top: 18px;">Anotações</h3>
+        <p class="muted" style="white-space: pre-wrap;">${escapeHtml(agent.notes || "Sem anotações.")}</p>
+      `;
     }
+  }
 
-    ag.nex = nextNex;
-    const st = this.computeStats(ag);
-    ag.atual.pv = st.pvMax;
-    ag.atual.pe = st.peMax;
-    if (!transcendeu) ag.atual.san = st.sanMax;
-
-    await window.CloudStore?.saveAgent?.(ag);
-    this.closeModal();
-    this.toast(`Avançou para NEX ${nextNex}%.`);
-    this.renderSheet();
-  },
-
-  exportJson() {
-    const blob = new Blob([JSON.stringify(this.state.agents, null, 2)], { type: "application/json" });
+  function exportAgentJson(agent) {
+    const blob = new Blob([JSON.stringify(agent, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "agentes-ordem-v1.3.json";
+    a.download = `${(agent.name || "agente").toLowerCase().replace(/\s+/g, "_")}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  },
+  }
 
-  async importJson(ev) {
-    const file = ev.target.files?.[0];
+  function handleImportJson(file) {
     if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      const items = Array.isArray(parsed) ? parsed : [parsed];
-      for (const item of items) {
-        if (!item.id) item.id = "ag_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        const idx = this.state.agents.findIndex((x) => x.id === item.id);
-        if (idx >= 0) this.state.agents[idx] = item;
-        else this.state.agents.unshift(item);
-        await window.CloudStore?.saveAgent?.(item);
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || typeof data !== "object") return;
+        const imported = {
+          ...createEmptyDraft(),
+          ...data,
+          id: `agent_${Date.now()}`
+        };
+        state.agents.unshift(imported);
+        saveAgents();
+        renderLibrary();
+      } catch (err) {
+        console.error("JSON inválido:", err);
       }
-      this.renderLibrary();
-      this.toast(`${items.length} ficha(s) importada(s).`);
-    } catch {
-      this.toast("Arquivo JSON inválido.");
-    }
-    ev.target.value = "";
-  },
+    };
+    reader.readAsText(file);
+  }
 
-  esc(str) {
-    return String(str || "")
+  function escapeHtml(str) {
+    return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
-  },
-
-  escAttr(str) {
-    return String(str || "").replace(/'/g, "\\'");
   }
-};
 
-App.init();
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/'/g, "&#39;");
+  }
+
+  // Eventos globais
+  els.btnViewLibrary.addEventListener("click", () => setView("library"));
+  els.btnViewWizard.addEventListener("click", () => openWizard());
+  els.btnCancelWizard.addEventListener("click", () => setView("library"));
+
+  els.btnPrevStep.addEventListener("click", () => {
+    if (state.wizardStep > 0) {
+      state.wizardStep -= 1;
+      renderWizard();
+    }
+  });
+
+  els.btnNextStep.addEventListener("click", () => {
+    if (state.wizardStep < STEPS.length - 1) {
+      state.wizardStep += 1;
+      renderWizard();
+    }
+  });
+
+  els.btnSaveAgent.addEventListener("click", saveDraftAgent);
+
+  els.searchAgents.addEventListener("input", (e) => {
+    state.search = e.target.value;
+    renderLibrary();
+  });
+
+  els.btnImportJson.addEventListener("click", () => els.fileImportJson.click());
+  els.fileImportJson.addEventListener("change", (e) => {
+    handleImportJson(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  renderLibrary();
+})();
