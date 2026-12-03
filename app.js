@@ -16,6 +16,8 @@
     wizardStep: 0,
     wizardOriginFilter: "all",
     wizardOriginSearch: "",
+    gearCatalogTab: "weapons",
+    gearCatalogSearch: "",
     wizardDraft: createDefaultDraft(),
     diceLog: [],
     levelUpSession: null
@@ -281,7 +283,6 @@
     return base;
   }
 
-  // Corrigido: retorna apenas a quantidade de perícias adicionais à escolha da classe + INT
   function getRequiredExtraSkillCount(draft) {
     const cls = DATA.CLASSES[draft.classId] || DATA.CLASSES.combatente;
     const intVal = Number(draft.attributes?.int || 1);
@@ -1470,6 +1471,283 @@
     renderActiveSheet();
   }
 
+  function formatRomanCat(cat) {
+    const n = Number(cat || 0);
+    if (n <= 0) return "0";
+    if (n === 1) return "I";
+    if (n === 2) return "II";
+    if (n === 3) return "III";
+    return "IV";
+  }
+
+  function computeCategoryUsage(agent) {
+    const counts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+    const addCat = (c, qty = 1) => {
+      const k = Math.min(4, Math.max(0, Number(c || 0)));
+      counts[k] = (counts[k] || 0) + qty;
+    };
+
+    (agent.weapons || []).forEach((wName) => {
+      const w = DATA.WEAPONS.find((x) => x.name === wName);
+      if (w) addCat(w.category, 1);
+    });
+    (agent.protections || []).forEach((pName) => {
+      const p = DATA.PROTECTIONS.find((x) => x.name === pName);
+      if (p) addCat(p.category, 1);
+    });
+    (agent.items || []).forEach((it) => {
+      const base = DATA.GENERAL_ITEMS.find((x) => x.name === it.name);
+      if (base) addCat(base.category, Number(it.qty || 1));
+    });
+    (agent.cursedItems || []).forEach((cName) => {
+      const c = DATA.CURSED_ARTIFACTS.find((x) => x.name === cName);
+      if (c) addCat(c.category, 1);
+    });
+    return counts;
+  }
+
+  function triggerWeaponAttackRoll(agent, weaponObj) {
+    const isRanged = /Fogo|Disparo|Arremesso/i.test(weaponObj.type || "");
+    const isAgile = /ágil/i.test(weaponObj.desc || "");
+    const hasLamina = agent.classId === "ocultista" && agent.trailId === "lamina_paranormal" && Number(agent.nex || 5) >= 10;
+
+    let skillName = isRanged ? "Pontaria" : "Luta";
+    if (hasLamina && (agent.skillDegrees?.["Ocultismo"] || agent.trainedSkills?.includes("Ocultismo"))) {
+      skillName = "Ocultismo";
+    }
+
+    const skObj = DATA.SKILLS.find((s) => s.name === skillName) || DATA.SKILLS[0];
+    let attrKey = skObj.attr;
+    if (!isRanged && isAgile && skillName === "Luta" && Number(agent.attributes?.agi || 0) > Number(agent.attributes?.for || 0)) {
+      attrKey = "agi";
+    }
+
+    const attrVal = Number(agent.attributes?.[attrKey] ?? 1);
+    const { bonus } = getSkillBonus(agent, skObj);
+
+    openDiceDrawer();
+    const sel = document.getElementById("diceSkillSelect");
+    if (sel) sel.value = skillName;
+    const poolInput = document.getElementById("dicePoolCount");
+    const bonusInput = document.getElementById("diceFlatBonus");
+    if (poolInput) poolInput.value = attrVal;
+    if (bonusInput) bonusInput.value = bonus;
+
+    executeSkillRoll(`Ataque: ${weaponObj.name} (${skillName})`, attrVal, bonus);
+  }
+
+  function triggerWeaponDamageRoll(agent, weaponObj) {
+    const rawDmg = String(weaponObj.damage || "1d4").split("/")[0].trim();
+    const isMeleeOrThrown = /Corpo a corpo|Arremesso/i.test(weaponObj.type || "");
+    const isAgile = /ágil/i.test(weaponObj.desc || "");
+    const forVal = Number(agent.attributes?.for || 0);
+    const agiVal = Number(agent.attributes?.agi || 0);
+
+    let attrMod = 0;
+    if (isMeleeOrThrown) {
+      attrMod = isAgile ? Math.max(forVal, agiVal) : forVal;
+    }
+
+    const formula = attrMod > 0 ? `${rawDmg}+${attrMod}` : attrMod < 0 ? `${rawDmg}${attrMod}` : rawDmg;
+    openDiceDrawer();
+    const fInput = document.getElementById("customDiceFormula");
+    if (fInput) fInput.value = formula;
+    executeCustomFormula(formula);
+  }
+
+  function renderGearTabHtml(agent) {
+    const d = computeDerivedStats(agent);
+    const patent = getPatentByPp(agent.patentPp || 0);
+    const catUsage = computeCategoryUsage(agent);
+    const organized = (agent.pickedPowers || []).some((p) => p.includes("Inventário Organizado"));
+    const loadPct = Math.min(100, Math.round((d.currentLoad / Math.max(1, d.maxLoad)) * 100));
+    const tab = state.gearCatalogTab || "weapons";
+    const q = (state.gearCatalogSearch || "").toLowerCase().trim();
+
+    let catalogList = [];
+    if (tab === "weapons") {
+      catalogList = DATA.WEAPONS.filter((w) => !q || `${w.name} ${w.prof} ${w.type} ${w.dmgType} ${w.desc}`.toLowerCase().includes(q));
+    } else if (tab === "protections") {
+      catalogList = DATA.PROTECTIONS.filter((p) => !q || `${p.name} ${p.desc}`.toLowerCase().includes(q));
+    } else if (tab === "items") {
+      catalogList = DATA.GENERAL_ITEMS.filter((i) => !q || `${i.name} ${i.group} ${i.desc}`.toLowerCase().includes(q));
+    } else {
+      catalogList = DATA.CURSED_ARTIFACTS.filter((c) => !q || `${c.name} ${c.element} ${c.desc}`.toLowerCase().includes(q));
+    }
+
+    const weaponsCards = (agent.weapons || []).map((wName, idx) => {
+      const w = DATA.WEAPONS.find((x) => x.name === wName) || { name: wName, category: 0, damage: "—", crit: "20", range: "—", dmgType: "—", spaces: 1, desc: "" };
+      return `
+        <div class="gear-item-card">
+          <div class="gear-item-top">
+            <div>
+              <strong>${escapeHtml(w.name)}</strong>
+              <div class="gear-item-badges">
+                <span class="badge-src">Cat ${formatRomanCat(w.category)}</span>
+                <span class="badge-src">${w.spaces} esp</span>
+                <span class="badge-src">${escapeHtml(w.dmgType || "—")}</span>
+                <span class="badge-src">Crít ${escapeHtml(w.crit || "20")}</span>
+                <span class="badge-src">${escapeHtml(w.range || "Curto")}</span>
+              </div>
+            </div>
+            <button type="button" class="ghost-btn sm danger-text rm-weapon-btn" data-idx="${idx}" title="Remover arma">✕</button>
+          </div>
+          ${w.desc ? `<p class="gear-item-desc">${escapeHtml(w.desc)}</p>` : ""}
+          <div class="gear-item-actions">
+            <button type="button" class="primary-action sm roll-wpn-atk" data-wname="${escapeAttr(w.name)}">🎯 Rolar Ataque</button>
+            <button type="button" class="ghost-btn sm roll-wpn-dmg" data-wname="${escapeAttr(w.name)}">💥 Dano (${escapeHtml(w.damage)})</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const protCards = (agent.protections || []).map((pName, idx) => {
+      const p = DATA.PROTECTIONS.find((x) => x.name === pName) || { name: pName, defense: 0, category: 0, spaces: 2, desc: "" };
+      return `
+        <div class="gear-item-card">
+          <div class="gear-item-top">
+            <div>
+              <strong>${escapeHtml(p.name)}</strong>
+              <div class="gear-item-badges">
+                <span class="badge-src" style="color:var(--ok);">+${p.defense} Defesa</span>
+                <span class="badge-src">Cat ${formatRomanCat(p.category)}</span>
+                <span class="badge-src">${p.spaces} esp</span>
+              </div>
+            </div>
+            <button type="button" class="ghost-btn sm danger-text rm-prot-btn" data-idx="${idx}" title="Remover proteção">✕</button>
+          </div>
+          ${p.desc ? `<p class="gear-item-desc">${escapeHtml(p.desc)}</p>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    const generalCards = (agent.items || []).map((it, idx) => {
+      const base = DATA.GENERAL_ITEMS.find((x) => x.name === it.name) || { name: it.name, category: 0, spaces: 1, group: "Geral", desc: "" };
+      let unitSpace = Number(base.spaces || 0);
+      if (organized && unitSpace === 0.5) unitSpace = 0.25;
+      const totalSp = Math.round(unitSpace * Number(it.qty || 1) * 100) / 100;
+      return `
+        <div class="gear-item-card">
+          <div class="gear-item-top">
+            <div>
+              <strong>${escapeHtml(base.name)}</strong>
+              <div class="gear-item-badges">
+                <span class="badge-src">${escapeHtml(base.group || "Item")}</span>
+                <span class="badge-src">Cat ${formatRomanCat(base.category)}</span>
+                <span class="badge-src">${totalSp} esp total</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="adj-btn qty-item-btn" data-idx="${idx}" data-delta="-1">−</button>
+              <span style="font-family:var(--font-mono);font-size:12px;min-width:22px;text-align:center;">${it.qty || 1}</span>
+              <button type="button" class="adj-btn qty-item-btn" data-idx="${idx}" data-delta="+1">+</button>
+              <button type="button" class="ghost-btn sm danger-text rm-item-btn" data-idx="${idx}" title="Remover item">✕</button>
+            </div>
+          </div>
+          ${base.desc ? `<p class="gear-item-desc">${escapeHtml(base.desc)}</p>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    const cursedCards = (agent.cursedItems || []).map((cName, idx) => {
+      const c = DATA.CURSED_ARTIFACTS.find((x) => x.name === cName) || { name: cName, element: "Medo", category: 2, spaces: 1, desc: "" };
+      return `
+        <div class="gear-item-card" style="border-left:3px solid var(--accent);">
+          <div class="gear-item-top">
+            <div>
+              <strong>${escapeHtml(c.name)}</strong>
+              <div class="gear-item-badges">
+                <span class="badge-src">${escapeHtml(c.element)}</span>
+                <span class="badge-src">Cat ${formatRomanCat(c.category)}</span>
+                <span class="badge-src">${c.spaces || 1} esp</span>
+              </div>
+            </div>
+            <button type="button" class="ghost-btn sm danger-text rm-cursed-btn" data-idx="${idx}" title="Remover artefato">✕</button>
+          </div>
+          ${c.desc ? `<p class="gear-item-desc">${escapeHtml(c.desc)}</p>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="gear-status-strip">
+        <div class="gear-meter-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="tag-mono">CAPACIDADE DE CARGA (${d.overloaded ? "SOBRECARREGADO: -5 CARGA / -3m DESL" : "ESTÁVEL"})</span>
+            <strong style="font-family:var(--font-mono);font-size:13px;color:${d.overloaded ? "var(--danger)" : "var(--ink-primary)"};">${d.currentLoad} / ${d.maxLoad} espaços</strong>
+          </div>
+          <div class="load-bar-track">
+            <div class="load-bar-fill ${d.overloaded ? "over" : ""}" style="width:${loadPct}%;"></div>
+          </div>
+        </div>
+
+        <div class="gear-patent-box">
+          <span class="tag-mono">PATENTE: ${escapeHtml(patent.name.toUpperCase())} · CRÉDITO ${escapeHtml(patent.credit.toUpperCase())}</span>
+          <div class="patent-cats-row">
+            <span>Cat I: <strong>${catUsage[1]}/${patent.cat0}</strong></span>
+            <span>Cat II: <strong>${catUsage[2]}/${patent.cat1}</strong></span>
+            <span>Cat III: <strong>${catUsage[3]}/${patent.cat2}</strong></span>
+            <span>Cat IV: <strong>${catUsage[4]}/${patent.cat3}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-grid-two">
+        <div class="surface-box">
+          <h3>Catálogo de Requisição</h3>
+          <div class="chip-group" style="margin-bottom:10px;">
+            <button type="button" class="filter-chip ${tab === "weapons" ? "active" : ""}" data-gtab="weapons">Armas</button>
+            <button type="button" class="filter-chip ${tab === "protections" ? "active" : ""}" data-gtab="protections">Proteções</button>
+            <button type="button" class="filter-chip ${tab === "items" ? "active" : ""}" data-gtab="items">Gerais</button>
+            <button type="button" class="filter-chip ${tab === "cursed" ? "active" : ""}" data-gtab="cursed">Amaldiçoados</button>
+          </div>
+          <input type="search" class="search-field" id="gearCatalogSearchInput" value="${escapeAttr(state.gearCatalogSearch)}" placeholder="Buscar no catálogo..." style="width:100%;margin-bottom:12px;" />
+
+          <div class="catalog-mini-list">
+            ${catalogList.slice(0, 35).map((entry) => {
+              const meta = tab === "weapons"
+                ? `${entry.damage} · Crít ${entry.crit} · ${entry.spaces} esp · Cat ${formatRomanCat(entry.category)}`
+                : tab === "protections"
+                ? `+${entry.defense} Defesa · ${entry.spaces} esp · Cat ${formatRomanCat(entry.category)}`
+                : tab === "items"
+                ? `${entry.group} · ${entry.spaces} esp · Cat ${formatRomanCat(entry.category)}`
+                : `${entry.element} · ${entry.spaces} esp · Cat ${formatRomanCat(entry.category)}`;
+              return `
+                <div class="catalog-entry-row">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:12.5px;">${escapeHtml(entry.name)}</div>
+                    <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--accent);">${escapeHtml(meta)}</div>
+                    <div style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;">${escapeHtml(entry.desc || "")}</div>
+                  </div>
+                  <button type="button" class="primary-action sm add-catalog-entry" data-etype="${tab}" data-ename="${escapeAttr(entry.name)}">+ Pegar</button>
+                </div>
+              `;
+            }).join("") || "<p class='section-sub'>Nenhum item encontrado.</p>"}
+          </div>
+        </div>
+
+        <div>
+          <div class="surface-box">
+            <h3>Arsenal Equipado (${(agent.weapons || []).length} armas · ${(agent.protections || []).length} proteções)</h3>
+            <div class="gear-cards-stack">
+              ${weaponsCards || "<p class='section-sub' style='margin-bottom:8px;'>Nenhuma arma equipada.</p>"}
+              ${protCards}
+            </div>
+          </div>
+
+          <div class="surface-box">
+            <h3>Mochila &amp; Artefatos (${(agent.items || []).length + (agent.cursedItems || []).length})</h3>
+            <div class="gear-cards-stack">
+              ${generalCards}
+              ${cursedCards}
+              ${!generalCards && !cursedCards ? "<p class='section-sub' style='margin:0;'>Nenhum item geral ou amaldiçoado na mochila.</p>" : ""}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderSheetTabContent(agent) {
     const wrap = document.getElementById("sheetTabContent");
     if (!wrap) return;
@@ -1647,87 +1925,111 @@
         });
       });
     } else if (state.sheetTab === "gear") {
-      wrap.innerHTML = `
-        <div class="sheet-grid-two">
-          <div class="surface-box">
-            <h3>Adicionar Equipamento</h3>
-            <div class="dossier-lines">
-              <div class="line-field">
-                <label>Arma</label>
-                <div style="display:flex;gap:6px;">
-                  <select class="line-select" id="rtWeaponSel">
-                    ${DATA.WEAPONS.map((w) => `<option value="${escapeAttr(w.name)}">${escapeHtml(w.name)} (${w.damage})</option>`).join("")}
-                  </select>
-                  <button type="button" class="primary-action sm" id="rtAddWeapon">+</button>
-                </div>
-              </div>
-              <div class="line-field">
-                <label>Proteção</label>
-                <div style="display:flex;gap:6px;">
-                  <select class="line-select" id="rtProtSel">
-                    ${DATA.PROTECTIONS.map((p) => `<option value="${escapeAttr(p.name)}">${escapeHtml(p.name)} (+${p.defense} Def)</option>`).join("")}
-                  </select>
-                  <button type="button" class="primary-action sm" id="rtAddProt">+</button>
-                </div>
-              </div>
-              <div class="line-field">
-                <label>Item Geral / Medicamento / Paranormal</label>
-                <div style="display:flex;gap:6px;">
-                  <select class="line-select" id="rtItemSel">
-                    ${DATA.GENERAL_ITEMS.map((it) => `<option value="${escapeAttr(it.name)}">${escapeHtml(it.name)}</option>`).join("")}
-                  </select>
-                  <button type="button" class="primary-action sm" id="rtAddItem">+</button>
-                </div>
-              </div>
-              <div class="line-field">
-                <label>Item Amaldiçoado</label>
-                <div style="display:flex;gap:6px;">
-                  <select class="line-select" id="rtCursedSel">
-                    ${DATA.CURSED_ARTIFACTS.map((c) => `<option value="${escapeAttr(c.name)}">[${c.element}] ${escapeHtml(c.name)}</option>`).join("")}
-                  </select>
-                  <button type="button" class="primary-action sm" id="rtAddCursed">+</button>
-                </div>
-              </div>
-            </div>
-          </div>
+      wrap.innerHTML = renderGearTabHtml(agent);
 
-          <div class="surface-box">
-            <h3>Inventário Atual (${computeDerivedStats(agent).currentLoad} / ${computeDerivedStats(agent).maxLoad} espaços)</h3>
-            <p><strong>Armas:</strong> ${(agent.weapons || []).join(", ") || "Nenhuma"}</p>
-            <p><strong>Proteções:</strong> ${(agent.protections || []).join(", ") || "Nenhuma"}</p>
-            <p><strong>Itens Gerais:</strong> ${(agent.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ") || "Nenhum"}</p>
-            <p><strong>Itens Amaldiçoados:</strong> ${(agent.cursedItems || []).join(", ") || "Nenhum"}</p>
-          </div>
-        </div>
-      `;
-
-      document.getElementById("rtAddWeapon")?.addEventListener("click", async () => {
-        agent.weapons = [...(agent.weapons || []), document.getElementById("rtWeaponSel").value];
-        await persistAgentMutation(agent);
-        renderActiveSheet();
+      wrap.querySelectorAll("[data-gtab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.gearCatalogTab = btn.dataset.gtab;
+          renderSheetTabContent(agent);
+        });
       });
-      document.getElementById("rtAddProt")?.addEventListener("click", async () => {
-        const v = document.getElementById("rtProtSel").value;
-        if (!(agent.protections || []).includes(v)) {
-          agent.protections = [...(agent.protections || []), v];
-          await persistAgentMutation(agent);
-          renderActiveSheet();
+
+      document.getElementById("gearCatalogSearchInput")?.addEventListener("input", (e) => {
+        state.gearCatalogSearch = e.target.value;
+        renderSheetTabContent(agent);
+        const inp = document.getElementById("gearCatalogSearchInput");
+        if (inp) {
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
         }
       });
-      document.getElementById("rtAddItem")?.addEventListener("click", async () => {
-        const v = document.getElementById("rtItemSel").value;
-        agent.items = agent.items || [];
-        const ex = agent.items.find((i) => i.name === v);
-        if (ex) ex.qty = Number(ex.qty || 1) + 1;
-        else agent.items.push({ name: v, qty: 1 });
-        await persistAgentMutation(agent);
-        renderActiveSheet();
+
+      wrap.querySelectorAll(".add-catalog-entry").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const etype = btn.dataset.etype;
+          const ename = btn.dataset.ename;
+          if (etype === "weapons") {
+            agent.weapons = [...(agent.weapons || []), ename];
+          } else if (etype === "protections") {
+            if (!(agent.protections || []).includes(ename)) {
+              agent.protections = [...(agent.protections || []), ename];
+            }
+          } else if (etype === "items") {
+            agent.items = agent.items || [];
+            const ex = agent.items.find((i) => i.name === ename);
+            if (ex) ex.qty = Number(ex.qty || 1) + 1;
+            else agent.items.push({ name: ename, qty: 1 });
+          } else if (etype === "cursed") {
+            agent.cursedItems = [...(agent.cursedItems || []), ename];
+          }
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
       });
-      document.getElementById("rtAddCursed")?.addEventListener("click", async () => {
-        const v = document.getElementById("rtCursedSel").value;
-        agent.cursedItems = [...(agent.cursedItems || []), v];
-        await persistAgentMutation(agent);
-        renderActiveSheet();
+
+      wrap.querySelectorAll(".rm-weapon-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.idx);
+          agent.weapons = (agent.weapons || []).filter((_, i) => i !== idx);
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".rm-prot-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.idx);
+          agent.protections = (agent.protections || []).filter((_, i) => i !== idx);
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".qty-item-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.idx);
+          const delta = Number(btn.dataset.delta);
+          agent.items = agent.items || [];
+          if (agent.items[idx]) {
+            const nextQty = Number(agent.items[idx].qty || 1) + delta;
+            if (nextQty <= 0) agent.items.splice(idx, 1);
+            else agent.items[idx].qty = nextQty;
+          }
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".rm-item-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.idx);
+          agent.items = (agent.items || []).filter((_, i) => i !== idx);
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".rm-cursed-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.idx);
+          agent.cursedItems = (agent.cursedItems || []).filter((_, i) => i !== idx);
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".roll-wpn-atk").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const w = DATA.WEAPONS.find((x) => x.name === btn.dataset.wname);
+          if (w) triggerWeaponAttackRoll(agent, w);
+        });
+      });
+
+      wrap.querySelectorAll(".roll-wpn-dmg").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const w = DATA.WEAPONS.find((x) => x.name === btn.dataset.wname);
+          if (w) triggerWeaponDamageRoll(agent, w);
+        });
       });
     } else {
       wrap.innerHTML = `
