@@ -1,6 +1,6 @@
-/* =========================================================
-   BANCO DE DADOS — ORDEM PARANORMAL (BASE + SOBREVIVENDO AO HORROR)
-   ========================================================= */
+/* ==========================================================================
+   BANCO DE DADOS — ORDEM PARANORMAL (LIVRO BASE + SOBREVIVENDO AO HORROR)
+   ========================================================================== */
 
 window.ORDEM_DATA = {
   pericias: [
@@ -35,11 +35,11 @@ window.ORDEM_DATA = {
   ],
 
   origens: [
-    { nome: "Acadêmico", fonte: "Livro Base", pericias: ["Ciências", "Investigação"], poder: { nome: "Saber é Poder", descricao: "Gasta 2 PE para +5 em teste usando Intelecto." } },
+    { nome: "Acadêmico", fonte: "Livro Base", pericias: ["Ciências", "Investigação"], poder: { nome: "Saber é Poder", descricao: "Gasta 2 PE para +5 em testes baseados em Intelecto." } },
     { nome: "Agente de Saúde", fonte: "Livro Base", pericias: ["Intuição", "Medicina"], poder: { nome: "Técnica Medicinal", descricao: "Soma seu Intelecto ao total de PV curados." } },
     { nome: "Amnésico", fonte: "Livro Base", pericias: ["2 à escolha do Mestre"], poder: { nome: "Vislumbres do Passado", descricao: "Uma vez por sessão, teste de INT (DT 10) para reconhecer algo; recebe 1d4 PE temporários e pista." } },
-    { nome: "Artista", fonte: "Livro Base", pericias: ["Artes", "Enganação"], poder: { nome: "Magnum Opus", descricao: "Uma vez por missão, pode fazer personagem da cena reconhecê-lo e receber +5 em testes com Presença contra ele." } },
-    { nome: "Atleta", fonte: "Livro Base", pericias: ["Acrobacia", "Atletismo"], poder: { nome: "110%", descricao: "Gasta 2 PE para +5 em testes com Força ou Agilidade (exceto Luta e Pontaria)." } },
+    { nome: "Artista", fonte: "Livro Base", pericias: ["Artes", "Enganação"], poder: { nome: "Magnum Opus", descricao: "Uma vez por missão, pode fazer alguém da cena reconhecê-lo e receber +5 em testes com Presença contra ele." } },
+    { nome: "Atleta", fonte: "Livro Base", pericias: ["Acrobacia", "Atletismo"], poder: { nome: "110%", descricao: "Gasta 2 PE para +5 em testes de Força ou Agilidade (exceto Luta e Pontaria)." } },
     { nome: "Chef", fonte: "Livro Base", pericias: ["Fortitude", "Profissão"], poder: { nome: "Ingrediente Secreto", descricao: "Em interlúdio, prato especial concede efeito de dois pratos para você e quem se alimentar." } },
     { nome: "Criminoso", fonte: "Livro Base", pericias: ["Crime", "Furtividade"], poder: { nome: "O Crime Compensa", descricao: "Leva 1 item encontrado na missão para a próxima sem contar no limite por patente." } },
     { nome: "Cultista Arrependido", fonte: "Livro Base", pericias: ["Ocultismo", "Religião"], poder: { nome: "Traços do Outro Lado", descricao: "Recebe 1 poder paranormal à escolha e começa com metade da Sanidade normal." } },
@@ -133,10 +133,10 @@ window.ORDEM_DATA = {
         { nome: "Possuído", fonte: "Sobrevivendo ao Horror", descricao: "Canaliza entidade conectada ao agente." }
       ]
     },
-    Mundano: {
+    Sobrevivente: {
       pvInicial: 8, pvNivel: 2, peInicial: 2, peNivel: 1, sanInicial: 8, sanNivel: 2,
       proficiencias: "Armas simples",
-      habilidadeBase: { nome: "Empenho (Sobrevivendo ao Horror)", descricao: "Gasta 1 PE para +2 em teste de perícia (estágios iniciais)." },
+      habilidadeBase: { nome: "Esforço Extra (Sobrevivendo ao Horror)", descricao: "Gasta 1 PE para +2 em teste de perícia (estágios iniciais)." },
       trilhas: [
         { nome: "Durão", fonte: "Sobrevivendo ao Horror", descricao: "Resistência física e combate improvisado." },
         { nome: "Esperto", fonte: "Sobrevivendo ao Horror", descricao: "Investigação e perícias." },
@@ -144,7 +144,7 @@ window.ORDEM_DATA = {
       ]
     }
   }
-  },
+   },
 
   equipamentos: [
     { nome: "Faca", tipo: "Arma Simples", categoria: 0, espacos: 1, dano: "1d4", critico: "19", alcance: "Curto", tipoDano: "Corte" },
