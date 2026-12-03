@@ -1,970 +1,1993 @@
 (function () {
-  const STORAGE_KEY = "ordem_paranormal_agents_v1";
+  "use strict";
+
+  const DATA = window.ORDEM_DATA;
 
   const state = {
     view: "library",
-    agents: loadAgents(),
-    search: "",
+    sheetTab: "overview",
+    agents: [],
     activeAgentId: null,
-    activeTab: "resumo",
+    filters: {
+      search: "",
+      classFilter: "all",
+      modeFilter: "all"
+    },
     wizardStep: 0,
-    editingId: null,
-    draft: createEmptyDraft()
+    wizardOriginFilter: "all",
+    wizardOriginSearch: "",
+    wizardDraft: createDefaultDraft(),
+    diceLog: [],
+    levelUpSession: null
   };
 
-  const els = {
-    viewLibrary: document.getElementById("view-library"),
-    viewWizard: document.getElementById("view-wizard"),
-    viewSheet: document.getElementById("view-sheet"),
-    btnViewLibrary: document.getElementById("btn-view-library"),
-    btnViewWizard: document.getElementById("btn-view-wizard"),
-    btnCancelWizard: document.getElementById("btn-cancel-wizard"),
-    btnPrevStep: document.getElementById("btn-prev-step"),
-    btnNextStep: document.getElementById("btn-next-step"),
-    btnSaveAgent: document.getElementById("btn-save-agent"),
-    wizardSteps: document.getElementById("wizard-steps"),
-    wizardBody: document.getElementById("wizard-body"),
-    wizardTitle: document.getElementById("wizard-title"),
-    agentsList: document.getElementById("agents-list"),
-    searchAgents: document.getElementById("search-agents"),
-    btnImportJson: document.getElementById("btn-import-json"),
-    fileImportJson: document.getElementById("file-import-json"),
-    sheetContainer: document.getElementById("sheet-container")
-  };
-
-  const STEPS = [
-    "Identidade & NEX",
-    "Atributos",
-    "Classe & Trilha",
-    "Origem & Perícias",
-    "Poderes, Rituais & Itens"
+  const WIZARD_STEPS = [
+    "01. Conceito & Regra",
+    "02. Atributos",
+    "03. Origem",
+    "04. Classe & Trilha",
+    "05. Perícias & Arsenal",
+    "06. Identidade & Revisão"
   ];
 
-  function createEmptyDraft() {
+  function createDefaultDraft() {
     return {
-      id: null,
+      id: "ag_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
       name: "",
       player: "",
+      concept: "",
+      ruleMode: "standard", // "standard" | "no_sanity"
+      nex0Mode: false,
+      classId: "combatente",
       nex: 5,
-      attributes: { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
-      className: "Combatente",
-      trackId: "aniquilador",
-      originId: "academico",
+      stage: 1,
+      trailId: "",
+      affinity: "",
+      attributes: { agi: 1, for: 1, int: 1, pre: 1, vig: 1 },
+      originId: "investigador",
+      originCustomSkills: [],
+      professionLabel: "",
       trainedSkills: [],
-      powers: [],
-      rituals: [],
+      skillDegrees: {}, // { [skillName]: 1 | 2 | 3 } -> treinado, veterano, expert
+      pickedPowers: [],
+      pickedParanormalPowers: [],
+      pickedRituals: [],
+      weapons: [],
+      protections: [],
       items: [],
-      modifications: [],
-      notes: "",
+      cursedItems: [],
+      patentPp: 0,
+      conditions: [],
       currentPv: null,
       currentPe: null,
-      currentSan: null
+      currentSan: null,
+      currentPd: null,
+      tempPv: 0,
+      tempPe: 0,
+      tempSan: 0,
+      tempPd: 0,
+      appearance: "",
+      personality: "",
+      history: "",
+      objective: "",
+      notes: ""
     };
   }
 
-  function loadAgents() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
+  /* ==========================================================================
+     CÁLCULOS DE REGRAS (LIVRO BASE v1.3 + SOBREVIVENDO AO HORROR)
+     ========================================================================== */
+  function getPeLimitPerTurn(agent) {
+    if (agent.classId === "sobrevivente") return 1;
+    if (agent.nex0Mode) return 1;
+    const nex = Number(agent.nex || 5);
+    let limit = Math.max(1, Math.floor(nex / 5));
+    const hasDedication =
+      (agent.originId === "universitario") ||
+      (agent.pickedPowers || []).some((p) => p.includes("Dedicação"));
+    if (hasDedication) limit += 1;
+    return limit;
   }
 
-  function saveAgents() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.agents));
-    } catch (err) {
-      console.error("Erro ao salvar no localStorage:", err);
-    }
+  function getRitualDt(agent) {
+    const pre = Number(agent.attributes?.pre || 1);
+    const peLimit = getPeLimitPerTurn(agent);
+    let dt = 10 + peLimit + pre;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Especialista em Elemento"))) dt += 2;
+    if (agent.classId === "ocultista" && agent.trailId === "graduado" && Number(agent.nex) >= 65) dt += 5;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Traçado Conjuratório"))) dt += 2;
+    return dt;
   }
 
-  function getNexInfo(nex) {
-    return ORDEM_DATA.nexTable.find((row) => row.nex === Number(nex)) || ORDEM_DATA.nexTable[0];
-  }
+  function computeDerivedStats(agent) {
+    const cls = DATA.CLASSES[agent.classId] || DATA.CLASSES.combatente;
+    const vig = Number(agent.attributes?.vig || 1);
+    const pre = Number(agent.attributes?.pre || 1);
+    const intVal = Number(agent.attributes?.int || 1);
+    const agi = Number(agent.attributes?.agi || 1);
+    const forVal = Number(agent.attributes?.for || 1);
 
-  function getClassInfo(className) {
-    return ORDEM_DATA.classes[className] || ORDEM_DATA.classes.Combatente;
-  }
+    const isSurvivor = cls.isSurvivor || agent.classId === "sobrevivente";
+    const steps = isSurvivor
+      ? Math.max(0, Number(agent.stage || 1) - 1)
+      : Math.max(0, Math.floor((Number(agent.nex || 5) - 5) / 5));
 
-  function getOriginInfo(originId) {
-    return ORDEM_DATA.origins.find((o) => o.id === originId) || ORDEM_DATA.origins[0];
-  }
+    const nexMultiplier5 = isSurvivor
+      ? Number(agent.stage || 1)
+      : Math.max(1, Math.floor(Number(agent.nex || 5) / 5));
 
-  function getRequiredSkillsCount(agent) {
-    const cls = getClassInfo(agent.className);
-    const intBonus = Math.max(0, Number(agent.attributes.INT || 0));
-    return cls.baseSkillsCount + intBonus;
-  }
+    const nexMultiplier10 = isSurvivor
+      ? Math.max(1, Math.ceil(Number(agent.stage || 1) / 2))
+      : Math.max(1, Math.floor(Number(agent.nex || 5) / 10));
 
-  function calculateStats(agent) {
-    const nexRow = getNexInfo(agent.nex);
-    const cls = getClassInfo(agent.className);
-    const origin = getOriginInfo(agent.originId);
-    const stepsAbove5 = Math.max(0, (Number(agent.nex) - 5) / 5);
-
-    const vig = Number(agent.attributes.VIG || 0);
-    const pre = Number(agent.attributes.PRE || 0);
-    const agi = Number(agent.attributes.AGI || 0);
-
-    let maxPv = cls.pvInit + vig + stepsAbove5 * (cls.pvLevel + vig);
-    let maxPe = cls.peInit + pre + stepsAbove5 * (cls.peLevel + pre);
-    let maxSan = cls.sanInit + stepsAbove5 * cls.sanLevel;
-
-    if (origin.id === "desgarrado") {
-      maxPv += stepsAbove5 * 1;
+    let maxPv = cls.pvBase + steps * (cls.pvPerStep + vig);
+    if (agent.originId === "desgarrado") maxPv += nexMultiplier5;
+    if (agent.originId === "mergulhador") maxPv += 5;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Vitalidade Reforçada"))) maxPv += nexMultiplier5;
+    if ((agent.pickedParanormalPowers || []).some((p) => p.includes("Sangue de Ferro"))) maxPv += 2 * nexMultiplier5;
+    if (agent.classId === "combatente" && agent.trailId === "tropa_choque" && Number(agent.nex) >= 10) {
+      maxPv += nexMultiplier5;
     }
-    if (origin.id === "universitario") {
-      maxPe += 1 + stepsAbove5 * 1;
-    }
-    if (origin.id === "vitima") {
-      maxSan += stepsAbove5 * 1;
-    }
-    if (origin.id === "cultista_arrependido") {
-      maxSan = Math.max(1, maxSan - 10);
-    }
-    if (agent.powers.includes("sangue_de_ferro")) {
-      maxPv += stepsAbove5 * 2;
-    }
-    if (agent.powers.includes("potencial_aprimorado")) {
-      maxPe += stepsAbove5 * 1;
+    if (!isSurvivor && agent.classId === "combatente" && agent.trailId === "monstruoso" && agent.affinity === "Morte" && Number(agent.nex) >= 10) {
+      maxPv += forVal;
     }
 
-    const defense = 10 + agi;
-    const displacement = 9; // 6 quadrados / 9 metros padrão
+    const useIntForPe = (agent.pickedPowers || []).some((p) => p.includes("Racionalidade Inflexível"));
+    const peAttr = useIntForPe ? intVal : pre;
+
+    const noSanity = agent.ruleMode === "no_sanity";
+    let maxPe = 0;
+    let maxSan = 0;
+    let maxPd = 0;
+
+    if (noSanity) {
+      maxPd = cls.pdBase + steps * (cls.pdPerStep + peAttr);
+      if (agent.originId === "universitario") maxPd += 1 + Math.floor(Math.max(0, Number(agent.nex || 5) - 15) / 10);
+      if ((agent.pickedPowers || []).some((p) => p.includes("Personalidade Esotérica"))) maxPd += 3;
+      if ((agent.pickedPowers || []).some((p) => p.includes("Vontade Inabalável"))) maxPd += nexMultiplier10;
+      if (agent.classId === "especialista" && agent.trailId === "bibliotecario" && Number(agent.nex) >= 99) maxPd += intVal;
+      if (agent.originId === "cultista_arrependido") maxPd = Math.max(1, maxPd - 2);
+    } else {
+      maxPe = cls.peBase + steps * (cls.pePerStep + peAttr);
+      maxSan = cls.sanBase + steps * cls.sanPerStep;
+
+      if (agent.originId === "universitario") {
+        const oddBonus = Number(agent.nex || 5) >= 15 ? Math.floor((Number(agent.nex || 5) - 5) / 10) : 0;
+        maxPe += 1 + oddBonus;
+      }
+      if ((agent.pickedPowers || []).some((p) => p.includes("Personalidade Esotérica"))) maxPe += 3;
+      if ((agent.pickedPowers || []).some((p) => p.includes("Vontade Inabalável"))) maxPe += nexMultiplier10;
+      if (agent.originId === "vitima") maxSan += nexMultiplier5;
+      if (agent.originId === "cultista_arrependido") maxSan = Math.max(1, Math.floor(maxSan / 2));
+
+      const transcendCount = (agent.pickedPowers || []).filter((p) => p.includes("Transcender")).length;
+      if (!isSurvivor && transcendCount > 0) {
+        maxSan = Math.max(1, maxSan - transcendCount * cls.sanPerStep);
+      }
+      if (agent.classId === "combatente" && agent.trailId === "monstruoso" && Number(agent.nex) >= 99) {
+        maxSan = 1;
+      }
+    }
+
+    let defense = 10 + agi;
+    if (agent.originId === "policial") defense += 2;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Reflexos Defensivos"))) defense += 2;
+    if ((agent.pickedParanormalPowers || []).some((p) => p.includes("Precognição"))) defense += 2;
+    if (agent.classId === "combatente" && agent.trailId === "monstruoso" && agent.affinity === "Conhecimento" && Number(agent.nex) >= 10) {
+      defense += intVal;
+    }
+    (agent.protections || []).forEach((protName) => {
+      const pObj = DATA.PROTECTIONS.find((x) => x.name === protName);
+      if (pObj) defense += pObj.defense;
+    });
+
+    let movement = 9;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Atlético") || p.includes("Correria Desesperada"))) {
+      movement += 3;
+    }
+
+    const hasBackpack = (agent.items || []).some((i) => i.name === "Mochila militar");
+    const hasInventárioOtimizado =
+      (agent.classId === "especialista" && agent.trailId === "tecnico" && Number(agent.nex) >= 10) ||
+      (agent.pickedPowers || []).some((p) => p.includes("Inventário Organizado"));
+
+    let maxLoad = forVal === 0 ? 2 : forVal * 5;
+    if (hasInventárioOtimizado) maxLoad += intVal;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Mochileiro"))) maxLoad += 5;
+    if (hasBackpack) maxLoad += 2;
+
+    const currentLoad = calcCurrentLoad(agent);
+    const overloaded = currentLoad > maxLoad;
+    if (overloaded) movement = Math.max(1.5, movement - 3);
 
     return {
-      rank: nexRow.rank,
-      peLimit: nexRow.peLimit,
-      maxPv: Math.max(1, Math.round(maxPv)),
-      maxPe: Math.max(1, Math.round(maxPe)),
-      maxSan: Math.max(1, Math.round(maxSan)),
+      maxPv: Math.max(1, maxPv),
+      maxPe: Math.max(0, maxPe),
+      maxSan: Math.max(1, maxSan),
+      maxPd: Math.max(1, maxPd),
       defense,
-      displacement
+      movement,
+      maxLoad,
+      currentLoad,
+      overloaded,
+      peLimit: getPeLimitPerTurn(agent),
+      ritualDt: getRitualDt(agent)
     };
   }
 
-  function getSkillTrainingBonus(agent, skillName) {
-    const origin = getOriginInfo(agent.originId);
-    const isOriginSkill = origin.skill === skillName;
-    const isTrained = isOriginSkill || agent.trainedSkills.includes(skillName);
-    if (!isTrained) return 0;
-    if (Number(agent.nex) >= 70) return 15;
-    if (Number(agent.nex) >= 35) return 10;
-    return 5;
+  function calcCurrentLoad(agent) {
+    const organized = (agent.pickedPowers || []).some((p) => p.includes("Inventário Organizado"));
+    let total = 0;
+
+    (agent.weapons || []).forEach((wName) => {
+      const w = DATA.WEAPONS.find((x) => x.name === wName);
+      if (w) total += w.spaces || 0;
+    });
+    (agent.protections || []).forEach((pName) => {
+      const p = DATA.PROTECTIONS.find((x) => x.name === pName);
+      if (p) total += p.spaces || 0;
+    });
+    (agent.items || []).forEach((it) => {
+      const base = DATA.GENERAL_ITEMS.find((x) => x.name === it.name);
+      let sp = base ? Number(base.spaces || 0) : Number(it.spaces || 0);
+      if (organized && sp === 0.5) sp = 0.25;
+      total += sp * Number(it.qty || 1);
+    });
+    (agent.cursedItems || []).forEach((cName) => {
+      const c = DATA.CURSED_ARTIFACTS.find((x) => x.name === cName);
+      if (c) total += c.spaces || 1;
+    });
+
+    return Math.round(total * 100) / 100;
   }
 
-  function setView(viewName) {
-    state.view = viewName;
-    els.viewLibrary.classList.toggle("is-active", viewName === "library");
-    els.viewWizard.classList.toggle("is-active", viewName === "wizard");
-    els.viewSheet.classList.toggle("is-active", viewName === "sheet");
+  function getSkillBonus(agent, skillObj) {
+    const deg = Number(agent.skillDegrees?.[skillObj.name] || (agent.trainedSkills?.includes(skillObj.name) ? 1 : 0));
+    let bonus = deg === 3 ? 15 : deg === 2 ? 10 : deg === 1 ? 5 : 0;
 
-    els.btnViewLibrary.classList.toggle("is-active", viewName === "library");
-    els.btnViewWizard.classList.toggle("is-active", viewName === "wizard");
+    if (agent.originId === "diplomata" && skillObj.name === "Diplomacia") bonus += 2;
+    if (agent.classId === "combatente" && agent.trailId === "agente_secreto" && Number(agent.nex) >= 40 && (skillObj.name === "Diplomacia" || skillObj.name === "Enganação")) {
+      bonus += 2;
+    }
+    if (agent.classId === "combatente" && agent.trailId === "cacador" && Number(agent.nex) >= 10 && skillObj.name === "Sobrevivência") {
+      bonus += 2;
+    }
+    if (agent.classId === "ocultista" && agent.trailId === "exorcista" && Number(agent.nex) >= 10 && skillObj.name === "Religião") {
+      bonus += 2;
+    }
+    if ((agent.pickedParanormalPowers || []).some((p) => p.includes("Espreitar da Besta")) && skillObj.name === "Furtividade") {
+      bonus += agent.affinity === "Sangue" ? 10 : 5;
+    }
+    if ((agent.pickedPowers || []).some((p) => p.includes("Vitalidade Reforçada")) && skillObj.name === "Fortitude") bonus += 2;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Vontade Inabalável")) && skillObj.name === "Vontade") bonus += 2;
+    if ((agent.pickedPowers || []).some((p) => p.includes("Observador")) && skillObj.name === "Intuição") {
+      bonus += Number(agent.attributes?.int || 0);
+    }
+    if (agent.originId === "profetizado" && skillObj.name === "Vontade") bonus += 2;
+
+    const derived = computeDerivedStats(agent);
+    if (skillObj.loadPenalty && derived.overloaded) bonus -= 5;
+
+    return { deg, bonus };
+  }
+
+  function getOriginSkills(draft) {
+    const orig = DATA.ORIGINS.find((o) => o.id === draft.originId);
+    if (!orig) return [];
+    const base = [...(orig.skills || [])];
+    (draft.originCustomSkills || []).forEach((s) => {
+      if (s && !base.includes(s)) base.push(s);
+    });
+    return base;
+  }
+
+  function getRequiredExtraSkillCount(draft) {
+    const cls = DATA.CLASSES[draft.classId] || DATA.CLASSES.combatente;
+    const intVal = Number(draft.attributes?.int || 1);
+    if (draft.classId === "sobrevivente") return Math.max(0, 1 + intVal);
+    if (draft.classId === "combatente") return Math.max(0, 2 + 1 + intVal); // 1 luta/pontaria + 1 fort/reflexos + 1+INT
+    if (draft.classId === "especialista") return Math.max(0, 7 + intVal);
+    if (draft.classId === "ocultista") return Math.max(0, 2 + 3 + intVal); // ocultismo + vontade + 3+INT
+    return cls.skillFormulaLabel ? 3 + intVal : 3;
+  }
+
+  function getLockedClassSkills(draft) {
+    if (draft.classId === "ocultista") return ["Ocultismo", "Vontade"];
+    return [];
+  }
+
+  function syncDraftVitals(draft) {
+    const d = computeDerivedStats(draft);
+    draft.currentPv = d.maxPv;
+    draft.currentPe = d.maxPe;
+    draft.currentSan = d.maxSan;
+    draft.currentPd = d.maxPd;
+  }
+
+  function applyThemeFromAgent(agent) {
+    document.body.className = document.body.className.replace(/\btheme-\S+/g, "").trim();
+    if (state.diceLog) {
+      // preserva dice-open se aberto
+    }
+    let theme = "theme-void";
+    const aff = (agent?.affinity || "").toLowerCase();
+    if (aff === "sangue") theme = "theme-sangue";
+    else if (aff === "morte") theme = "theme-morte";
+    else if (aff === "conhecimento") theme = "theme-conhecimento";
+    else if (aff === "energia") theme = "theme-energia";
+    else if (aff === "medo") theme = "theme-medo";
+    else if (agent?.classId === "ocultista") theme = "theme-conhecimento";
+    else if (agent?.classId === "combatente") theme = "theme-sangue";
+
+    document.body.classList.add(theme);
+    if (document.getElementById("diceDrawer")?.classList.contains("open-drawer")) {
+      document.body.classList.add("dice-open");
+    }
+  }
+
+  /* ==========================================================================
+     NAVEGAÇÃO ENTRE VIEWS
+     ========================================================================== */
+  function switchView(viewName) {
+    state.view = viewName;
+    document.querySelectorAll(".nav-pill").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.view === viewName);
+    });
+    document.querySelectorAll(".view-panel").forEach((sec) => {
+      sec.classList.toggle("active", sec.id === "view-" + viewName);
+    });
 
     if (viewName === "library") renderLibrary();
     if (viewName === "wizard") renderWizard();
-    if (viewName === "sheet") renderSheet();
+    if (viewName === "sheet") renderActiveSheet();
   }
 
-  function openWizard(existingAgent = null) {
-    if (existingAgent) {
-      state.editingId = existingAgent.id;
-      state.draft = JSON.parse(JSON.stringify(existingAgent));
-      els.wizardTitle.textContent = `Editando Agente — ${existingAgent.name || "Sem Nome"}`;
-    } else {
-      state.editingId = null;
-      state.draft = createEmptyDraft();
-      els.wizardTitle.textContent = "Criação de Agente";
-    }
-    state.wizardStep = 0;
-    setView("wizard");
-  }
-
+  /* ==========================================================================
+     01. BIBLIOTECA
+     ========================================================================== */
   function renderLibrary() {
-    const q = state.search.trim().toLowerCase();
-    const filtered = state.agents.filter((a) => {
-      const cls = getClassInfo(a.className);
-      const track = cls.tracks.find((t) => t.id === a.trackId);
-      const text = `${a.name} ${a.player} ${a.className} ${track ? track.name : ""} ${a.nex}%`.toLowerCase();
-      return !q || text.includes(q);
+    const grid = document.getElementById("agentsGrid");
+    if (!grid) return;
+
+    const q = (state.filters.search || "").toLowerCase().trim();
+    const filtered = state.agents.filter((ag) => {
+      if (state.filters.classFilter !== "all" && ag.classId !== state.filters.classFilter) return false;
+      if (state.filters.modeFilter !== "all" && (ag.ruleMode || "standard") !== state.filters.modeFilter) return false;
+      if (q) {
+        const origName = DATA.ORIGINS.find((o) => o.id === ag.originId)?.name || "";
+        const trailName = (DATA.CLASSES[ag.classId]?.trails || []).find((t) => t.id === ag.trailId)?.name || "";
+        const hay = `${ag.name || ""} ${ag.player || ""} ${ag.concept || ""} ${origName} ${trailName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
 
-    if (!filtered.length) {
-      els.agentsList.innerHTML = `
-        <div class="empty-state" style="grid-column: 1 / -1;">
-          <h3>Nenhuma ficha encontrada</h3>
-          <p class="muted">Crie um novo agente ou importe um arquivo JSON para começar.</p>
-          <div style="margin-top: 14px;">
-            <button type="button" id="btn-empty-create" class="btn btn-primary">+ Criar Primeiro Agente</button>
-          </div>
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-library">
+          <span class="tag-mono">NENHUM DOSSIÊ LOCALIZADO</span>
+          <h3>Nenhum agente corresponde ao filtro atual</h3>
+          <p class="section-sub">Crie um novo agente pelo guia passo a passo ou importe uma ficha em JSON.</p>
+          <button type="button" class="primary-action" id="emptyCreateBtn">+ Iniciar Wizard de Criação</button>
         </div>
       `;
-      const btnEmpty = document.getElementById("btn-empty-create");
-      if (btnEmpty) btnEmpty.addEventListener("click", () => openWizard());
+      document.getElementById("emptyCreateBtn")?.addEventListener("click", () => {
+        state.wizardDraft = createDefaultDraft();
+        state.wizardStep = 0;
+        switchView("wizard");
+      });
       return;
     }
 
-    els.agentsList.innerHTML = filtered
-      .map((agent) => {
-        const stats = calculateStats(agent);
-        const cls = getClassInfo(agent.className);
-        const track = cls.tracks.find((t) => t.id === agent.trackId);
-        return `
-          <article class="agent-card">
-            <div>
-              <div class="agent-meta">NEX ${agent.nex}% · ${stats.rank}</div>
-              <h3>${escapeHtml(agent.name || "Agente sem nome")}</h3>
-              <div class="muted">${escapeHtml(agent.className)} — ${escapeHtml(track ? track.name : "")}</div>
-              <div class="agent-meta" style="margin-top: 10px;">
-                PV ${stats.maxPv} · PE ${stats.maxPe} · SAN ${stats.maxSan} · DEF ${stats.defense}
+    grid.innerHTML = filtered.map((ag) => {
+      const cls = DATA.CLASSES[ag.classId] || DATA.CLASSES.combatente;
+      const orig = DATA.ORIGINS.find((o) => o.id === ag.originId);
+      const trail = (cls.trails || []).find((t) => t.id === ag.trailId);
+      const d = computeDerivedStats(ag);
+      const isNoSan = ag.ruleMode === "no_sanity";
+      const accent = DATA.ELEMENTS.find((e) => e.id === ag.affinity)?.accent || "#d8dee9";
+      const patamarLabel = ag.classId === "sobrevivente" ? `Estágio ${ag.stage || 1}` : `NEX ${ag.nex || 5}%`;
+
+      return `
+        <article class="agent-card" style="--card-accent: ${accent};">
+          <div>
+            <div class="agent-card-top">
+              <div>
+                <span class="tag-mono">${cls.name}${trail ? " // " + trail.name : ""}</span>
+                <h3 class="agent-card-name">${escapeHtml(ag.name || "Agente Sem Nome")}</h3>
+                <div class="agent-card-sub">${orig ? escapeHtml(orig.name) : "Sem Origem"}${ag.player ? " · Jogador: " + escapeHtml(ag.player) : ""}</div>
               </div>
+              <span class="nex-pill">${patamarLabel}</span>
             </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-sm" data-open-agent="${agent.id}">Abrir Dossiê</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-edit-agent="${agent.id}">Editar</button>
-              <button type="button" class="btn btn-danger btn-sm" data-delete-agent="${agent.id}">Excluir</button>
-            </div>
-          </article>
-        `;
-      })
-      .join("");
+            ${isNoSan ? `<span class="rule-tag">SEM SANIDADE (PD)</span>` : `<span class="rule-tag" style="background:rgba(255,255,255,0.05);color:#cbd5e1;border-color:rgba(255,255,255,0.12);">PADRÃO (SAN + PE)</span>`}
+          </div>
 
-    els.agentsList.querySelectorAll("[data-open-agent]").forEach((btn) => {
+          <div class="agent-mini-vitals">
+            <div class="mini-vital">
+              <span>PV</span>
+              <strong>${ag.currentPv ?? d.maxPv}/${d.maxPv}</strong>
+            </div>
+            ${isNoSan ? `
+              <div class="mini-vital">
+                <span>PD</span>
+                <strong>${ag.currentPd ?? d.maxPd}/${d.maxPd}</strong>
+              </div>
+            ` : `
+              <div class="mini-vital">
+                <span>PE / SAN</span>
+                <strong>${ag.currentPe ?? d.maxPe} / ${ag.currentSan ?? d.maxSan}</strong>
+              </div>
+            `}
+            <div class="mini-vital">
+              <span>DEFESA</span>
+              <strong>${d.defense}</strong>
+            </div>
+          </div>
+
+          <div class="agent-card-foot">
+            <button type="button" class="primary-action sm open-agent-btn" data-id="${ag.id}">Abrir Ficha</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="ghost-btn sm export-agent-btn" data-id="${ag.id}" title="Exportar JSON">JSON</button>
+              <button type="button" class="ghost-btn sm danger-text delete-agent-btn" data-id="${ag.id}" title="Excluir">✕</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    grid.querySelectorAll(".open-agent-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.activeAgentId = btn.dataset.openAgent;
-        state.activeTab = "resumo";
-        setView("sheet");
+        state.activeAgentId = btn.dataset.id;
+        switchView("sheet");
       });
     });
 
-    els.agentsList.querySelectorAll("[data-edit-agent]").forEach((btn) => {
+    grid.querySelectorAll(".export-agent-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const found = state.agents.find((a) => a.id === btn.dataset.editAgent);
-        if (found) openWizard(found);
+        const ag = state.agents.find((a) => a.id === btn.dataset.id);
+        if (!ag) return;
+        const blob = new Blob([JSON.stringify(ag, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${(ag.name || "agente").toLowerCase().replace(/\s+/g, "_")}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
       });
     });
 
-    els.agentsList.querySelectorAll("[data-delete-agent]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.deleteAgent;
+    grid.querySelectorAll(".delete-agent-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.id;
         state.agents = state.agents.filter((a) => a.id !== id);
-        saveAgents();
+        if (state.activeAgentId === id) state.activeAgentId = state.agents[0]?.id || null;
+        if (window.CloudStore) await window.CloudStore.deleteAgent(id);
         renderLibrary();
       });
     });
   }
 
+  /* ==========================================================================
+     02. WIZARD EM ETAPAS + VISÃO GERAL ANTES DE SALVAR
+     ========================================================================== */
   function renderWizard() {
-    els.wizardSteps.innerHTML = STEPS.map((label, idx) => {
-      const cls =
-        idx === state.wizardStep
-          ? "step-item is-current"
-          : idx < state.wizardStep
-          ? "step-item is-done"
-          : "step-item";
-      return `<li class="${cls}" data-step-jump="${idx}"><strong>ETAPA 0${idx + 1}</strong>${label}</li>`;
+    const track = document.getElementById("wizardStepTrack");
+    const stage = document.getElementById("wizardStage");
+    if (!track || !stage) return;
+
+    track.innerHTML = WIZARD_STEPS.map((label, idx) => {
+      const cls = idx === state.wizardStep ? "active" : idx < state.wizardStep ? "done" : "";
+      return `<button type="button" class="step-node ${cls}" data-step="${idx}">${label}</button>`;
     }).join("");
 
-    els.wizardSteps.querySelectorAll("[data-step-jump]").forEach((el) => {
-      el.addEventListener("click", () => {
-        state.wizardStep = Number(el.dataset.stepJump);
+    track.querySelectorAll(".step-node").forEach((node) => {
+      node.addEventListener("click", () => {
+        state.wizardStep = Number(node.dataset.step);
         renderWizard();
       });
     });
 
-    els.btnPrevStep.disabled = state.wizardStep === 0;
-    const isLast = state.wizardStep === STEPS.length - 1;
-    els.btnNextStep.hidden = isLast;
-    els.btnSaveAgent.hidden = !isLast;
+    const draft = state.wizardDraft;
+    const prevBtn = document.getElementById("btnWizardPrev");
+    const nextBtn = document.getElementById("btnWizardNext");
+    if (prevBtn) prevBtn.disabled = state.wizardStep === 0;
+    if (nextBtn) {
+      nextBtn.textContent = state.wizardStep === WIZARD_STEPS.length - 1
+        ? "Salvar Agente na Ficha Oficial ✓"
+        : "Próxima Etapa →";
+    }
 
-    if (state.wizardStep === 0) renderStepIdentity();
-    if (state.wizardStep === 1) renderStepAttributes();
-    if (state.wizardStep === 2) renderStepClassTrack();
-    if (state.wizardStep === 3) renderStepOriginSkills();
-    if (state.wizardStep === 4) renderStepPowersRitualsItems();
+    if (state.wizardStep === 0) renderWizardStepConcept(stage, draft);
+    else if (state.wizardStep === 1) renderWizardStepAttributes(stage, draft);
+    else if (state.wizardStep === 2) renderWizardStepOrigin(stage, draft);
+    else if (state.wizardStep === 3) renderWizardStepClassAndTrail(stage, draft);
+    else if (state.wizardStep === 4) renderWizardStepSkillsAndGear(stage, draft);
+    else renderWizardStepOverview(stage, draft);
   }
 
-  function renderStepIdentity() {
-    const d = state.draft;
-    const nexInfo = getNexInfo(d.nex);
-    els.wizardBody.innerHTML = `
-      <div class="grid-3">
-        <div class="field">
-          <label for="wiz-name">Nome do Agente</label>
-          <input id="wiz-name" type="text" class="input" value="${escapeAttr(d.name)}" placeholder="Ex: Arthur Cervero" />
+  function renderWizardStepConcept(stage, draft) {
+    stage.innerHTML = `
+      <div class="wizard-split">
+        <div>
+          <h3 class="section-heading">Diretriz de Jogo &amp; Conceito</h3>
+          <p class="section-sub">Defina a regra de medo/esforço, o patamar inicial e a premissa narrativa do personagem.</p>
+
+          <span class="tag-mono">REGRA DE SANIDADE (LIVRO BASE VS. SOBREVIVENDO AO HORROR)</span>
+          <div class="mode-toggle-cards">
+            <button type="button" class="choice-tile ${draft.ruleMode === "standard" ? "selected" : ""}" data-rule="standard">
+              <span class="tile-kicker">LIVRO BASE V1.3</span>
+              <span class="tile-title">Sanidade (SAN) + Pontos de Esforço (PE)</span>
+              <span class="tile-desc">Recursos separados; perturbação abaixo da metade de SAN e enlouquecendo em 0 SAN.</span>
+            </button>
+            <button type="button" class="choice-tile ${draft.ruleMode === "no_sanity" ? "selected" : ""}" data-rule="no_sanity">
+              <span class="tile-kicker">SOBREVIVENDO AO HORROR (P. 104)</span>
+              <span class="tile-title">Jogando sem Sanidade (Pontos de Determinação — PD)</span>
+              <span class="tile-desc">Unifica SAN e PE em PD; reduz dados de dano mental de criaturas e converte Custo do Paranormal em perda de PD.</span>
+            </button>
+          </div>
+
+          <div class="dossier-lines">
+            <div class="line-field">
+              <label>Nome do Personagem</label>
+              <input type="text" class="line-input" id="wizName" value="${escapeAttr(draft.name)}" placeholder="Ex.: Arthur Cervero" />
+            </div>
+            <div class="line-field">
+              <label>Nome do Jogador</label>
+              <input type="text" class="line-input" id="wizPlayer" value="${escapeAttr(draft.player)}" placeholder="Seu nome" />
+            </div>
+            <div class="line-field">
+              <label>Modo NEX 0% (Civil sem treinamento)</label>
+              <select class="line-select" id="wizNex0">
+                <option value="false" ${!draft.nex0Mode ? "selected" : ""}>Não (Agente / Sobrevivente padrão)</option>
+                <option value="true" ${draft.nex0Mode ? "selected" : ""}>Sim (NEX 0% — 3 pts iniciais, limite PE/PD = 1)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="line-field" style="margin-top:14px;">
+            <label>Conceito em uma frase</label>
+            <textarea class="line-textarea" id="wizConcept" placeholder="Quem era antes do paranormal, o que desencadeou o contato e o papel na equipe...">${escapeHtml(draft.concept)}</textarea>
+          </div>
         </div>
-        <div class="field">
-          <label for="wiz-player">Jogador</label>
-          <input id="wiz-player" type="text" class="input" value="${escapeAttr(d.player)}" placeholder="Seu nome" />
+
+        <div class="overview-box">
+          <h4>Resumo Automático de Derivados</h4>
+          ${renderDerivedPreviewHtml(draft)}
         </div>
-        <div class="field">
-          <label for="wiz-nex">NEX (Exposição Paranormal)</label>
-          <select id="wiz-nex" class="select">
-            ${ORDEM_DATA.nexTable
-              .map(
-                (row) =>
-                  `<option value="${row.nex}" ${Number(d.nex) === row.nex ? "selected" : ""}>${row.nex}% — ${row.rank}</option>`
-              )
-              .join("")}
+      </div>
+    `;
+
+    stage.querySelectorAll("[data-rule]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.ruleMode = btn.dataset.rule;
+        renderWizard();
+      });
+    });
+    document.getElementById("wizName")?.addEventListener("input", (e) => { draft.name = e.target.value; });
+    document.getElementById("wizPlayer")?.addEventListener("input", (e) => { draft.player = e.target.value; });
+    document.getElementById("wizNex0")?.addEventListener("change", (e) => {
+      draft.nex0Mode = e.target.value === "true";
+      renderWizard();
+    });
+    document.getElementById("wizConcept")?.addEventListener("input", (e) => { draft.concept = e.target.value; });
+  }
+
+  function getAttributePoolBudget(draft) {
+    const isSurvivor = draft.classId === "sobrevivente" || draft.nex0Mode;
+    let baseBudget = isSurvivor ? 3 : 4;
+    const zeros = Object.values(draft.attributes).filter((v) => Number(v) === 0).length;
+    return baseBudget + Math.min(1, zeros);
+  }
+
+  function getSpentAttributePoints(draft) {
+    return Object.values(draft.attributes).reduce((acc, v) => acc + Math.max(0, Number(v) - 1), 0);
+  }
+
+  function renderWizardStepAttributes(stage, draft) {
+    const budget = getAttributePoolBudget(draft);
+    const spent = getSpentAttributePoints(draft);
+    const remaining = budget - spent;
+    const isSurvivor = draft.classId === "sobrevivente" || draft.nex0Mode;
+
+    stage.innerHTML = `
+      <div class="attr-pool-banner">
+        <div>
+          <span class="tag-mono">${isSurvivor ? "SOBREVIVENTE / NEX 0% (3 PTS)" : "AGENTE PADRÃO (4 PTS)"}</span>
+          <h3 class="section-heading" style="margin-top:2px;">Distribuição de Atributos (Escala 0 a 3 inicial)</h3>
+          <p class="section-sub" style="margin:0;">Todos começam em 1. Reduzir <strong>um único</strong> atributo para 0 concede +1 ponto extra (máximo de 1 atributo em 0).</p>
+        </div>
+        <div class="pool-counter">Pontos Restantes: ${remaining} / ${budget}</div>
+      </div>
+
+      <div class="attr-constellation">
+        ${DATA.ATTRIBUTES.map((attr) => {
+          const val = Number(draft.attributes[attr.key] ?? 1);
+          const otherZeros = Object.entries(draft.attributes).filter(([k, v]) => k !== attr.key && Number(v) === 0).length;
+          const canDec = val > 1 || (val === 1 && otherZeros === 0 && remaining >= 0);
+          const canInc = val < 3 && remaining > 0;
+          const diceLabel = val <= 0 ? "2d20 (pior)" : `${val}d20 (melhor)`;
+
+          return `
+            <div class="attr-node">
+              <div>
+                <div class="attr-node-top">
+                  <span class="attr-name">${attr.name}</span>
+                  <span class="attr-abbr">${attr.abbr}</span>
+                </div>
+                <p style="font-size:11.5px;color:var(--ink-secondary);margin:8px 0 0;">${attr.desc}</p>
+              </div>
+              <div class="attr-stepper">
+                <button type="button" class="step-btn dec-attr" data-attr="${attr.key}" ${!canDec ? "disabled" : ""}>−</button>
+                <div class="attr-val-box">
+                  <strong>${val}</strong>
+                  <small>${diceLabel}</small>
+                </div>
+                <button type="button" class="step-btn inc-attr" data-attr="${attr.key}" ${!canInc ? "disabled" : ""}>+</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    stage.querySelectorAll(".inc-attr").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.attr;
+        const cur = Number(draft.attributes[k] || 1);
+        if (cur < 3 && getSpentAttributePoints(draft) < getAttributePoolBudget(draft)) {
+          draft.attributes[k] = cur + 1;
+          renderWizard();
+        }
+      });
+    });
+
+    stage.querySelectorAll(".dec-attr").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.attr;
+        const cur = Number(draft.attributes[k] || 1);
+        const otherZeros = Object.entries(draft.attributes).filter(([key, v]) => key !== k && Number(v) === 0).length;
+        if (cur > 1) {
+          draft.attributes[k] = cur - 1;
+          renderWizard();
+        } else if (cur === 1 && otherZeros === 0) {
+          draft.attributes[k] = 0;
+          renderWizard();
+        }
+      });
+    });
+  }
+
+  function renderWizardStepOrigin(stage, draft) {
+    const srcFilter = state.wizardOriginFilter;
+    const q = (state.wizardOriginSearch || "").toLowerCase().trim();
+
+    const list = DATA.ORIGINS.filter((o) => {
+      if (srcFilter !== "all" && o.source !== srcFilter) return false;
+      if (q && !`${o.name} ${o.power.name} ${o.power.desc} ${o.skills.join(" ")}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const selectedOrigin = DATA.ORIGINS.find((o) => o.id === draft.originId);
+
+    stage.innerHTML = `
+      <h3 class="section-heading">Origem do Personagem (${DATA.ORIGINS.length} disponíveis)</h3>
+      <p class="section-sub">Inclui todas as origens do Livro Base v1.3 e as Novas Origens / Origens da Comunidade de <em>Sobrevivendo ao Horror</em>.</p>
+
+      <div class="catalog-toolbar">
+        <input type="search" class="search-field" id="wizOriginSearch" value="${escapeAttr(state.wizardOriginSearch)}" placeholder="Filtrar origem, perícia ou poder..." />
+        <div class="chip-group">
+          <button type="button" class="filter-chip ${srcFilter === "all" ? "active" : ""}" data-osrc="all">Todas</button>
+          <button type="button" class="filter-chip ${srcFilter === "Livro Base" ? "active" : ""}" data-osrc="Livro Base">Livro Base</button>
+          <button type="button" class="filter-chip ${srcFilter === "Sobrevivendo ao Horror" ? "active" : ""}" data-osrc="Sobrevivendo ao Horror">Sobrevivendo ao Horror</button>
+        </div>
+      </div>
+
+      ${selectedOrigin?.customSkillChoice ? `
+        <div class="overview-box" style="margin-bottom:14px;">
+          <h4>Escolha ${selectedOrigin.customSkillChoice} Perícia(s) da Origem (${selectedOrigin.name})</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${DATA.SKILLS.map((sk) => {
+              const active = (draft.originCustomSkills || []).includes(sk.name);
+              return `<button type="button" class="cond-chip ${active ? "active" : ""}" data-origskill="${sk.name}">${sk.name}</button>`;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <div class="options-grid">
+        ${list.map((orig) => {
+          const sel = orig.id === draft.originId;
+          const skText = orig.customSkillChoice
+            ? `Escolha ${orig.customSkillChoice} perícia(s)`
+            : orig.skills.join(" e ");
+          return `
+            <button type="button" class="option-card ${sel ? "selected" : ""}" data-oid="${orig.id}">
+              <div class="option-card-head">
+                <span class="option-card-title">${escapeHtml(orig.name)}</span>
+                <span class="badge-src">${escapeHtml(orig.source)}</span>
+              </div>
+              <div class="option-card-meta">Perícias: ${escapeHtml(skText)}</div>
+              <div class="option-card-desc"><strong>${escapeHtml(orig.power.name)}:</strong> ${escapeHtml(orig.power.desc)}</div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    document.getElementById("wizOriginSearch")?.addEventListener("input", (e) => {
+      state.wizardOriginSearch = e.target.value;
+      renderWizard();
+    });
+    stage.querySelectorAll("[data-osrc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.wizardOriginFilter = btn.dataset.osrc;
+        renderWizard();
+      });
+    });
+    stage.querySelectorAll("[data-oid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.originId = btn.dataset.oid;
+        draft.originCustomSkills = [];
+        const found = DATA.ORIGINS.find((o) => o.id === draft.originId);
+        if (found?.professionPreset && !draft.professionLabel) {
+          draft.professionLabel = found.professionPreset;
+        }
+        renderWizard();
+      });
+    });
+    stage.querySelectorAll("[data-origskill]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sk = btn.dataset.origskill;
+        const maxPick = selectedOrigin?.customSkillChoice || 1;
+        const arr = draft.originCustomSkills || [];
+        if (arr.includes(sk)) {
+          draft.originCustomSkills = arr.filter((x) => x !== sk);
+        } else if (arr.length < maxPick) {
+          draft.originCustomSkills = [...arr, sk];
+        } else {
+          draft.originCustomSkills = [...arr.slice(1), sk];
+        }
+        renderWizard();
+      });
+    });
+  }
+
+  function renderWizardStepClassAndTrail(stage, draft) {
+    const cls = DATA.CLASSES[draft.classId] || DATA.CLASSES.combatente;
+    const isSurvivor = cls.isSurvivor || draft.classId === "sobrevivente";
+    const trails = cls.trails || [];
+    const showTrailSelect = isSurvivor ? Number(draft.stage || 1) >= 2 : Number(draft.nex || 5) >= 10;
+
+    stage.innerHTML = `
+      <h3 class="section-heading">Classe, Patamar e Trilha</h3>
+      <p class="section-sub">Escolha entre Combatente, Especialista, Ocultista ou a nova classe <strong>Sobrevivente</strong> (<em>Sobrevivendo ao Horror</em>).</p>
+
+      <div class="mode-toggle-cards">
+        ${Object.values(DATA.CLASSES).map((c) => {
+          const sel = c.id === draft.classId;
+          const resSummary = draft.ruleMode === "no_sanity"
+            ? `PV ${c.pvBase}+VIG (+${c.pvPerStep}+VIG) · PD ${c.pdBase}+PRE (+${c.pdPerStep}+PRE)`
+            : `PV ${c.pvBase}+VIG (+${c.pvPerStep}+VIG) · PE ${c.peBase}+PRE (+${c.pePerStep}+PRE) · SAN ${c.sanBase} (+${c.sanPerStep})`;
+          return `
+            <button type="button" class="choice-tile ${sel ? "selected" : ""}" data-cid="${c.id}">
+              <span class="tile-kicker">${escapeHtml(c.source)}</span>
+              <span class="tile-title">${escapeHtml(c.name)}</span>
+              <span class="tile-desc">${escapeHtml(resSummary)}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="dossier-lines" style="margin-bottom:20px;">
+        ${isSurvivor ? `
+          <div class="line-field">
+            <label>Estágio do Sobrevivente (1 a 5)</label>
+            <select class="line-select" id="wizStage">
+              ${[1, 2, 3, 4, 5].map((st) => `<option value="${st}" ${Number(draft.stage || 1) === st ? "selected" : ""}>Estágio ${st}</option>`).join("")}
+            </select>
+          </div>
+        ` : `
+          <div class="line-field">
+            <label>Nível de Exposição Paranormal (NEX)</label>
+            <select class="line-select" id="wizNex">
+              ${DATA.NEX_LEVELS.map((n) => `<option value="${n}" ${Number(draft.nex || 5) === n ? "selected" : ""}>NEX ${n}%</option>`).join("")}
+            </select>
+          </div>
+        `}
+
+        <div class="line-field">
+          <label>Afinidade Elemental (NEX 50%+ ou Sobrenatural)</label>
+          <select class="line-select" id="wizAffinity">
+            <option value="">Nenhuma / A definir</option>
+            ${DATA.ELEMENTS.filter((e) => e.id !== "Medo").map((el) => `
+              <option value="${el.id}" ${draft.affinity === el.id ? "selected" : ""}>${el.name}</option>
+            `).join("")}
           </select>
         </div>
-      </div>
-      <div style="margin-top: 16px;" class="agent-meta">
-        Patente automática: <strong>${nexInfo.rank}</strong> · Limite de PE por turno: <strong>${nexInfo.peLimit} PE</strong>
-      </div>
-    `;
 
-    // Atualiza draft sem destruir o input em foco
-    document.getElementById("wiz-name").addEventListener("input", (e) => {
-      state.draft.name = e.target.value;
-    });
-    document.getElementById("wiz-player").addEventListener("input", (e) => {
-      state.draft.player = e.target.value;
-    });
-    document.getElementById("wiz-nex").addEventListener("change", (e) => {
-      state.draft.nex = Number(e.target.value);
-      renderStepIdentity();
-    });
-  }
-
-  function buildPentagonSvg(attrs) {
-    const order = ["AGI", "FOR", "INT", "PRE", "VIG"];
-    const cx = 135;
-    const cy = 128;
-    const maxR = 82;
-    const maxVal = 5;
-
-    const pointAt = (index, ratio) => {
-      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / 5;
-      const r = maxR * ratio;
-      return {
-        x: cx + r * Math.cos(angle),
-        y: cy + r * Math.sin(angle)
-      };
-    };
-
-    const rings = [0.25, 0.5, 0.75, 1]
-      .map((ratio) => {
-        const pts = order
-          .map((_, i) => {
-            const p = pointAt(i, ratio);
-            return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-          })
-          .join(" ");
-        return `<polygon class="pentagon-web" points="${pts}" />`;
-      })
-      .join("");
-
-    const axes = order
-      .map((_, i) => {
-        const p = pointAt(i, 1);
-        return `<line class="pentagon-axis" x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" />`;
-      })
-      .join("");
-
-    const valuePoints = order
-      .map((code, i) => {
-        const val = Math.max(0, Math.min(maxVal, Number(attrs[code] || 0)));
-        const ratio = Math.max(0.08, val / maxVal);
-        const p = pointAt(i, ratio);
-        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-      })
-      .join(" ");
-
-    const labels = order
-      .map((code, i) => {
-        const p = pointAt(i, 1.24);
-        const val = Number(attrs[code] || 0);
-        return `
-          <text class="pentagon-label" x="${p.x.toFixed(1)}" y="${(p.y - 4).toFixed(1)}" text-anchor="middle">${code}</text>
-          <text class="pentagon-val" x="${p.x.toFixed(1)}" y="${(p.y + 10).toFixed(1)}" text-anchor="middle">(${val})</text>
-        `;
-      })
-      .join("");
-
-    return `
-      <svg class="pentagon-svg" viewBox="0 0 270 255" role="img" aria-label="Pentágono de Atributos">
-        ${rings}
-        ${axes}
-        <polygon class="pentagon-shape" points="${valuePoints}" />
-        ${labels}
-      </svg>
-    `;
-  }
-
-  function renderStepAttributes() {
-    const attrs = state.draft.attributes;
-    const nexInfo = getNexInfo(state.draft.nex);
-    const totalPointsAllowed = 4 + nexInfo.attrIncreases;
-    const currentSum = Object.values(attrs).reduce((acc, v) => acc + Number(v || 0), 0);
-
-    els.wizardBody.innerHTML = `
-      <div class="attr-layout">
-        <div class="pentagon-box">
-          ${buildPentagonSvg(attrs)}
-          <div class="agent-meta">Pontos alocados: <strong>${currentSum}</strong> / ${totalPointsAllowed} (NEX ${state.draft.nex}%)</div>
+        <div class="line-field">
+          <label>Proficiência / Especialização de Profissão</label>
+          <input type="text" class="line-input" id="wizProf" value="${escapeAttr(draft.professionLabel)}" placeholder="Ex.: Engenheiro, Cozinheiro, Psicólogo..." />
         </div>
+      </div>
+
+      ${showTrailSelect ? `
+        <span class="tag-mono">TRILHA DE ${cls.name.toUpperCase()}</span>
+        <div class="options-grid" style="margin-top:10px;">
+          ${trails.map((tr) => {
+            const sel = tr.id === draft.trailId;
+            const powersList = Object.entries(tr.powers).map(([lvl, pw]) =>
+              `<div><strong>${isSurvivor ? "Est. " + lvl : "NEX " + lvl + "%"} — ${escapeHtml(pw.name)}:</strong> ${escapeHtml(pw.desc)}</div>`
+            ).join("");
+            return `
+              <button type="button" class="option-card ${sel ? "selected" : ""}" data-tid="${tr.id}">
+                <div class="option-card-head">
+                  <span class="option-card-title">${escapeHtml(tr.name)}</span>
+                  <span class="badge-src">${escapeHtml(tr.source)}</span>
+                </div>
+                <div class="option-card-desc">${powersList}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      ` : `
+        <div class="overview-box">
+          <h4>Trilhas Desbloqueadas em ${isSurvivor ? "Estágio 2+" : "NEX 10%+"}</h4>
+          <p class="section-sub" style="margin:0;">No patamar inicial selecionado, você já pode pré-selecionar uma trilha ou escolhê-la ao avançar de nível/estágio.</p>
+        </div>
+      `}
+    `;
+
+    stage.querySelectorAll("[data-cid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.classId = btn.dataset.cid;
+        draft.trailId = "";
+        renderWizard();
+      });
+    });
+    document.getElementById("wizNex")?.addEventListener("change", (e) => {
+      draft.nex = Number(e.target.value);
+      renderWizard();
+    });
+    document.getElementById("wizStage")?.addEventListener("change", (e) => {
+      draft.stage = Number(e.target.value);
+      renderWizard();
+    });
+    document.getElementById("wizAffinity")?.addEventListener("change", (e) => {
+      draft.affinity = e.target.value;
+      applyThemeFromAgent(draft);
+    });
+    document.getElementById("wizProf")?.addEventListener("input", (e) => {
+      draft.professionLabel = e.target.value;
+    });
+    stage.querySelectorAll("[data-tid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.trailId = draft.trailId === btn.dataset.tid ? "" : btn.dataset.tid;
+        renderWizard();
+      });
+    });
+  }
+
+  function renderWizardStepSkillsAndGear(stage, draft) {
+    const cls = DATA.CLASSES[draft.classId] || DATA.CLASSES.combatente;
+    const originSkills = getOriginSkills(draft);
+    const lockedSkills = getLockedClassSkills(draft);
+    const needed = getRequiredExtraSkillCount(draft);
+    const picked = (draft.trainedSkills || []).filter((s) => !originSkills.includes(s) && !lockedSkills.includes(s));
+
+    stage.innerHTML = `
+      <div class="wizard-split">
         <div>
-          <p class="muted" style="margin-bottom: 14px;">
-            Distribua os pontos entre os 5 atributos (padrão inicial 1 em cada, até 5).
-          </p>
-          <div class="grid-5">
-            ${ORDEM_DATA.attributes
-              .map((a) => {
-                const val = Number(attrs[a.code] || 0);
-                return `
-                  <div class="attr-card">
-                    <div class="attr-code">${a.code}</div>
-                    <div style="font-size: 0.78rem; color: var(--muted);">${a.name}</div>
-                    <div class="attr-value">${val}</div>
-                    <div class="attr-controls">
-                      <button type="button" class="btn btn-ghost btn-sm" data-attr-dec="${a.code}">-</button>
-                      <button type="button" class="btn btn-ghost btn-sm" data-attr-inc="${a.code}">+</button>
-                    </div>
-                  </div>
-                `;
-              })
-              .join("")}
+          <h3 class="section-heading">Perícias Treinadas (+5)</h3>
+          <p class="section-sub">${escapeHtml(cls.skillFormulaLabel)} · Escolhidas: <strong>${picked.length} / ${needed}</strong></p>
+
+          <div class="skills-picker-grid">
+            ${DATA.SKILLS.map((sk) => {
+              const isOrig = originSkills.includes(sk.name);
+              const isLock = lockedSkills.includes(sk.name);
+              const isPicked = picked.includes(sk.name);
+              const clsName = isOrig || isLock ? "locked" : isPicked ? "picked" : "";
+              const badge = isOrig ? "ORIGEM" : isLock ? "CLASSE" : isPicked ? "TREINADA" : sk.attr.toUpperCase();
+              return `
+                <button type="button" class="skill-pick-btn ${clsName}" data-skname="${escapeAttr(sk.name)}">
+                  <span>${escapeHtml(sk.name)}</span>
+                  <span class="skill-tag-right">${badge}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="section-heading">Equipamento Inicial</h3>
+          <p class="section-sub">Adicione armas, proteções, itens gerais ou rituais iniciais. Tudo pode ser editado em tempo real depois.</p>
+
+          <div class="dossier-lines" style="margin-bottom:14px;">
+            <div class="line-field">
+              <label>Adicionar Arma</label>
+              <div style="display:flex;gap:6px;">
+                <select class="line-select" id="wizWeaponSel">
+                  ${DATA.WEAPONS.map((w) => `<option value="${escapeAttr(w.name)}">${escapeHtml(w.name)} (${w.damage}, Cat ${w.category})</option>`).join("")}
+                </select>
+                <button type="button" class="primary-action sm" id="wizAddWeapon">+</button>
+              </div>
+            </div>
+
+            <div class="line-field">
+              <label>Adicionar Proteção</label>
+              <div style="display:flex;gap:6px;">
+                <select class="line-select" id="wizProtSel">
+                  ${DATA.PROTECTIONS.map((p) => `<option value="${escapeAttr(p.name)}">${escapeHtml(p.name)} (+${p.defense} Def)</option>`).join("")}
+                </select>
+                <button type="button" class="primary-action sm" id="wizAddProt">+</button>
+              </div>
+            </div>
+
+            <div class="line-field">
+              <label>Adicionar Item Geral / Operacional / Paranormal</label>
+              <div style="display:flex;gap:6px;">
+                <select class="line-select" id="wizItemSel">
+                  ${DATA.GENERAL_ITEMS.map((it) => `<option value="${escapeAttr(it.name)}">${escapeHtml(it.name)} (${it.spaces} esp)</option>`).join("")}
+                </select>
+                <button type="button" class="primary-action sm" id="wizAddItem">+</button>
+              </div>
+            </div>
+
+            <div class="line-field">
+              <label>Adicionar Ritual Conhecido</label>
+              <div style="display:flex;gap:6px;">
+                <select class="line-select" id="wizRitualSel">
+                  ${DATA.RITUALS.map((r) => `<option value="${escapeAttr(r.name)}">[${r.element} ${r.circle}º] ${escapeHtml(r.name)}</option>`).join("")}
+                </select>
+                <button type="button" class="primary-action sm" id="wizAddRitual">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overview-box">
+            <h4>Arsenal &amp; Rituais Selecionados</h4>
+            <p class="section-sub" style="margin-bottom:8px;"><strong>Armas:</strong> ${(draft.weapons || []).join(", ") || "Nenhuma"}</p>
+            <p class="section-sub" style="margin-bottom:8px;"><strong>Proteções:</strong> ${(draft.protections || []).join(", ") || "Nenhuma"}</p>
+            <p class="section-sub" style="margin-bottom:8px;"><strong>Itens:</strong> ${(draft.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ") || "Nenhum"}</p>
+            <p class="section-sub" style="margin:0;"><strong>Rituais:</strong> ${(draft.pickedRituals || []).join(", ") || "Nenhum"}</p>
           </div>
         </div>
       </div>
     `;
 
-    els.wizardBody.querySelectorAll("[data-attr-dec]").forEach((btn) => {
+    stage.querySelectorAll("[data-skname]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const code = btn.dataset.attrDec;
-        state.draft.attributes[code] = Math.max(0, Number(state.draft.attributes[code] || 0) - 1);
-        renderStepAttributes();
-      });
-    });
-
-    els.wizardBody.querySelectorAll("[data-attr-inc]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const code = btn.dataset.attrInc;
-        state.draft.attributes[code] = Math.min(5, Number(state.draft.attributes[code] || 0) + 1);
-        renderStepAttributes();
-      });
-    });
-  }
-
-  function renderStepClassTrack() {
-    const d = state.draft;
-    const cls = getClassInfo(d.className);
-
-    els.wizardBody.innerHTML = `
-      <div class="field">
-        <label>Classe</label>
-        <div class="option-grid">
-          ${Object.keys(ORDEM_DATA.classes)
-            .map((cName) => {
-              const cInfo = ORDEM_DATA.classes[cName];
-              return `
-                <button type="button" class="option-card ${d.className === cName ? "is-selected" : ""}" data-select-class="${cName}">
-                  <span class="option-title">${cName}</span>
-                  <span class="option-desc">${cInfo.summary}</span>
-                </button>
-              `;
-            })
-            .join("")}
-        </div>
-      </div>
-
-      <div class="field" style="margin-top: 20px;">
-        <label>Trilha de ${d.className}</label>
-        <div class="option-grid">
-          ${cls.tracks
-            .map(
-              (tr) => `
-                <button type="button" class="option-card ${d.trackId === tr.id ? "is-selected" : ""}" data-select-track="${tr.id}">
-                  <span class="option-title">${tr.name}</span>
-                  <span class="option-desc">${tr.desc}</span>
-                </button>
-              `
-            )
-            .join("")}
-        </div>
-      </div>
-    `;
-
-    els.wizardBody.querySelectorAll("[data-select-class]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const chosen = btn.dataset.selectClass;
-        state.draft.className = chosen;
-        const firstTrack = ORDEM_DATA.classes[chosen].tracks[0];
-        state.draft.trackId = firstTrack ? firstTrack.id : "";
-        renderStepClassTrack();
-      });
-    });
-
-    els.wizardBody.querySelectorAll("[data-select-track]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.draft.trackId = btn.dataset.selectTrack;
-        renderStepClassTrack();
-      });
-    });
-  }
-
-  function renderStepOriginSkills() {
-    const d = state.draft;
-    const origin = getOriginInfo(d.originId);
-    const maxSkills = getRequiredSkillsCount(d);
-
-    els.wizardBody.innerHTML = `
-      <div class="field">
-        <label for="wiz-origin">Origem</label>
-        <select id="wiz-origin" class="select">
-          ${ORDEM_DATA.origins
-            .map(
-              (o) =>
-                `<option value="${o.id}" ${d.originId === o.id ? "selected" : ""}>${o.name} (Perícia: ${o.skill})</option>`
-            )
-            .join("")}
-        </select>
-        <div class="panel" style="margin-top: 10px; background: var(--surface-alt);">
-          <strong>Poder da Origem — ${origin.powerName}:</strong>
-          <p class="muted">${origin.powerDesc}</p>
-        </div>
-      </div>
-
-      <div class="field" style="margin-top: 20px;">
-        <label>
-          Perícias Treinadas adicionais: <strong>${d.trainedSkills.length}</strong> / ${maxSkills}
-          <span class="muted">(Perícia da origem <strong>${origin.skill}</strong> já aplicada automaticamente)</span>
-        </label>
-        <div class="skills-grid">
-          ${ORDEM_DATA.skills
-            .map((sk) => {
-              const isOrigin = origin.skill === sk.name;
-              const isSelected = isOrigin || d.trainedSkills.includes(sk.name);
-              return `
-                <button type="button" class="skill-chip ${isSelected ? "is-selected" : ""}" data-skill-name="${sk.name}" ${isOrigin ? "disabled" : ""}>
-                  <span>${sk.name} <small class="muted">(${sk.attr})</small></span>
-                  <span>${isOrigin ? "Origem" : isSelected ? "✓" : "+"}</span>
-                </button>
-              `;
-            })
-            .join("")}
-        </div>
-      </div>
-    `;
-
-    document.getElementById("wiz-origin").addEventListener("change", (e) => {
-      state.draft.originId = e.target.value;
-      const newOrigin = getOriginInfo(e.target.value);
-      state.draft.trainedSkills = state.draft.trainedSkills.filter((s) => s !== newOrigin.skill);
-      renderStepOriginSkills();
-    });
-
-    els.wizardBody.querySelectorAll("[data-skill-name]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const sName = btn.dataset.skillName;
-        const idx = state.draft.trainedSkills.indexOf(sName);
-        if (idx >= 0) {
-          state.draft.trainedSkills.splice(idx, 1);
-        } else if (state.draft.trainedSkills.length < maxSkills) {
-          state.draft.trainedSkills.push(sName);
+        const sk = btn.dataset.skname;
+        if (originSkills.includes(sk) || lockedSkills.includes(sk)) return;
+        const currentPicked = (draft.trainedSkills || []).filter((s) => !originSkills.includes(s) && !lockedSkills.includes(s));
+        let nextPicked;
+        if (currentPicked.includes(sk)) {
+          nextPicked = currentPicked.filter((x) => x !== sk);
+        } else if (currentPicked.length < needed) {
+          nextPicked = [...currentPicked, sk];
+        } else {
+          nextPicked = [...currentPicked.slice(1), sk];
         }
-        renderStepOriginSkills();
+        draft.trainedSkills = Array.from(new Set([...originSkills, ...lockedSkills, ...nextPicked]));
+        renderWizard();
       });
+    });
+
+    document.getElementById("wizAddWeapon")?.addEventListener("click", () => {
+      const val = document.getElementById("wizWeaponSel").value;
+      draft.weapons = [...(draft.weapons || []), val];
+      renderWizard();
+    });
+    document.getElementById("wizAddProt")?.addEventListener("click", () => {
+      const val = document.getElementById("wizProtSel").value;
+      if (!(draft.protections || []).includes(val)) {
+        draft.protections = [...(draft.protections || []), val];
+        renderWizard();
+      }
+    });
+    document.getElementById("wizAddItem")?.addEventListener("click", () => {
+      const val = document.getElementById("wizItemSel").value;
+      const existing = (draft.items || []).find((i) => i.name === val);
+      if (existing) existing.qty = Number(existing.qty || 1) + 1;
+      else draft.items = [...(draft.items || []), { name: val, qty: 1 }];
+      renderWizard();
+    });
+    document.getElementById("wizAddRitual")?.addEventListener("click", () => {
+      const val = document.getElementById("wizRitualSel").value;
+      if (!(draft.pickedRituals || []).includes(val)) {
+        draft.pickedRituals = [...(draft.pickedRituals || []), val];
+        renderWizard();
+      }
     });
   }
 
-  function renderStepPowersRitualsItems() {
-    const d = state.draft;
-    const itemsText = d.items.join("\n");
+  function renderWizardStepOverview(stage, draft) {
+    const cls = DATA.CLASSES[draft.classId] || DATA.CLASSES.combatente;
+    const orig = DATA.ORIGINS.find((o) => o.id === draft.originId);
+    const trail = (cls.trails || []).find((t) => t.id === draft.trailId);
+    const allTrained = Array.from(new Set([...getOriginSkills(draft), ...getLockedClassSkills(draft), ...(draft.trainedSkills || [])]));
+    draft.trainedSkills = allTrained;
 
-    els.wizardBody.innerHTML = `
-      <div class="field">
-        <label>Poderes</label>
-        <div class="option-grid">
-          ${ORDEM_DATA.powers
-            .map((pw) => {
-              const active = d.powers.includes(pw.id);
-              return `
-                <button type="button" class="option-card ${active ? "is-selected" : ""}" data-toggle-power="${pw.id}">
-                  <span class="option-title">${pw.name} <span class="badge">${pw.type}</span></span>
-                  <span class="option-desc">${pw.desc}</span>
-                </button>
-              `;
-            })
-            .join("")}
+    stage.innerHTML = `
+      <div class="overview-banner">
+        <div>
+          <span class="tag-mono">REVISÃO GERAL ANTES DE SALVAR</span>
+          <h3 class="section-heading" style="margin-top:2px;">${escapeHtml(draft.name || "Agente Sem Nome")}</h3>
+          <p class="section-sub" style="margin:0;">Confira os cálculos e escolhas abaixo. Ao clicar em <strong>Salvar Agente na Ficha Oficial</strong>, a ficha será gravada e aberta em modo interativo.</p>
+        </div>
+        <span class="nex-pill">${draft.ruleMode === "no_sanity" ? "MODO: SEM SANIDADE (PD)" : "MODO: PADRÃO (SAN + PE)"}</span>
+      </div>
+
+      <div class="dossier-lines" style="margin-bottom:18px;">
+        <div class="line-field">
+          <label>Aparência</label>
+          <textarea class="line-textarea" id="wizAppearance" placeholder="Traços físicos, postura, cicatrizes, marcas paranormais...">${escapeHtml(draft.appearance)}</textarea>
+        </div>
+        <div class="line-field">
+          <label>Personalidade</label>
+          <textarea class="line-textarea" id="wizPersonality" placeholder="Três traços marcantes, conflitos internos, reações...">${escapeHtml(draft.personality)}</textarea>
+        </div>
+        <div class="line-field">
+          <label>Histórico &amp; Objetivo</label>
+          <textarea class="line-textarea" id="wizHistory" placeholder="Passado, recrutamento, vínculo com a Ordem e objetivo...">${escapeHtml(draft.history)}</textarea>
         </div>
       </div>
 
-      <div class="field" style="margin-top: 22px;">
-        <label>Rituais (inclui Amaldiçoar Arma em Sangue, Morte, Conhecimento e Energia)</label>
-        <div class="option-grid">
-          ${ORDEM_DATA.rituals
-            .map((rt) => {
-              const active = d.rituals.includes(rt.id);
-              return `
-                <button type="button" class="option-card ${active ? "is-selected" : ""}" data-toggle-ritual="${rt.id}">
-                  <span class="option-title">${rt.name} <span class="badge">${rt.element}</span></span>
-                  <span class="option-desc">${rt.desc}</span>
-                </button>
-              `;
-            })
-            .join("")}
+      <div class="overview-grid">
+        <div class="overview-box">
+          <h4>Identidade &amp; Estrutura</h4>
+          <p><strong>Jogador:</strong> ${escapeHtml(draft.player || "—")}</p>
+          <p><strong>Classe:</strong> ${escapeHtml(cls.name)}${trail ? " (" + escapeHtml(trail.name) + ")" : ""}</p>
+          <p><strong>Patamar:</strong> ${draft.classId === "sobrevivente" ? "Estágio " + (draft.stage || 1) : "NEX " + (draft.nex || 5) + "%"}</p>
+          <p><strong>Origem:</strong> ${escapeHtml(orig?.name || "—")} ${orig ? `(${escapeHtml(orig.power.name)})` : ""}</p>
+          <p><strong>Afinidade:</strong> ${escapeHtml(draft.affinity || "Nenhuma")}</p>
+          <p><strong>Conceito:</strong> ${escapeHtml(draft.concept || "—")}</p>
         </div>
-      </div>
 
-      <div class="grid-2" style="margin-top: 22px;">
-        <div class="field">
-          <label for="wiz-items">Inventário (um item por linha)</label>
-          <textarea id="wiz-items" class="textarea" placeholder="Ex: Pistola (Cat. I)&#10;Bandoleira (Cat. I)">${escapeHtml(itemsText)}</textarea>
+        <div class="overview-box">
+          <h4>Atributos &amp; Derivados</h4>
+          ${renderDerivedPreviewHtml(draft)}
         </div>
-        <div class="field">
-          <label>Melhorias de Item</label>
-          <div class="option-grid">
-            ${ORDEM_DATA.modifications
-              .map((mod) => {
-                const active = d.modifications.includes(mod.id);
-                return `
-                  <button type="button" class="option-card ${active ? "is-selected" : ""}" data-toggle-mod="${mod.id}">
-                    <span class="option-title">${mod.name} (+Cat. ${mod.categoryCost})</span>
-                    <span class="option-desc">${mod.desc}</span>
-                  </button>
-                `;
-              })
-              .join("")}
-          </div>
-        </div>
-      </div>
 
-      <div class="field" style="margin-top: 18px;">
-        <label for="wiz-notes">Anotações / Histórico</label>
-        <textarea id="wiz-notes" class="textarea" placeholder="Anotações de investigação, aparências ou objetivos...">${escapeHtml(d.notes)}</textarea>
+        <div class="overview-box">
+          <h4>Perícias Treinadas (${allTrained.length})</h4>
+          <p>${allTrained.map((s) => escapeHtml(s)).join(", ") || "Nenhuma"}</p>
+          <h4 style="margin-top:12px;">Arsenal &amp; Rituais</h4>
+          <p><strong>Armas:</strong> ${(draft.weapons || []).join(", ") || "Nenhuma"}</p>
+          <p><strong>Proteções:</strong> ${(draft.protections || []).join(", ") || "Nenhuma"}</p>
+          <p><strong>Itens:</strong> ${(draft.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ") || "Nenhum"}</p>
+          <p><strong>Rituais:</strong> ${(draft.pickedRituals || []).join(", ") || "Nenhum"}</p>
+        </div>
       </div>
     `;
 
-    els.wizardBody.querySelectorAll("[data-toggle-power]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.togglePower;
-        toggleInArray(state.draft.powers, id);
-        renderStepPowersRitualsItems();
-      });
-    });
-
-    els.wizardBody.querySelectorAll("[data-toggle-ritual]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.toggleRitual;
-        toggleInArray(state.draft.rituals, id);
-        renderStepPowersRitualsItems();
-      });
-    });
-
-    els.wizardBody.querySelectorAll("[data-toggle-mod]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.toggleMod;
-        toggleInArray(state.draft.modifications, id);
-        renderStepPowersRitualsItems();
-      });
-    });
-
-    document.getElementById("wiz-items").addEventListener("input", (e) => {
-      state.draft.items = e.target.value
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean);
-    });
-
-    document.getElementById("wiz-notes").addEventListener("input", (e) => {
-      state.draft.notes = e.target.value;
-    });
+    document.getElementById("wizAppearance")?.addEventListener("input", (e) => { draft.appearance = e.target.value; });
+    document.getElementById("wizPersonality")?.addEventListener("input", (e) => { draft.personality = e.target.value; });
+    document.getElementById("wizHistory")?.addEventListener("input", (e) => { draft.history = e.target.value; });
   }
 
-  function toggleInArray(arr, value) {
-    const idx = arr.indexOf(value);
-    if (idx >= 0) arr.splice(idx, 1);
-    else arr.push(value);
+  function renderDerivedPreviewHtml(draft) {
+    const d = computeDerivedStats(draft);
+    const a = draft.attributes;
+    const isNoSan = draft.ruleMode === "no_sanity";
+    return `
+      <div style="font-family:var(--font-mono);font-size:12px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px;text-align:center;">
+        <div style="padding:8px;background:var(--bg-surface-elevated);border-radius:6px;"><span>AGI</span><br><strong>${a.agi}</strong></div>
+        <div style="padding:8px;background:var(--bg-surface-elevated);border-radius:6px;"><span>FOR</span><br><strong>${a.for}</strong></div>
+        <div style="padding:8px;background:var(--bg-surface-elevated);border-radius:6px;"><span>INT</span><br><strong>${a.int}</strong></div>
+        <div style="padding:8px;background:var(--bg-surface-elevated);border-radius:6px;"><span>PRE</span><br><strong>${a.pre}</strong></div>
+        <div style="padding:8px;background:var(--bg-surface-elevated);border-radius:6px;"><span>VIG</span><br><strong>${a.vig}</strong></div>
+      </div>
+      <p><strong>PV Máximos:</strong> ${d.maxPv}</p>
+      ${isNoSan
+        ? `<p><strong>PD Máximos (Sem Sanidade):</strong> ${d.maxPd}</p>`
+        : `<p><strong>PE Máximos:</strong> ${d.maxPe} · <strong>SAN Máxima:</strong> ${d.maxSan}</p>`
+      }
+      <p><strong>Defesa:</strong> ${d.defense} · <strong>Deslocamento:</strong> ${d.movement}m</p>
+      <p><strong>Limite PE/PD por Turno:</strong> ${d.peLimit} · <strong>DT Rituais:</strong> ${d.ritualDt}</p>
+      <p><strong>Capacidade de Carga:</strong> ${d.currentLoad} / ${d.maxLoad} espaços</p>
+    `;
   }
 
-  function saveDraftAgent() {
-    const stats = calculateStats(state.draft);
-    const agent = {
-      ...state.draft,
-      id: state.editingId || `agent_${Date.now()}`,
-      name: (state.draft.name || "Agente sem nome").trim(),
-      currentPv: state.draft.currentPv !== null ? state.draft.currentPv : stats.maxPv,
-      currentPe: state.draft.currentPe !== null ? state.draft.currentPe : stats.maxPe,
-      currentSan: state.draft.currentSan !== null ? state.draft.currentSan : stats.maxSan
-    };
+  async function finalizeWizardDraft() {
+    const draft = JSON.parse(JSON.stringify(state.wizardDraft));
+    if (!draft.name || !draft.name.trim()) {
+      draft.name = "Agente sem nome";
+    }
+    syncDraftVitals(draft);
+    draft.updatedAt = Date.now();
 
-    const existingIdx = state.agents.findIndex((a) => a.id === agent.id);
-    if (existingIdx >= 0) state.agents[existingIdx] = agent;
-    else state.agents.unshift(agent);
+    const idx = state.agents.findIndex((a) => a.id === draft.id);
+    if (idx >= 0) state.agents[idx] = draft;
+    else state.agents.unshift(draft);
 
-    saveAgents();
-    state.activeAgentId = agent.id;
-    state.activeTab = "resumo";
-    setView("sheet");
+    state.activeAgentId = draft.id;
+    state.wizardDraft = createDefaultDraft();
+    state.wizardStep = 0;
+
+    if (window.CloudStore) {
+      await window.CloudStore.saveAgent(draft);
+    }
+    switchView("sheet");
   }
 
-  function renderSheet() {
-    const agent = state.agents.find((a) => a.id === state.activeAgentId);
+  /* ==========================================================================
+     03. FICHA OFICIAL INTERATIVA (EDIÇÃO EM TEMPO REAL + PROGRESSÃO RÁPIDA)
+     ========================================================================== */
+  function renderActiveSheet() {
+    const container = document.getElementById("sheetContainer");
+    if (!container) return;
+
+    const agent = state.agents.find((a) => a.id === state.activeAgentId) || state.agents[0];
     if (!agent) {
-      setView("library");
+      container.innerHTML = `
+        <div class="empty-library">
+          <span class="tag-mono">NENHUMA FICHA ATIVA</span>
+          <h3>Nenhum agente selecionado</h3>
+          <p class="section-sub">Selecione um agente na Biblioteca ou crie um novo no Wizard.</p>
+          <button type="button" class="primary-action" id="sheetGoLibraryBtn">Ir para Biblioteca</button>
+        </div>
+      `;
+      document.getElementById("sheetGoLibraryBtn")?.addEventListener("click", () => switchView("library"));
       return;
     }
 
-    const stats = calculateStats(agent);
-    const cls = getClassInfo(agent.className);
-    const track = cls.tracks.find((t) => t.id === agent.trackId);
-    const origin = getOriginInfo(agent.originId);
+    state.activeAgentId = agent.id;
+    applyThemeFromAgent(agent);
+    populateDiceSkillDropdown(agent);
 
-    const curPv = agent.currentPv ?? stats.maxPv;
-    const curPe = agent.currentPe ?? stats.maxPe;
-    const curSan = agent.currentSan ?? stats.maxSan;
+    const cls = DATA.CLASSES[agent.classId] || DATA.CLASSES.combatente;
+    const orig = DATA.ORIGINS.find((o) => o.id === agent.originId);
+    const trail = (cls.trails || []).find((t) => t.id === agent.trailId);
+    const d = computeDerivedStats(agent);
+    const isNoSan = agent.ruleMode === "no_sanity";
+    const isSurvivor = cls.isSurvivor || agent.classId === "sobrevivente";
 
-    els.sheetContainer.innerHTML = `
-      <div class="sheet-header">
-        <div>
-          <div class="agent-meta">NEX ${agent.nex}% · ${stats.rank} · Limite PE/Turno: ${stats.peLimit}</div>
-          <h2 style="margin: 2px 0;">${escapeHtml(agent.name)}</h2>
-          <div class="muted">${escapeHtml(agent.className)} (${escapeHtml(track ? track.name : "")}) · Origem: ${escapeHtml(origin.name)}</div>
+    const curPv = agent.currentPv ?? d.maxPv;
+    const curPe = agent.currentPe ?? d.maxPe;
+    const curSan = agent.currentSan ?? d.maxSan;
+    const curPd = agent.currentPd ?? d.maxPd;
+
+    const canAdvance = isSurvivor ? Number(agent.stage || 1) < 5 : Number(agent.nex || 5) < 99;
+    const nextLabel = isSurvivor
+      ? `Avançar para Estágio ${Number(agent.stage || 1) + 1}`
+      : `Avançar NEX (${getNextNex(agent.nex || 5)}%)`;
+
+    container.innerHTML = `
+      <div class="sheet-masthead">
+        <div class="sheet-identity">
+          <span class="tag-mono">${escapeHtml(cls.name)}${trail ? " // TRILHA " + escapeHtml(trail.name.toUpperCase()) : ""}</span>
+          <h2>${escapeHtml(agent.name || "Agente")}</h2>
+          <div class="sheet-meta-line">
+            <span>Origem: <strong>${escapeHtml(orig?.name || "—")}</strong></span>
+            <span>·</span>
+            <span>Patamar: <strong>${isSurvivor ? "Estágio " + (agent.stage || 1) : "NEX " + (agent.nex || 5) + "%"}</strong></span>
+            <span>·</span>
+            <span>Limite PE/PD por Turno: <strong>${d.peLimit}</strong></span>
+            <span>·</span>
+            <span>DT Rituais: <strong>${d.ritualDt}</strong></span>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" id="btn-sheet-nex-up" class="btn btn-ghost btn-sm">+5% NEX</button>
-          <button type="button" id="btn-sheet-edit" class="btn btn-ghost btn-sm">Editar</button>
-          <button type="button" id="btn-sheet-export" class="btn btn-ghost btn-sm">Exportar JSON</button>
-          <button type="button" id="btn-sheet-back" class="btn btn-primary btn-sm">Voltar</button>
+
+        <div class="sheet-toolbar">
+          <button type="button" class="primary-action sm" id="btnQuickLevelUp" ${!canAdvance ? "disabled" : ""}>⚡ ${nextLabel}</button>
+          <button type="button" class="ghost-btn sm" id="btnToggleRuleMode">
+            ${isNoSan ? "Regra: Sem Sanidade (PD)" : "Regra: Padrão (SAN + PE)"}
+          </button>
+          <button type="button" class="ghost-btn sm" id="btnRestFull">Recuperar Tudo</button>
+          <button type="button" class="ghost-btn sm" id="btnSaveSheetNow">Salvar Agora</button>
         </div>
       </div>
 
-      <div class="stats-strip">
-        <div class="stat-box">
-          <div class="stat-label">PONTOS DE VIDA (PV)</div>
-          <div class="stat-num">${curPv} / ${stats.maxPv}</div>
-          <div class="stat-adjust">
-            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPv:-1">-1</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPv:1">+1</button>
+      <!-- Medidores Vitais em Tempo Real -->
+      <div class="vitals-command-grid">
+        <div class="vital-panel">
+          <div class="vital-head">
+            <span>PONTOS DE VIDA (PV)</span>
+            <span>DEF ${d.defense} · ${d.movement}m</span>
+          </div>
+          <div class="vital-numbers">
+            <input type="number" class="vital-current-input" id="rtPv" value="${curPv}" />
+            <span class="vital-max">/ ${d.maxPv}</span>
+            ${agent.tempPv ? `<span class="vital-temp">+${agent.tempPv} temp</span>` : ""}
+          </div>
+          <div class="vital-adjust-row">
+            <button type="button" class="adj-btn" data-res="pv" data-delta="-5">-5</button>
+            <button type="button" class="adj-btn" data-res="pv" data-delta="-1">-1</button>
+            <button type="button" class="adj-btn" data-res="pv" data-delta="+1">+1</button>
+            <button type="button" class="adj-btn" data-res="pv" data-delta="+5">+5</button>
           </div>
         </div>
-        <div class="stat-box">
-          <div class="stat-label">PONTOS DE ESFORÇO (PE)</div>
-          <div class="stat-num">${curPe} / ${stats.maxPe}</div>
-          <div class="stat-adjust">
-            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPe:-1">-1</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentPe:1">+1</button>
+
+        ${isNoSan ? `
+          <div class="vital-panel" style="border-color:rgba(251,191,36,0.35);">
+            <div class="vital-head">
+              <span>PONTOS DE DETERMINAÇÃO (PD)</span>
+              <span>SEM SANIDADE</span>
+            </div>
+            <div class="vital-numbers">
+              <input type="number" class="vital-current-input" id="rtPd" value="${curPd}" />
+              <span class="vital-max">/ ${d.maxPd}</span>
+            </div>
+            <div class="vital-adjust-row">
+              <button type="button" class="adj-btn" data-res="pd" data-delta="-3">-3</button>
+              <button type="button" class="adj-btn" data-res="pd" data-delta="-1">-1</button>
+              <button type="button" class="adj-btn" data-res="pd" data-delta="+1">+1</button>
+              <button type="button" class="adj-btn" data-res="pd" data-delta="+3">+3</button>
+            </div>
           </div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">SANIDADE (SAN)</div>
-          <div class="stat-num">${curSan} / ${stats.maxSan}</div>
-          <div class="stat-adjust">
-            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentSan:-1">-1</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-delta-stat="currentSan:1">+1</button>
+        ` : `
+          <div class="vital-panel">
+            <div class="vital-head">
+              <span>PONTOS DE ESFORÇO (PE)</span>
+              <span>LIMITE/TURNO: ${d.peLimit}</span>
+            </div>
+            <div class="vital-numbers">
+              <input type="number" class="vital-current-input" id="rtPe" value="${curPe}" />
+              <span class="vital-max">/ ${d.maxPe}</span>
+            </div>
+            <div class="vital-adjust-row">
+              <button type="button" class="adj-btn" data-res="pe" data-delta="-2">-2</button>
+              <button type="button" class="adj-btn" data-res="pe" data-delta="-1">-1</button>
+              <button type="button" class="adj-btn" data-res="pe" data-delta="+1">+1</button>
+              <button type="button" class="adj-btn" data-res="pe" data-delta="+2">+2</button>
+            </div>
           </div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">DEFESA</div>
-          <div class="stat-num">${stats.defense}</div>
-          <div class="muted" style="font-size: 0.78rem;">10 + AGI (${agent.attributes.AGI})</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">DESLOCAMENTO</div>
-          <div class="stat-num">${stats.displacement}m</div>
-          <div class="muted" style="font-size: 0.78rem;">6 quadrados</div>
+
+          <div class="vital-panel">
+            <div class="vital-head">
+              <span>SANIDADE (SAN)</span>
+              <span>${curSan <= Math.floor(d.maxSan / 2) ? "PERTURBADO" : "ESTÁVEL"}</span>
+            </div>
+            <div class="vital-numbers">
+              <input type="number" class="vital-current-input" id="rtSan" value="${curSan}" />
+              <span class="vital-max">/ ${d.maxSan}</span>
+            </div>
+            <div class="vital-adjust-row">
+              <button type="button" class="adj-btn" data-res="san" data-delta="-5">-5</button>
+              <button type="button" class="adj-btn" data-res="san" data-delta="-1">-1</button>
+              <button type="button" class="adj-btn" data-res="san" data-delta="+1">+1</button>
+              <button type="button" class="adj-btn" data-res="san" data-delta="+5">+5</button>
+            </div>
+          </div>
+        `}
+
+        <div class="vital-panel">
+          <div class="vital-head">
+            <span>CARGA &amp; PRESTÍGIO</span>
+            <span>${d.overloaded ? "SOBRECARREGADO" : "NORMAL"}</span>
+          </div>
+          <div class="vital-numbers">
+            <strong style="font-size:20px;">${d.currentLoad}</strong>
+            <span class="vital-max">/ ${d.maxLoad} espaços</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <span>PP:</span>
+            <input type="number" class="vital-current-input" id="rtPp" style="width:68px;font-size:13px;padding:3px 6px;" value="${agent.patentPp || 0}" />
+            <span class="vital-temp">${getPatentByPp(agent.patentPp || 0).name}</span>
+          </div>
         </div>
       </div>
 
-      <div class="tabs" role="tablist">
-        ${["resumo", "pericias", "poderes_rituais", "inventario"]
-          .map((tab) => {
-            const labels = {
-              resumo: "Atributos & Resumo",
-              pericias: "Perícias",
-              poderes_rituais: "Poderes & Rituais",
-              inventario: "Inventário & Notas"
-            };
-            return `<button type="button" class="tab-btn ${state.activeTab === tab ? "is-active" : ""}" data-tab="${tab}">${labels[tab]}</button>`;
-          })
-          .join("")}
+      <!-- Abas da Ficha -->
+      <div class="sheet-tabs">
+        <button type="button" class="sheet-tab-btn ${state.sheetTab === "overview" ? "active" : ""}" data-stab="overview">Atributos, Perícias &amp; Condições</button>
+        <button type="button" class="sheet-tab-btn ${state.sheetTab === "abilities" ? "active" : ""}" data-stab="abilities">Poderes &amp; Rituais</button>
+        <button type="button" class="sheet-tab-btn ${state.sheetTab === "gear" ? "active" : ""}" data-stab="gear">Arsenal &amp; Inventário</button>
+        <button type="button" class="sheet-tab-btn ${state.sheetTab === "lore" ? "active" : ""}" data-stab="lore">Histórico &amp; Notas</button>
       </div>
 
-      <div id="sheet-tab-content" class="panel"></div>
+      <div id="sheetTabContent"></div>
     `;
 
-    document.getElementById("btn-sheet-back").addEventListener("click", () => setView("library"));
-    document.getElementById("btn-sheet-edit").addEventListener("click", () => openWizard(agent));
-    document.getElementById("btn-sheet-export").addEventListener("click", () => exportAgentJson(agent));
-
-    document.getElementById("btn-sheet-nex-up").addEventListener("click", () => {
-      const idx = ORDEM_DATA.nexTable.findIndex((r) => r.nex === Number(agent.nex));
-      if (idx >= 0 && idx < ORDEM_DATA.nexTable.length - 1) {
-        agent.nex = ORDEM_DATA.nexTable[idx + 1].nex;
-        const nextStats = calculateStats(agent);
-        agent.currentPv = nextStats.maxPv;
-        agent.currentPe = nextStats.maxPe;
-        agent.currentSan = nextStats.maxSan;
-        saveAgents();
-        renderSheet();
-      }
-    });
-
-    els.sheetContainer.querySelectorAll("[data-delta-stat]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const [field, deltaStr] = btn.dataset.deltaStat.split(":");
-        const delta = Number(deltaStr);
-        agent[field] = Math.max(0, Number(agent[field] ?? 0) + delta);
-        saveAgents();
-        renderSheet();
-      });
-    });
-
-    els.sheetContainer.querySelectorAll("[data-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.activeTab = btn.dataset.tab;
-        renderSheet();
-      });
-    });
-
-    renderSheetTab(agent, origin, track);
+    bindSheetEvents(agent);
+    renderSheetTabContent(agent);
   }
 
-  function renderSheetTab(agent, origin, track) {
-    const tabEl = document.getElementById("sheet-tab-content");
+  function bindSheetEvents(agent) {
+    document.getElementById("btnQuickLevelUp")?.addEventListener("click", () => openLevelUpModal(agent));
+    document.getElementById("btnToggleRuleMode")?.addEventListener("click", async () => {
+      agent.ruleMode = agent.ruleMode === "no_sanity" ? "standard" : "no_sanity";
+      const d = computeDerivedStats(agent);
+      agent.currentPv = Math.min(agent.currentPv ?? d.maxPv, d.maxPv);
+      agent.currentPe = d.maxPe;
+      agent.currentSan = d.maxSan;
+      agent.currentPd = d.maxPd;
+      await persistAgentMutation(agent);
+      renderActiveSheet();
+    });
 
-    if (state.activeTab === "resumo") {
-      tabEl.innerHTML = `
-        <div class="attr-layout">
-          <div class="pentagon-box">
-            ${buildPentagonSvg(agent.attributes)}
-          </div>
+    document.getElementById("btnRestFull")?.addEventListener("click", async () => {
+      const d = computeDerivedStats(agent);
+      agent.currentPv = d.maxPv;
+      agent.currentPe = d.maxPe;
+      agent.currentSan = d.maxSan;
+      agent.currentPd = d.maxPd;
+      await persistAgentMutation(agent);
+      renderActiveSheet();
+    });
+
+    document.getElementById("btnSaveSheetNow")?.addEventListener("click", async () => {
+      await persistAgentMutation(agent);
+    });
+
+    const bindNumInput = (id, prop, maxVal) => {
+      document.getElementById(id)?.addEventListener("change", async (e) => {
+        const val = Math.max(0, Number(e.target.value || 0));
+        agent[prop] = typeof maxVal === "number" ? Math.min(val, maxVal) : val;
+        await persistAgentMutation(agent);
+        renderActiveSheet();
+      });
+    };
+
+    const d = computeDerivedStats(agent);
+    bindNumInput("rtPv", "currentPv", d.maxPv);
+    bindNumInput("rtPe", "currentPe", d.maxPe);
+    bindNumInput("rtSan", "currentSan", d.maxSan);
+    bindNumInput("rtPd", "currentPd", d.maxPd);
+    bindNumInput("rtPp", "patentPp");
+
+    document.querySelectorAll(".adj-btn[data-res]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = btn.dataset.res;
+        const delta = Number(btn.dataset.delta);
+        if (res === "pv") agent.currentPv = clamp((agent.currentPv ?? d.maxPv) + delta, 0, d.maxPv);
+        if (res === "pe") agent.currentPe = clamp((agent.currentPe ?? d.maxPe) + delta, 0, d.maxPe);
+        if (res === "san") agent.currentSan = clamp((agent.currentSan ?? d.maxSan) + delta, 0, d.maxSan);
+        if (res === "pd") agent.currentPd = clamp((agent.currentPd ?? d.maxPd) + delta, 0, d.maxPd);
+        await persistAgentMutation(agent);
+        renderActiveSheet();
+      });
+    });
+
+    document.querySelectorAll("[data-stab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sheetTab = btn.dataset.stab;
+        renderActiveSheet();
+      });
+    });
+  }
+
+  function renderSheetTabContent(agent) {
+    const wrap = document.getElementById("sheetTabContent");
+    if (!wrap) return;
+
+    if (state.sheetTab === "overview") {
+      wrap.innerHTML = `
+        <div class="sheet-grid-two">
           <div>
-            <h3>Origem: ${escapeHtml(origin.name)}</h3>
-            <p class="muted"><strong>${escapeHtml(origin.powerName)}:</strong> ${escapeHtml(origin.powerDesc)}</p>
-            <h3 style="margin-top: 18px;">Trilha: ${escapeHtml(track ? track.name : "")}</h3>
-            <p class="muted">${escapeHtml(track ? track.desc : "")}</p>
+            <div class="surface-box">
+              <h3>Atributos (Edição em Tempo Real)</h3>
+              <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center;">
+                ${DATA.ATTRIBUTES.map((attr) => {
+                  const v = Number(agent.attributes?.[attr.key] ?? 1);
+                  return `
+                    <div style="padding:10px 4px;border-radius:8px;background:var(--bg-surface-sunken);border:1px solid var(--border-subtle);">
+                      <span class="attr-abbr">${attr.abbr}</span>
+                      <div style="font-family:var(--font-mono);font-size:20px;font-weight:700;margin:4px 0;">${v}</div>
+                      <div style="display:flex;justify-content:center;gap:4px;">
+                        <button type="button" class="adj-btn rt-attr-btn" data-a="${attr.key}" data-d="-1">−</button>
+                        <button type="button" class="adj-btn rt-attr-btn" data-a="${attr.key}" data-d="+1">+</button>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <div class="surface-box">
+              <h3>Condições Ativas</h3>
+              <div class="conditions-wrap">
+                ${DATA.CONDITIONS.map((c) => {
+                  const active = (agent.conditions || []).includes(c);
+                  return `<button type="button" class="cond-chip ${active ? "active" : ""}" data-cond="${escapeAttr(c)}">${escapeHtml(c)}</button>`;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-box">
+            <h3>Perícias (Clique no bônus para rolar no Rolador)</h3>
+            <div class="skills-table-wrap">
+              ${DATA.SKILLS.map((sk) => {
+                const { deg, bonus } = getSkillBonus(agent, sk);
+                const attrVal = Number(agent.attributes?.[sk.attr] ?? 1);
+                const degLabel = deg === 3 ? "EXPERT" : deg === 2 ? "VETERANO" : deg === 1 ? "TREINADO" : "LEIGO";
+                const degClass = deg === 3 ? "expert" : deg === 2 ? "veterano" : deg === 1 ? "treinado" : "";
+                return `
+                  <div class="skill-row">
+                    <div>
+                      <strong>${escapeHtml(sk.name)}</strong>
+                      <span style="color:var(--ink-muted);font-size:11px;"> (${sk.attr.toUpperCase()}${sk.trainedOnly ? "*" : ""}${sk.loadPenalty ? "+" : ""})</span>
+                    </div>
+                    <span class="deg-badge ${degClass}">${degLabel}</span>
+                    <button type="button" class="skill-roll-trigger roll-this-skill" data-sk="${escapeAttr(sk.name)}" data-attr="${attrVal}" data-bonus="${bonus}">
+                      ${attrVal <= 0 ? "2d20p" : attrVal + "d20"} ${bonus >= 0 ? "+" + bonus : bonus}
+                    </button>
+                    <button type="button" class="adj-btn cycle-deg-btn" data-sk="${escapeAttr(sk.name)}" title="Alternar grau de treino">↻</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+
+      wrap.querySelectorAll(".rt-attr-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const k = btn.dataset.a;
+          const delta = Number(btn.dataset.d);
+          agent.attributes[k] = clamp(Number(agent.attributes[k] ?? 1) + delta, -3, 6);
+          const d = computeDerivedStats(agent);
+          agent.currentPv = Math.min(agent.currentPv ?? d.maxPv, d.maxPv);
+          agent.currentPe = d.maxPe;
+          agent.currentSan = d.maxSan;
+          agent.currentPd = d.maxPd;
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll("[data-cond]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const c = btn.dataset.cond;
+          const list = agent.conditions || [];
+          agent.conditions = list.includes(c) ? list.filter((x) => x !== c) : [...list, c];
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".cycle-deg-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const skName = btn.dataset.sk;
+          agent.skillDegrees = agent.skillDegrees || {};
+          const cur = Number(agent.skillDegrees[skName] || (agent.trainedSkills?.includes(skName) ? 1 : 0));
+          const next = (cur + 1) % 4;
+          agent.skillDegrees[skName] = next;
+          if (next > 0 && !(agent.trainedSkills || []).includes(skName)) {
+            agent.trainedSkills = [...(agent.trainedSkills || []), skName];
+          }
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        });
+      });
+
+      wrap.querySelectorAll(".roll-this-skill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openDiceDrawer();
+          document.getElementById("diceSkillSelect").value = btn.dataset.sk;
+          document.getElementById("dicePoolCount").value = btn.dataset.attr;
+          document.getElementById("diceFlatBonus").value = btn.dataset.bonus;
+          executeSkillRoll(btn.dataset.sk, Number(btn.dataset.attr), Number(btn.dataset.bonus));
+        });
+      });
+    } else if (state.sheetTab === "abilities") {
+      const cls = DATA.CLASSES[agent.classId] || DATA.CLASSES.combatente;
+      const orig = DATA.ORIGINS.find((o) => o.id === agent.originId);
+      const trail = (cls.trails || []).find((t) => t.id === agent.trailId);
+
+      wrap.innerHTML = `
+        <div class="sheet-grid-two">
+          <div>
+            <div class="surface-box">
+              <h3>Origem, Classe &amp; Trilha</h3>
+              ${orig ? `<p><strong>${escapeHtml(orig.power.name)} (Origem):</strong> ${escapeHtml(orig.power.desc)}</p>` : ""}
+              ${(cls.baseAbilities || []).map((ab) => `<p><strong>${escapeHtml(ab.name)}:</strong> ${escapeHtml(ab.desc)}</p>`).join("")}
+              ${trail ? Object.entries(trail.powers).map(([lvl, pw]) =>
+                `<p><strong>[${cls.isSurvivor ? "Estágio " + lvl : "NEX " + lvl + "%"}] ${escapeHtml(pw.name)}:</strong> ${escapeHtml(pw.desc)}</p>`
+              ).join("") : "<p class='section-sub'>Nenhuma trilha selecionada ainda.</p>"}
+            </div>
+
+            <div class="surface-box">
+              <h3>Poderes Selecionados (${(agent.pickedPowers || []).length + (agent.pickedParanormalPowers || []).length})</h3>
+              <p>${[...(agent.pickedPowers || []), ...(agent.pickedParanormalPowers || [])].map((p) => escapeHtml(p)).join(" · ") || "Nenhum poder adicional escolhido."}</p>
+            </div>
+          </div>
+
+          <div class="surface-box">
+            <h3>Rituais Conhecidos (DT ${getRitualDt(agent)})</h3>
+            <div style="display:flex;gap:8px;margin-bottom:14px;">
+              <select class="line-select" id="sheetAddRitualSel">
+                ${DATA.RITUALS.map((r) => `<option value="${escapeAttr(r.name)}">[${r.element} · ${r.circle}º] ${escapeHtml(r.name)}</option>`).join("")}
+              </select>
+              <button type="button" class="primary-action sm" id="sheetAddRitualBtn">+ Aprender</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${(agent.pickedRituals || []).map((rName) => {
+                const rObj = DATA.RITUALS.find((x) => x.name === rName);
+                return `
+                  <div style="padding:12px;border-radius:8px;background:var(--bg-surface-sunken);border:1px solid var(--border-subtle);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>${escapeHtml(rName)}</strong>
+                      <span class="badge-src">${rObj ? `${rObj.element} · ${rObj.circle}º Círculo · ${rObj.source}` : "Ritual"}</span>
+                    </div>
+                    <p style="margin:6px 0 0;font-size:12px;color:var(--ink-secondary);">${escapeHtml(rObj?.desc || "")}</p>
+                  </div>
+                `;
+              }).join("") || "<p class='section-sub'>Nenhum ritual adicionado.</p>"}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("sheetAddRitualBtn")?.addEventListener("click", async () => {
+        const val = document.getElementById("sheetAddRitualSel").value;
+        if (!(agent.pickedRituals || []).includes(val)) {
+          agent.pickedRituals = [...(agent.pickedRituals || []), val];
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        }
+      });
+    } else if (state.sheetTab === "gear") {
+      wrap.innerHTML = `
+        <div class="sheet-grid-two">
+          <div class="surface-box">
+            <h3>Adicionar Equipamento</h3>
+            <div class="dossier-lines">
+              <div class="line-field">
+                <label>Arma</label>
+                <div style="display:flex;gap:6px;">
+                  <select class="line-select" id="rtWeaponSel">
+                    ${DATA.WEAPONS.map((w) => `<option value="${escapeAttr(w.name)}">${escapeHtml(w.name)} (${w.damage})</option>`).join("")}
+                  </select>
+                  <button type="button" class="primary-action sm" id="rtAddWeapon">+</button>
+                </div>
+              </div>
+              <div class="line-field">
+                <label>Proteção</label>
+                <div style="display:flex;gap:6px;">
+                  <select class="line-select" id="rtProtSel">
+                    ${DATA.PROTECTIONS.map((p) => `<option value="${escapeAttr(p.name)}">${escapeHtml(p.name)} (+${p.defense} Def)</option>`).join("")}
+                  </select>
+                  <button type="button" class="primary-action sm" id="rtAddProt">+</button>
+                </div>
+              </div>
+              <div class="line-field">
+                <label>Item Geral / Medicamento / Paranormal</label>
+                <div style="display:flex;gap:6px;">
+                  <select class="line-select" id="rtItemSel">
+                    ${DATA.GENERAL_ITEMS.map((it) => `<option value="${escapeAttr(it.name)}">${escapeHtml(it.name)}</option>`).join("")}
+                  </select>
+                  <button type="button" class="primary-action sm" id="rtAddItem">+</button>
+                </div>
+              </div>
+              <div class="line-field">
+                <label>Item Amaldiçoado</label>
+                <div style="display:flex;gap:6px;">
+                  <select class="line-select" id="rtCursedSel">
+                    ${DATA.CURSED_ARTIFACTS.map((c) => `<option value="${escapeAttr(c.name)}">[${c.element}] ${escapeHtml(c.name)}</option>`).join("")}
+                  </select>
+                  <button type="button" class="primary-action sm" id="rtAddCursed">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-box">
+            <h3>Inventário Atual (${computeDerivedStats(agent).currentLoad} / ${computeDerivedStats(agent).maxLoad} espaços)</h3>
+            <p><strong>Armas:</strong> ${(agent.weapons || []).join(", ") || "Nenhuma"}</p>
+            <p><strong>Proteções:</strong> ${(agent.protections || []).join(", ") || "Nenhuma"}</p>
+            <p><strong>Itens Gerais:</strong> ${(agent.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ") || "Nenhum"}</p>
+            <p><strong>Itens Amaldiçoados:</strong> ${(agent.cursedItems || []).join(", ") || "Nenhum"}</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("rtAddWeapon")?.addEventListener("click", async () => {
+        agent.weapons = [...(agent.weapons || []), document.getElementById("rtWeaponSel").value];
+        await persistAgentMutation(agent);
+        renderActiveSheet();
+      });
+      document.getElementById("rtAddProt")?.addEventListener("click", async () => {
+        const v = document.getElementById("rtProtSel").value;
+        if (!(agent.protections || []).includes(v)) {
+          agent.protections = [...(agent.protections || []), v];
+          await persistAgentMutation(agent);
+          renderActiveSheet();
+        }
+      });
+      document.getElementById("rtAddItem")?.addEventListener("click", async () => {
+        const v = document.getElementById("rtItemSel").value;
+        agent.items = agent.items || [];
+        const ex = agent.items.find((i) => i.name === v);
+        if (ex) ex.qty = Number(ex.qty || 1) + 1;
+        else agent.items.push({ name: v, qty: 1 });
+        await persistAgentMutation(agent);
+        renderActiveSheet();
+      });
+      document.getElementById("rtAddCursed")?.addEventListener("click", async () => {
+        const v = document.getElementById("rtCursedSel").value;
+        agent.cursedItems = [...(agent.cursedItems || []), v];
+        await persistAgentMutation(agent);
+        renderActiveSheet();
+      });
+    } else {
+      wrap.innerHTML = `
+        <div class="surface-box">
+          <h3>Dossiê Narrativo &amp; Anotações</h3>
+          <div class="dossier-lines">
+            <div class="line-field">
+              <label>Aparência</label>
+              <textarea class="line-textarea" id="rtAppearance">${escapeHtml(agent.appearance || "")}</textarea>
+            </div>
+            <div class="line-field">
+              <label>Personalidade</label>
+              <textarea class="line-textarea" id="rtPersonality">${escapeHtml(agent.personality || "")}</textarea>
+            </div>
+            <div class="line-field">
+              <label>Histórico &amp; Objetivo</label>
+              <textarea class="line-textarea" id="rtHistory">${escapeHtml(agent.history || "")}</textarea>
+            </div>
+            <div class="line-field">
+              <label>Anotações de Missão / Interlúdio</label>
+              <textarea class="line-textarea" id="rtNotes">${escapeHtml(agent.notes || "")}</textarea>
+            </div>
+          </div>
+        </div>
+      `;
+      const bindText = (id, key) => {
+        document.getElementById(id)?.addEventListener("change", async (e) => {
+          agent[key] = e.target.value;
+          await persistAgentMutation(agent);
+        });
+      };
+      bindText("rtAppearance", "appearance");
+      bindText("rtPersonality", "personality");
+      bindText("rtHistory", "history");
+      bindText("rtNotes", "notes");
+    }
+  }
+
+  async function persistAgentMutation(agent) {
+    agent.updatedAt = Date.now();
+    const idx = state.agents.findIndex((a) => a.id === agent.id);
+    if (idx >= 0) state.agents[idx] = agent;
+    if (window.CloudStore) {
+      await window.CloudStore.saveAgent(agent);
+    }
+  }
+
+  /* ==========================================================================
+     PROGRESSÃO RÁPIDA POR CLASSE (CARDS DE OPÇÕES ESCOLHÍVEIS)
+     ========================================================================== */
+  function getNextNex(currentNex) {
+    const idx = DATA.NEX_LEVELS.indexOf(Number(currentNex));
+    if (idx >= 0 && idx < DATA.NEX_LEVELS.length - 1) return DATA.NEX_LEVELS[idx + 1];
+    return 99;
+  }
+
+  function openLevelUpModal(agent) {
+    const cls = DATA.CLASSES[agent.classId] || DATA.CLASSES.combatente;
+    const isSurvivor = cls.isSurvivor || agent.classId === "sobrevivente";
+    const nextNex = isSurvivor ? null : getNextNex(agent.nex || 5);
+    const nextStage = isSurvivor ? Math.min(5, Number(agent.stage || 1) + 1) : null;
+
+    const choices = {
+      attrBonus: null,
+      trailId: agent.trailId || "",
+      classPower: null,
+      paranormalPower: null,
+      ritualName: null,
+      trainedSkillPick: null
+    };
+
+    const hasAttrIncrease = isSurvivor
+      ? nextStage === 3
+      : [20, 50, 80, 95].includes(nextNex);
+
+    const hasTrailChoice = isSurvivor
+      ? nextStage === 2
+      : nextNex === 10;
+
+    const hasClassPower = !isSurvivor && (nextNex === 15 || (nextNex > 15 && (nextNex - 15) % 15 === 0));
+    const hasRitualGain = agent.classId === "ocultista" && !isSurvivor;
+    const hasSurvivorSkillPick = isSurvivor && nextStage === 2;
+
+    state.levelUpSession = { agent, isSurvivor, nextNex, nextStage, choices };
+
+    const modal = document.getElementById("levelUpModal");
+    const title = document.getElementById("levelUpTitle");
+    const subtitle = document.getElementById("levelUpSubtitle");
+    const body = document.getElementById("levelUpBody");
+
+    subtitle.textContent = `CLASSE ${cls.name.toUpperCase()} // PROGRESSÃO RÁPIDA`;
+    title.textContent = isSurvivor
+      ? `Avançar para o Estágio ${nextStage}`
+      : `Avançar de NEX ${agent.nex || 5}% para NEX ${nextNex}%`;
+
+    let sectionsHtml = "";
+
+    if (hasAttrIncrease) {
+      const cap = isSurvivor ? 3 : 5;
+      sectionsHtml += `
+        <div class="levelup-section">
+          <h4>Aumento de Atributo (+1 até o limite ${cap})</h4>
+          <div class="levelup-cards">
+            ${DATA.ATTRIBUTES.map((a) => {
+              const cur = Number(agent.attributes?.[a.key] ?? 1);
+              return `
+                <button type="button" class="pick-card" data-pick-type="attrBonus" data-pick-val="${a.key}">
+                  <strong>${a.name} (${a.abbr})</strong>
+                  <div class="option-card-desc">Atual: ${cur} → Novo: ${Math.min(cap, cur + 1)}</div>
+                </button>
+              `;
+            }).join("")}
           </div>
         </div>
       `;
     }
 
-    if (state.activeTab === "pericias") {
-      tabEl.innerHTML = `
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Perícia</th>
-              <th>Atributo</th>
-              <th>Bônus Treino</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${ORDEM_DATA.skills
-              .map((sk) => {
-                const attrVal = Number(agent.attributes[sk.attr] || 0);
-                const trainBonus = getSkillTrainingBonus(agent, sk.name);
-                const total = attrVal + trainBonus;
-                return `
-                  <tr>
-                    <td>${escapeHtml(sk.name)}</td>
-                    <td><span class="badge">${sk.attr} (${attrVal})</span></td>
-                    <td>+${trainBonus}</td>
-                    <td><strong>+${total}</strong></td>
-                  </tr>
-                `;
-              })
-              .join("")}
-          </tbody>
-        </table>
+    if (hasTrailChoice || (!agent.trailId && ((isSurvivor && nextStage >= 2) || (!isSurvivor && nextNex >= 10)))) {
+      sectionsHtml += `
+        <div class="levelup-section">
+          <h4>Escolha de Trilha de ${cls.name}</h4>
+          <div class="levelup-cards">
+            ${(cls.trails || []).map((t) => {
+              const firstPower = Object.values(t.powers)[0];
+              return `
+                <button type="button" class="pick-card ${choices.trailId === t.id ? "active" : ""}" data-pick-type="trailId" data-pick-val="${t.id}">
+                  <strong>${escapeHtml(t.name)}</strong>
+                  <div class="option-card-desc">${escapeHtml(firstPower?.name || "")}: ${escapeHtml(firstPower?.desc || "")}</div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
       `;
     }
 
-    if (state.activeTab === "poderes_rituais") {
-      const selectedPowers = ORDEM_DATA.powers.filter((p) => agent.powers.includes(p.id));
-      const selectedRituals = ORDEM_DATA.rituals.filter((r) => agent.rituals.includes(r.id));
-
-      tabEl.innerHTML = `
-        <h3>Poderes (${selectedPowers.length})</h3>
-        ${
-          selectedPowers.length
-            ? `<div class="option-grid">${selectedPowers
-                .map(
-                  (p) =>
-                    `<div class="option-card"><span class="option-title">${escapeHtml(p.name)}</span><span class="option-desc">${escapeHtml(p.desc)}</span></div>`
-                )
-                .join("")}</div>`
-            : `<p class="muted">Nenhum poder selecionado.</p>`
-        }
-
-        <h3 style="margin-top: 22px;">Rituais (${selectedRituals.length})</h3>
-        ${
-          selectedRituals.length
-            ? `<div class="option-grid">${selectedRituals
-                .map(
-                  (r) =>
-                    `<div class="option-card"><span class="option-title">${escapeHtml(r.name)} <span class="badge">${r.element}</span></span><span class="option-desc">${escapeHtml(r.desc)}</span></div>`
-                )
-                .join("")}</div>`
-            : `<p class="muted">Nenhum ritual selecionado.</p>`
-        }
+    if (hasClassPower) {
+      sectionsHtml += `
+        <div class="levelup-section">
+          <h4>Poder de ${cls.name} / Poder Geral</h4>
+          <div class="levelup-cards">
+            ${(cls.powers || []).map((pw) => `
+              <button type="button" class="pick-card" data-pick-type="classPower" data-pick-val="${escapeAttr(pw.name)}">
+                <strong>${escapeHtml(pw.name)}</strong>
+                <div class="option-card-meta">Pré-req: ${escapeHtml(pw.req || "—")}</div>
+                <div class="option-card-desc">${escapeHtml(pw.desc)}</div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
       `;
     }
 
-    if (state.activeTab === "inventario") {
-      const mods = ORDEM_DATA.modifications.filter((m) => agent.modifications.includes(m.id));
-      tabEl.innerHTML = `
-        <h3>Itens</h3>
-        ${
-          agent.items.length
-            ? `<ul>${agent.items.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}</ul>`
-            : `<p class="muted">Nenhum item registrado.</p>`
-        }
-
-        <h3 style="margin-top: 18px;">Melhorias</h3>
-        ${
-          mods.length
-            ? `<ul>${mods.map((m) => `<li><strong>${escapeHtml(m.name)}</strong> — ${escapeHtml(m.desc)}</li>`).join("")}</ul>`
-            : `<p class="muted">Nenhuma melhoria selecionada.</p>`
-        }
-
-        <h3 style="margin-top: 18px;">Anotações</h3>
-        <p class="muted" style="white-space: pre-wrap;">${escapeHtml(agent.notes || "Sem anotações.")}</p>
+    if (hasRitualGain) {
+      const allowedCircles = nextNex >= 85 ? 4 : nextNex >= 55 ? 3 : nextNex >= 25 ? 2 : 1;
+      const pool = DATA.RITUALS.filter((r) => r.circle <= allowedCircles && !(agent.pickedRituals || []).includes(r.name));
+      sectionsHtml += `
+        <div class="levelup-section">
+          <h4>Aprender Novo Ritual (Até ${allowedCircles}º Círculo)</h4>
+          <div class="levelup-cards">
+            ${pool.slice(0, 18).map((r) => `
+              <button type="button" class="pick-card" data-pick-type="ritualName" data-pick-val="${escapeAttr(r.name)}">
+                <strong>${escapeHtml(r.name)}</strong>
+                <div class="option-card-meta">${r.element} · ${r.circle}º Círculo</div>
+                <div class="option-card-desc">${escapeHtml(r.desc)}</div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
       `;
     }
+
+    if (hasSurvivorSkillPick) {
+      sectionsHtml += `
+        <div class="levelup-section">
+          <h4>Trilha Esperto — Perícia Treinada Adicional</h4>
+          <div class="levelup-cards">
+            ${DATA.SKILLS.filter((s) => !(agent.trainedSkills || []).includes(s.name)).map((s) => `
+              <button type="button" class="pick-card" data-pick-type="trainedSkillPick" data-pick-val="${escapeAttr(s.name)}">
+                <strong>${escapeHtml(s.name)}</strong>
+                <div class="option-card-desc">Torna-se treinado (+5)</div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (!sectionsHtml) {
+      sectionsHtml = `
+        <div class="overview-box">
+          <h4>Ganhos Automáticos do Patamar</h4>
+          <p class="section-sub" style="margin:0;">Este avanço aplica os ganhos automáticos de PV, PE/SAN (ou PD) e limite de PE/PD por turno da classe sem exigir seleção manual adicional.</p>
+        </div>
+      `;
+    }
+
+    body.innerHTML = sectionsHtml;
+    modal.classList.remove("hidden");
+
+    body.querySelectorAll(".pick-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const type = card.dataset.pickType;
+        const val = card.dataset.pickVal;
+        body.querySelectorAll(`.pick-card[data-pick-type="${type}"]`).forEach((c) => c.classList.remove("active"));
+        card.classList.add("active");
+        state.levelUpSession.choices[type] = val;
+      });
+    });
   }
 
-  function exportAgentJson(agent) {
-    const blob = new Blob([JSON.stringify(agent, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(agent.name || "agente").toLowerCase().replace(/\s+/g, "_")}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  async function confirmLevelUp() {
+    const sess = state.levelUpSession;
+    if (!sess) return;
+    const { agent, isSurvivor, nextNex, nextStage, choices } = sess;
 
-  function handleImportJson(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(String(reader.result));
-        if (!data || typeof data !== "object") return;
-        const imported = {
-          ...createEmptyDraft(),
-          ...data,
-          id: `agent_${Date.now()}`
-        };
-        state.agents.unshift(imported);
-        saveAgents();
-        renderLibrary();
-      } catch (err) {
-        console.error("JSON inválido:", err);
+    const prevDerived = computeDerivedStats(agent);
+
+    if (isSurvivor) {
+      agent.stage = nextStage;
+    } else {
+      agent.nex = nextNex;
+    }
+
+    if (choices.trailId) agent.trailId = choices.trailId;
+    if (choices.attrBonus) {
+      const cap = isSurvivor ? 3 : 5;
+      agent.attributes[choices.attrBonus] = Math.min(cap, Number(agent.attributes[choices.attrBonus] ?? 1) + 1);
+    }
+    if (choices.classPower) {
+      agent.pickedPowers = [...(agent.pickedPowers || []), choices.classPower];
+      if (choices.classPower === "Transcender") {
+        agent.pickedParanormalPowers = [...(agent.pickedParanormalPowers || []), "Transcender"];
       }
-    };
-    reader.readAsText(file);
+    }
+    if (choices.ritualName) {
+      agent.pickedRituals = [...(agent.pickedRituals || []), choices.ritualName];
+    }
+    if (choices.trainedSkillPick) {
+      agent.trainedSkills = Array.from(new Set([...(agent.trainedSkills || []), choices.trainedSkillPick]));
+      agent.skillDegrees = agent.skillDegrees || {};
+      agent.skillDegrees[choices.trainedSkillPick] = Math.max(1, Number(agent.skillDegrees[choices.trainedSkillPick] || 0));
+    }
+
+    const nextDerived = computeDerivedStats(agent);
+    agent.currentPv = Math.min(nextDerived.maxPv, (agent.currentPv ?? prevDerived.maxPv) + Math.max(0, nextDerived.maxPv - prevDerived.maxPv));
+    agent.currentPe = Math.min(nextDerived.maxPe, (agent.currentPe ?? prevDerived.maxPe) + Math.max(0, nextDerived.maxPe - prevDerived.maxPe));
+    agent.currentSan = Math.min(nextDerived.maxSan, (agent.currentSan ?? prevDerived.maxSan) + Math.max(0, nextDerived.maxSan - prevDerived.maxSan));
+    agent.currentPd = Math.min(nextDerived.maxPd, (agent.currentPd ?? prevDerived.maxPd) + Math.max(0, nextDerived.maxPd - prevDerived.maxPd));
+
+    document.getElementById("levelUpModal").classList.add("hidden");
+    state.levelUpSession = null;
+
+    await persistAgentMutation(agent);
+    renderActiveSheet();
+  }
+
+  /* ==========================================================================
+     ROLADOR DE DADOS INTEGRADO
+     ========================================================================== */
+  function openDiceDrawer() {
+    const drawer = document.getElementById("diceDrawer");
+    if (!drawer) return;
+    drawer.classList.add("open-drawer");
+    document.body.classList.add("dice-open");
+  }
+
+  function closeDiceDrawer() {
+    const drawer = document.getElementById("diceDrawer");
+    if (!drawer) return;
+    drawer.classList.remove("open-drawer");
+    document.body.classList.remove("dice-open");
+  }
+
+  function populateDiceSkillDropdown(agent) {
+    const sel = document.getElementById("diceSkillSelect");
+    if (!sel || !agent) return;
+    sel.innerHTML = `<option value="">Rolagem avulsa / Atributo</option>` + DATA.SKILLS.map((sk) => {
+      const attrVal = Number(agent.attributes?.[sk.attr] ?? 1);
+      const { bonus } = getSkillBonus(agent, sk);
+      return `<option value="${escapeAttr(sk.name)}" data-attr="${attrVal}" data-bonus="${bonus}">${escapeHtml(sk.name)} (${attrVal}d20 ${bonus >= 0 ? "+" + bonus : bonus})</option>`;
+    }).join("");
+  }
+
+  function rollDie(sides) {
+    return Math.floor(Math.random() * sides) + 1;
+  }
+
+  function executeSkillRoll(label, attrVal, flatBonus) {
+    const extraD20 = Math.max(0, Number(document.getElementById("diceExtraD20")?.value || 0));
+    const penD20 = Math.max(0, Number(document.getElementById("dicePenaltyD20")?.value || 0));
+
+    let rolls = [];
+    let total;
+    let modeText = "";
+
+    if (attrVal <= 0) {
+      const count = 2 + Math.abs(attrVal) + penD20;
+      for (let i = 0; i < count; i++) rolls.push(rollDie(20));
+      const worst = Math.min(...rolls);
+      total = worst + flatBonus;
+      modeText = `Pior de [${rolls.join(", ")}]`;
+    } else {
+      const count = Math.max(1, attrVal + extraD20 - penD20);
+      for (let i = 0; i < count; i++) rolls.push(rollDie(20));
+      const best = Math.max(...rolls);
+      total = best + flatBonus;
+      modeText = `Melhor de [${rolls.join(", ")}]`;
+    }
+
+    const bonusStr = flatBonus >= 0 ? `+${flatBonus}` : `${flatBonus}`;
+    pushDiceResult(label, total, `${modeText} ${bonusStr}`);
+  }
+
+  function executeSimpleDie(sides) {
+    const r = rollDie(sides);
+    pushDiceResult(`1d${sides}`, r, `Dado: [${r}]`);
+  }
+
+  function executeCustomFormula(rawFormula) {
+    const clean = (rawFormula || "").replace(/\s+/g, "").toLowerCase();
+    if (!clean) return;
+    const tokens = clean.match(/[+-]?[^+-]+/g) || [];
+    let sum = 0;
+    const parts = [];
+
+    for (const tok of tokens) {
+      const sign = tok.startsWith("-") ? -1 : 1;
+      const body = tok.replace(/^[+-]/, "");
+      const m = body.match(/^(\d*)d(\d+)$/);
+      if (m) {
+        const qtd = Math.min(30, Math.max(1, Number(m[1] || 1)));
+        const faces = Math.min(1000, Math.max(2, Number(m[2])));
+        const rolls = [];
+        for (let i = 0; i < qtd; i++) rolls.push(rollDie(faces));
+        const sub = rolls.reduce((a, b) => a + b, 0) * sign;
+        sum += sub;
+        parts.push(`${sign < 0 ? "-" : ""}${qtd}d${faces}[${rolls.join(",")}]`);
+      } else if (/^\d+$/.test(body)) {
+        const n = Number(body) * sign;
+        sum += n;
+        parts.push(n >= 0 ? `+${n}` : `${n}`);
+      }
+    }
+
+    pushDiceResult(rawFormula.trim(), sum, parts.join(" "));
+  }
+
+  function pushDiceResult(title, total, detail) {
+    const spot = document.getElementById("diceSpotlight");
+    if (spot) {
+      spot.querySelector(".spotlight-label").textContent = title.toUpperCase();
+      spot.querySelector(".spotlight-value").textContent = String(total);
+      spot.querySelector(".spotlight-detail").textContent = detail;
+    }
+    state.diceLog.unshift({ title, total, detail });
+    if (state.diceLog.length > 25) state.diceLog.pop();
+
+    const logEl = document.getElementById("diceLog");
+    if (logEl) {
+      logEl.innerHTML = state.diceLog.map((item) => `
+        <div class="dice-log-item">
+          <strong>${escapeHtml(item.title)} = ${item.total}</strong>
+          <div style="color:var(--ink-secondary);">${escapeHtml(item.detail)}</div>
+        </div>
+      `).join("");
+    }
+  }
+
+  /* ==========================================================================
+     HELPERS & CONTA FIREBASE
+     ========================================================================== */
+  function getPatentByPp(pp) {
+    const n = Number(pp || 0);
+    let current = DATA.PATENT_TIERS[0];
+    for (const t of DATA.PATENT_TIERS) {
+      if (n >= t.minPp) current = t;
+    }
+    return current;
+  }
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
   }
 
   function escapeHtml(str) {
-    return String(str ?? "")
+    return String(str || "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -975,37 +1998,195 @@
     return escapeHtml(str).replace(/'/g, "&#39;");
   }
 
-  // Eventos globais
-  els.btnViewLibrary.addEventListener("click", () => setView("library"));
-  els.btnViewWizard.addEventListener("click", () => openWizard());
-  els.btnCancelWizard.addEventListener("click", () => setView("library"));
+  function bindGlobalControls() {
+    document.querySelectorAll(".nav-pill[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
 
-  els.btnPrevStep.addEventListener("click", () => {
-    if (state.wizardStep > 0) {
-      state.wizardStep -= 1;
+    document.getElementById("btnStartWizard")?.addEventListener("click", () => {
+      state.wizardDraft = createDefaultDraft();
+      state.wizardStep = 0;
+      switchView("wizard");
+    });
+
+    document.getElementById("searchAgentsInput")?.addEventListener("input", (e) => {
+      state.filters.search = e.target.value;
+      renderLibrary();
+    });
+
+    document.querySelectorAll("#classFilterGroup .filter-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#classFilterGroup .filter-chip").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.filters.classFilter = btn.dataset.class;
+        renderLibrary();
+      });
+    });
+
+    document.querySelectorAll("#modeFilterGroup .filter-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#modeFilterGroup .filter-chip").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.filters.modeFilter = btn.dataset.mode;
+        renderLibrary();
+      });
+    });
+
+    document.getElementById("importJsonInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.name) {
+          parsed.id = parsed.id || ("ag_" + Date.now().toString(36));
+          state.agents.unshift(parsed);
+          if (window.CloudStore) await window.CloudStore.saveAgent(parsed);
+          renderLibrary();
+        }
+      } catch (err) {
+        console.warn("Erro ao importar JSON:", err);
+      }
+      e.target.value = "";
+    });
+
+    // Wizard Prev / Next / Reset
+    document.getElementById("btnWizardPrev")?.addEventListener("click", () => {
+      if (state.wizardStep > 0) {
+        state.wizardStep -= 1;
+        renderWizard();
+      }
+    });
+
+    document.getElementById("btnWizardNext")?.addEventListener("click", async () => {
+      if (state.wizardStep < WIZARD_STEPS.length - 1) {
+        state.wizardStep += 1;
+        renderWizard();
+      } else {
+        await finalizeWizardDraft();
+      }
+    });
+
+    document.getElementById("btnWizardReset")?.addEventListener("click", () => {
+      state.wizardDraft = createDefaultDraft();
+      state.wizardStep = 0;
       renderWizard();
+    });
+
+    // Rolador de Dados
+    document.getElementById("btnToggleDice")?.addEventListener("click", () => {
+      const drawer = document.getElementById("diceDrawer");
+      if (drawer?.classList.contains("open-drawer")) closeDiceDrawer();
+      else openDiceDrawer();
+    });
+    document.getElementById("btnCloseDice")?.addEventListener("click", closeDiceDrawer);
+
+    document.querySelectorAll(".die-btn[data-die]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const die = btn.dataset.die;
+        if (die === "d20") {
+          const pool = Number(document.getElementById("dicePoolCount")?.value || 1);
+          const bonus = Number(document.getElementById("diceFlatBonus")?.value || 0);
+          const sel = document.getElementById("diceSkillSelect");
+          const skLabel = sel?.value || "Rolagem d20";
+          executeSkillRoll(skLabel, pool, bonus);
+        } else {
+          const faces = Number(die.replace("d", ""));
+          executeSimpleDie(faces);
+        }
+      });
+    });
+
+    document.getElementById("diceSkillSelect")?.addEventListener("change", (e) => {
+      const opt = e.target.selectedOptions[0];
+      if (!opt || !opt.value) return;
+      document.getElementById("dicePoolCount").value = opt.dataset.attr || 1;
+      document.getElementById("diceFlatBonus").value = opt.dataset.bonus || 0;
+    });
+
+    document.getElementById("btnRollSelectedSkill")?.addEventListener("click", () => {
+      const pool = Number(document.getElementById("dicePoolCount")?.value || 1);
+      const bonus = Number(document.getElementById("diceFlatBonus")?.value || 0);
+      const label = document.getElementById("diceSkillSelect")?.value || `Teste (${pool}d20)`;
+      executeSkillRoll(label, pool, bonus);
+    });
+
+    document.getElementById("btnRollFormula")?.addEventListener("click", () => {
+      executeCustomFormula(document.getElementById("customDiceFormula")?.value || "");
+    });
+
+    document.getElementById("btnClearDiceLog")?.addEventListener("click", () => {
+      state.diceLog = [];
+      document.getElementById("diceLog").innerHTML = "";
+    });
+
+    // Modal de Conta Firebase
+    const accModal = document.getElementById("accountModal");
+    document.getElementById("btnAccount")?.addEventListener("click", () => accModal.classList.remove("hidden"));
+    document.getElementById("btnCloseAccountModal")?.addEventListener("click", () => accModal.classList.add("hidden"));
+
+    const fbMsg = document.getElementById("authFeedback");
+    document.getElementById("btnSignIn")?.addEventListener("click", async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPassword").value;
+      try {
+        await window.CloudStore.signInEmail(email, pass);
+        fbMsg.textContent = "Autenticado com sucesso.";
+      } catch (err) {
+        fbMsg.textContent = err.message || "Falha ao entrar.";
+      }
+    });
+
+    document.getElementById("btnSignUp")?.addEventListener("click", async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPassword").value;
+      try {
+        await window.CloudStore.signUpEmail(email, pass);
+        fbMsg.textContent = "Conta criada com sucesso.";
+      } catch (err) {
+        fbMsg.textContent = err.message || "Falha ao cadastrar.";
+      }
+    });
+
+    document.getElementById("btnSignOut")?.addEventListener("click", async () => {
+      try {
+        await window.CloudStore.signOutUser();
+        fbMsg.textContent = "Sessão encerrada; retornando ao modo anônimo.";
+      } catch (err) {
+        fbMsg.textContent = err.message || "Erro ao sair.";
+      }
+    });
+
+    // Modal de Progressão Rápida
+    const lvlModal = document.getElementById("levelUpModal");
+    document.getElementById("btnCloseLevelModal")?.addEventListener("click", () => lvlModal.classList.add("hidden"));
+    document.getElementById("btnCancelLevelUp")?.addEventListener("click", () => lvlModal.classList.add("hidden"));
+    document.getElementById("btnConfirmLevelUp")?.addEventListener("click", confirmLevelUp);
+  }
+
+  window.App = {
+    async onCloudReady() {
+      if (window.CloudStore) {
+        state.agents = await window.CloudStore.loadAgents();
+        if (!state.activeAgentId && state.agents.length > 0) {
+          state.activeAgentId = state.agents[0].id;
+        }
+      }
+      renderLibrary();
+      if (state.view === "sheet") renderActiveSheet();
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    bindGlobalControls();
+    if (window.CloudStore && typeof window.CloudStore.loadAgents === "function") {
+      window.CloudStore.loadAgents().then((list) => {
+        state.agents = list || [];
+        if (!state.activeAgentId && state.agents.length > 0) state.activeAgentId = state.agents[0].id;
+        renderLibrary();
+      });
+    } else {
+      renderLibrary();
     }
   });
-
-  els.btnNextStep.addEventListener("click", () => {
-    if (state.wizardStep < STEPS.length - 1) {
-      state.wizardStep += 1;
-      renderWizard();
-    }
-  });
-
-  els.btnSaveAgent.addEventListener("click", saveDraftAgent);
-
-  els.searchAgents.addEventListener("input", (e) => {
-    state.search = e.target.value;
-    renderLibrary();
-  });
-
-  els.btnImportJson.addEventListener("click", () => els.fileImportJson.click());
-  els.fileImportJson.addEventListener("change", (e) => {
-    handleImportJson(e.target.files[0]);
-    e.target.value = "";
-  });
-
-  renderLibrary();
 })();
