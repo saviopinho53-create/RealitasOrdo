@@ -3,72 +3,228 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ordem Paranormal — Dossiê &amp; Gerenciador de Fichas</title>
+  <title>SIGILO // ORDEM PARANORMAL — Gerenciador de Agentes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-tag">CONFIDENCIAL // ORDO REALITAS</span>
-        <h1>Arquivo de Agentes</h1>
-      </div>
+<body class="theme-void">
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <div class="element-aura" id="elementAura" aria-hidden="true"></div>
 
-      <nav class="nav-actions" aria-label="Navegação principal">
-        <button type="button" id="btn-view-library" class="btn btn-ghost is-active">Fichas Salvas</button>
-        <button type="button" id="btn-view-wizard" class="btn btn-primary">+ Nova Ficha</button>
-      </nav>
+  <!-- Barra Superior Forense -->
+  <header class="top-command">
+    <div class="brand-lockup">
+      <div class="sigil-mark" id="topSigil" aria-hidden="true">
+        <svg viewBox="0 0 36 36" fill="none">
+          <circle cx="18" cy="18" r="15.5" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" />
+          <polygon points="18,4.5 29.7,25 6.3,25" stroke="currentColor" stroke-width="1.3" fill="none" />
+          <circle cx="18" cy="18" r="4" stroke="currentColor" stroke-width="1.3" />
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <span class="eyebrow">ARQUIVO OPERACIONAL // V1.3 + SOBREVIVENDO AO HORROR</span>
+        <h1>MEMBRANA <span class="brand-amp">&amp;</span> SIGILO</h1>
+      </div>
+    </div>
+
+    <nav class="mode-switcher" aria-label="Navegação principal">
+      <button type="button" class="nav-pill active" data-view="library">
+        <span class="pill-index">01</span>
+        <span>Biblioteca</span>
+      </button>
+      <button type="button" class="nav-pill" data-view="wizard">
+        <span class="pill-index">02</span>
+        <span>Novo Agente</span>
+      </button>
+      <button type="button" class="nav-pill" data-view="sheet" id="navSheetBtn">
+        <span class="pill-index">03</span>
+        <span>Ficha Ativa</span>
+      </button>
+    </nav>
+
+    <div class="command-actions">
+      <div class="cloud-badge" id="cloudBadge" title="Estado de sincronização com o Firestore">
+        <span class="dot" id="cloudDot"></span>
+        <span id="cloudText">Conectando...</span>
+      </div>
+      <button type="button" class="ghost-btn" id="btnAccount">Conta / Firebase</button>
+      <button type="button" class="ghost-btn" id="btnToggleDice">Rolador</button>
     </div>
   </header>
 
-  <main class="container">
-    <!-- BIBLIOTECA DE FICHAS -->
-    <section id="view-library" class="view is-active">
-      <div class="section-head">
-        <div>
-          <h2>Fichas Armazenadas</h2>
-          <p class="muted">Gerencie seus agentes, avance o NEX ou importe/exporte dossiês em JSON.</p>
+  <main class="workspace-shell" id="workspaceShell">
+    <!-- VIEW 01: BIBLIOTECA DE AGENTES -->
+    <section class="view-panel active" id="view-library" aria-label="Biblioteca de Personagens">
+      <div class="hero-strip">
+        <div class="hero-text">
+          <span class="tag-mono">REGISTRO DE AGENTES E SOBREVIVENTES</span>
+          <h2>Biblioteca de Fichas</h2>
+          <p>Gerencie agentes da Ordo Realitas (NEX 5%–99%, NEX 0%) e civis da classe Sobrevivente (Estágios 1–5), com suporte nativo às regras padrão ou <em>Jogando sem Sanidade (PD)</em>.</p>
         </div>
-        <div class="toolbar">
-          <input type="search" id="search-agents" class="input" placeholder="Buscar por nome, classe ou trilha..." />
-          <button type="button" id="btn-import-json" class="btn btn-ghost">Importar JSON</button>
-          <input type="file" id="file-import-json" accept="application/json" hidden />
+        <div class="hero-actions">
+          <button type="button" class="primary-action" id="btnStartWizard">+ Criar Novo Agente</button>
+          <label class="ghost-btn file-label">
+            Importar JSON
+            <input type="file" id="importJsonInput" accept="application/json" hidden />
+          </label>
         </div>
       </div>
 
-      <div id="agents-list" class="agents-grid"></div>
+      <div class="filter-ribbon">
+        <input type="search" id="searchAgentsInput" class="search-field" placeholder="Buscar por nome, origem, trilha ou jogador..." />
+        <div class="chip-group" id="classFilterGroup">
+          <button type="button" class="filter-chip active" data-class="all">Todos</button>
+          <button type="button" class="filter-chip" data-class="combatente">Combatente</button>
+          <button type="button" class="filter-chip" data-class="especialista">Especialista</button>
+          <button type="button" class="filter-chip" data-class="ocultista">Ocultista</button>
+          <button type="button" class="filter-chip" data-class="sobrevivente">Sobrevivente</button>
+        </div>
+        <div class="chip-group" id="modeFilterGroup">
+          <button type="button" class="filter-chip active" data-mode="all">Todas Regras</button>
+          <button type="button" class="filter-chip" data-mode="standard">SAN + PE</button>
+          <button type="button" class="filter-chip" data-mode="no_sanity">Sem Sanidade (PD)</button>
+        </div>
+      </div>
+
+      <div class="agents-grid" id="agentsGrid"></div>
     </section>
 
-    <!-- WIZARD GUIADO DE CRIAÇÃO -->
-    <section id="view-wizard" class="view">
-      <div class="section-head">
+    <!-- VIEW 02: WIZARD DE CRIAÇÃO + VISÃO GERAL -->
+    <section class="view-panel" id="view-wizard" aria-label="Guia de Criação de Agente">
+      <div class="wizard-header">
         <div>
-          <h2 id="wizard-title">Criação de Agente</h2>
-          <p class="muted">Etapas guiadas com cálculos automáticos de PV, PE, Sanidade, Defesa e perícias.</p>
+          <span class="tag-mono">PROTOCOLO DE RECRUTAMENTO // PASSO A PASSO</span>
+          <h2>Construção de Personagem</h2>
         </div>
-        <button type="button" id="btn-cancel-wizard" class="btn btn-ghost">Cancelar</button>
+        <div class="wizard-step-track" id="wizardStepTrack"></div>
       </div>
 
-      <ol id="wizard-steps" class="stepper" aria-label="Etapas da criação"></ol>
-
-      <div id="wizard-body" class="panel"></div>
+      <div class="wizard-stage" id="wizardStage"></div>
 
       <div class="wizard-footer">
-        <button type="button" id="btn-prev-step" class="btn btn-ghost">Voltar</button>
+        <button type="button" class="ghost-btn" id="btnWizardPrev">← Etapa Anterior</button>
         <div class="wizard-footer-right">
-          <button type="button" id="btn-next-step" class="btn btn-primary">Próxima Etapa</button>
-          <button type="button" id="btn-save-agent" class="btn btn-primary" hidden>Salvar Ficha</button>
+          <button type="button" class="ghost-btn" id="btnWizardReset">Limpar Rascunho</button>
+          <button type="button" class="primary-action" id="btnWizardNext">Próxima Etapa →</button>
         </div>
       </div>
     </section>
 
-    <!-- VISUALIZAÇÃO / EDIÇÃO DE FICHA -->
-    <section id="view-sheet" class="view">
-      <div id="sheet-container"></div>
+    <!-- VIEW 03: FICHA OFICIAL INTERATIVA -->
+    <section class="view-panel" id="view-sheet" aria-label="Ficha Oficial do Agente">
+      <div id="sheetContainer"></div>
     </section>
   </main>
 
+  <!-- GAVETA LATERAL: ROLADOR DE DADOS INTEGRADO -->
+  <aside class="dice-drawer" id="diceDrawer" aria-label="Rolador de Dados Integrado">
+    <div class="dice-drawer-head">
+      <div>
+        <span class="tag-mono">D20 + DADOS PARANORMAIS</span>
+        <h3>Rolador Integrado</h3>
+      </div>
+      <button type="button" class="icon-close" id="btnCloseDice" aria-label="Fechar Rolador">✕</button>
+    </div>
+
+    <div class="dice-drawer-body">
+      <div class="dice-quick-row">
+        <select id="diceSkillSelect" class="compact-select">
+          <option value="">Rolagem avulsa / Atributo</option>
+        </select>
+        <button type="button" class="primary-action sm" id="btnRollSelectedSkill">Rolar Teste</button>
+      </div>
+
+      <div class="dice-params-grid">
+        <label class="mini-field">
+          <span>Atributo / Dados d20</span>
+          <input type="number" id="dicePoolCount" min="-4" max="12" value="2" />
+        </label>
+        <label class="mini-field">
+          <span>Bônus Fixo (+/-)</span>
+          <input type="number" id="diceFlatBonus" value="5" />
+        </label>
+        <label class="mini-field">
+          <span>Dados Extras (+d20)</span>
+          <input type="number" id="diceExtraD20" min="0" max="6" value="0" />
+        </label>
+        <label class="mini-field">
+          <span>Penalidade (-d20)</span>
+          <input type="number" id="dicePenaltyD20" min="0" max="6" value="0" />
+        </label>
+      </div>
+
+      <div class="dice-buttons-strip">
+        <button type="button" class="die-btn" data-die="d4">d4</button>
+        <button type="button" class="die-btn" data-die="d6">d6</button>
+        <button type="button" class="die-btn" data-die="d8">d8</button>
+        <button type="button" class="die-btn" data-die="d10">d10</button>
+        <button type="button" class="die-btn" data-die="d12">d12</button>
+        <button type="button" class="die-btn die-d20" data-die="d20">d20</button>
+        <button type="button" class="die-btn" data-die="d100">d100</button>
+      </div>
+
+      <div class="custom-formula-bar">
+        <input type="text" id="customDiceFormula" placeholder="Ex: 4d6+2d8+5 ou 3d10" />
+        <button type="button" class="ghost-btn sm" id="btnRollFormula">Lançar</button>
+      </div>
+
+      <div class="dice-result-spotlight" id="diceSpotlight">
+        <span class="spotlight-label">AGUARDANDO ROLAGEM</span>
+        <div class="spotlight-value">—</div>
+        <div class="spotlight-detail">Selecione uma perícia da ficha ou lance dados acima.</div>
+      </div>
+
+      <div class="dice-history-header">
+        <span>HISTÓRICO DA SESSÃO</span>
+        <button type="button" class="link-btn" id="btnClearDiceLog">Limpar</button>
+      </div>
+      <div class="dice-log" id="diceLog"></div>
+    </div>
+  </aside>
+
+  <!-- MODAL: CONTA / FIREBASE -->
+  <div class="modal-backdrop hidden" id="accountModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Sincronização &amp; Conta</h3>
+        <button type="button" class="icon-close" id="btnCloseAccountModal">✕</button>
+      </div>
+      <p class="modal-banner" id="accountBanner">Verificando sessão...</p>
+      <div class="auth-form">
+        <input type="email" id="authEmail" placeholder="E-mail da conta" autocomplete="email" />
+        <input type="password" id="authPassword" placeholder="Senha" autocomplete="current-password" />
+        <div class="auth-btn-row">
+          <button type="button" class="primary-action" id="btnSignIn">Entrar</button>
+          <button type="button" class="ghost-btn" id="btnSignUp">Cadastrar</button>
+          <button type="button" class="ghost-btn" id="btnSignOut">Sair (Anônimo)</button>
+        </div>
+        <p class="auth-feedback" id="authFeedback"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PROGRESSÃO RÁPIDA DE NÍVEL / ESTÁGIO -->
+  <div class="modal-backdrop hidden" id="levelUpModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <span class="tag-mono" id="levelUpSubtitle">PROGRESSÃO RÁPIDA</span>
+          <h3 id="levelUpTitle">Avançar Patamar</h3>
+        </div>
+        <button type="button" class="icon-close" id="btnCloseLevelModal">✕</button>
+      </div>
+      <div id="levelUpBody" class="levelup-body"></div>
+      <div class="modal-foot">
+        <button type="button" class="ghost-btn" id="btnCancelLevelUp">Cancelar</button>
+        <button type="button" class="primary-action" id="btnConfirmLevelUp">Confirmar Avanço</button>
+      </div>
+    </div>
+  </div>
+
   <script src="data.js"></script>
+  <script type="module" src="firebase.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
