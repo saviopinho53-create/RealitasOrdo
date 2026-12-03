@@ -270,7 +270,7 @@
     { name: "Manipular Entropia", element: "Energia", source: "Livro Base", req: "Energia 1", desc: "Altera resultados de dados de dano de alvos." },
     { name: "Afinidade com Energia / Caos", element: "Energia", source: "Livro Base", req: "Energia 2", desc: "Efeitos caóticos de Energia e redução de dano." },
     { name: "Conexão Empática", element: "Energia", source: "Sobrevivendo ao Horror", req: "Energia 1", desc: "Ação completa e 2 PE/PD para conversar com dispositivo elétrico ligado até o fim da cena (+5 INT/PRE com afinidade)." },
-    { name: "Valer-se do Caos", source: "Sobrevivendo ao Horror", req: "—", desc: "Adiciona +1d20 ao teste; se falhar ou o d20 extra rolar 1–5 (1–2 com afinidade), perde 1d4 SAN/PD." }
+    { name: "Valer-se do Caos", element: "Energia", source: "Sobrevivendo ao Horror", req: "—", desc: "Adiciona +1d20 ao teste; se falhar ou o d20 extra rolar 1–5 (1–2 com afinidade), perde 1d4 SAN/PD." }
   ];
 
   const CLASSES = {
@@ -591,7 +591,7 @@
         { name: "Ritual Predileto", req: "—", desc: "Reduz custo em PE/PD de um ritual escolhido em -1." },
         { name: "Tatuagem Ritualística", req: "—", desc: "Reduz custo em PE/PD de rituais de alcance pessoal em você em -1." },
         { name: "Transcender", req: "—", desc: "Recebe um poder paranormal, mas não ganha Sanidade neste aumento de NEX." },
-        { name: "Treinamento em Perícia", req: "—", desc: "Torna-se treinado em duas perícias (veterano em NEX 35%; expert em NEX 70%)." },
+        { name: "Treinamento em Perícia", req: "—", desc: "Torna-se treinado em duas perícias (veterano em NEX 35%; expert a partir de NEX 70%)." },
         // Sobrevivendo ao Horror - Novos Poderes de Ocultista
         { name: "Deixe os Sussurros Guiarem", req: "—", source: "Sobrevivendo ao Horror", desc: "1x/cena, 2 PE/PD e 1 rodada dão +2 em investigação até o fim da cena, mas falhar custa 1 SAN/PD." },
         { name: "Domínio Esotérico", req: "Int 3", source: "Sobrevivendo ao Horror", desc: "Combina efeitos de até dois catalisadores ritualísticos diferentes ao conjurar um ritual." },
@@ -1037,7 +1037,7 @@
     { name: "Munição Jurada", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "Vinculada a um alvo: +10 ataque, dobra margem de ameaça e +6d12 dano de Conhecimento (impõe -2 Defesa/ataque contra outros)." },
     { name: "Pergaminho da Pertinácia", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão concede 5 PE/PD temporários até o fim da cena (Ocultismo DT 15+5/uso ou desfaz)." },
     { name: "Arcabuz dos Moretti", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Arma simples de fogo (1 mão), +2 ataque, dano de Energia (1d6 define dado: 2d4 a 2d20), crítico x3, sem munição." },
-    { name: "Bateria Reversa", element: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão e 2 PE/PD drenam ou recarregam eletrônico em alcance curto (Ocultismo DT 15+5/uso ou explode 12d6 Energia)." },
+    { name: "Bateria Reversa", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão e 2 PE/PD drenam ou recarregam eletrônico em alcance curto (Ocultismo DT 15+5/uso ou explode 12d6 Energia)." },
     { name: "Peitoral da Segunda Chance", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Ao ir a 0 PV, gasta 5 PE/PD para voltar com 4d10 PV (1 em 1d10 mata instantaneamente)." },
     { name: "Relógio de Arnaldo", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Item único: 1x/rodada gasta PE (1+uso/dia) para rolar novamente qualquer dado com resultado 1." },
     { name: "Talismã da Sorte", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Reação e 3 PE/PD rolam 1d4 ao sofrer dano: 2–3 anula, 4 anula e queima, 1 dobra dano e queima." },
@@ -1079,6 +1079,36 @@
     "Sangrando", "Surdo", "Surpreendido", "Vulnerável"
   ];
 
+  const WEAPON_MODS = [
+    { name: "Alongada", target: "Fogo", catDelta: 1, atkBonus: 2, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "+2 nos testes de ataque (armas de fogo)." },
+    { name: "Calibre Grosso", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "1x", spaceDelta: 0, desc: "Aumenta o dano em mais um dado do mesmo tipo (exige munição de calibre grosso)." },
+    { name: "Certeira", target: "Corpo/Disparo", catDelta: 1, atkBonus: 2, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "+2 nos testes de ataque." },
+    { name: "Compensador", target: "Automática", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Anula penalidade por disparar rajadas." },
+    { name: "Cruel", target: "Corpo/Disparo", catDelta: 1, atkBonus: 0, dmgBonus: 2, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "+2 nas rolagens de dano." },
+    { name: "Discreta", target: "Geral", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: -1, desc: "+5 em Crime para ser ocultada e reduz espaço em -1." },
+    { name: "Ferrolho Automático", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Torna a arma automática." },
+    { name: "Mira Laser", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 2, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Aumenta margem de ameaça em +2." },
+    { name: "Mira Telescópica", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Aumenta alcance em 1 passo e permite Ataque Furtivo em qualquer alcance." },
+    { name: "Perigosa", target: "Corpo/Disparo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 2, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Aumenta margem de ameaça em +2." },
+    { name: "Silenciador", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Reduz penalidade em Furtividade para esconder-se após atacar no mesmo turno." },
+    { name: "Tática", target: "Corpo/Disparo/Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Permite sacar a arma como ação livre." },
+    { name: "Visão de Calor", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Ignora camuflagem do alvo." }
+  ];
+
+  const PROTECTION_MODS = [
+    { name: "Antibombas", target: "Pesada", catDelta: 1, defBonus: 0, rdBonus: 0, spaceDelta: 0, desc: "+5 em testes de resistência contra efeitos de área." },
+    { name: "Blindada", target: "Pesada", catDelta: 1, defBonus: 0, rdBonus: 5, spaceDelta: 1, desc: "Aumenta RD para 5 e o espaço ocupado em +1." },
+    { name: "Discreta", target: "Leve", catDelta: 1, defBonus: 0, rdBonus: 0, spaceDelta: -1, desc: "+5 em Crime para ocultar e reduz espaço em -1." },
+    { name: "Reforçada", target: "Proteção", catDelta: 1, defBonus: 2, rdBonus: 0, spaceDelta: 1, desc: "Aumenta Defesa fornecida em +2 e espaço em +1." }
+  ];
+
+  const ACCESSORY_MODS = [
+    { name: "Aprimorado", catDelta: 1, desc: "Aumenta bônus em perícia do acessório para +5." },
+    { name: "Discreto", catDelta: 1, spaceDelta: -1, desc: "+5 em Crime para ocultar e reduz espaço em -1." },
+    { name: "Função Adicional", catDelta: 1, desc: "Concede +2 em uma perícia adicional." },
+    { name: "Instrumental", catDelta: 1, desc: "Funciona como kit de perícia específico." }
+  ];
+
   const PATENT_TIERS = [
     { name: "Recruta", minPp: 0, credit: "Baixo", cat0: 2, cat1: 0, cat2: 0, cat3: 0, cat4: 0 },
     { name: "Operador", minPp: 20, credit: "Médio", cat0: 3, cat1: 1, cat2: 0, cat3: 0, cat4: 0 },
@@ -1104,6 +1134,9 @@
     CURSES_WEAPON,
     CURSES_PROTECTION,
     CURSED_ARTIFACTS,
+    WEAPON_MODS,
+    PROTECTION_MODS,
+    ACCESSORY_MODS,
     CONDITIONS,
     PATENT_TIERS
   };
