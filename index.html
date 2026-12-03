@@ -3,351 +3,323 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dossiê Paranormal — Ordem Paranormal RPG</title>
+  <title>ORDO REALITAS // Prontuário de Campo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar no-print">
-    <div class="brand" onclick="App.navigate('home')">
-      <span class="brand-sigil">◈</span>
-      <div>
-        <h1>DOSSIÊ PARANORMAL</h1>
-        <small>Ordo Realitas • Arquivo de Campo</small>
+
+  <div class="desk-surface">
+    <!-- ORELHAS DE PASTA SUSPENSA (LATERAL ESQUERDA) -->
+    <aside class="folder-tabs no-print" aria-label="Arquivo Ordo Realitas">
+      <div class="folder-seal">
+        <span class="seal-mark">◈</span>
+        <span class="seal-text">ORDO<br>REALITAS</span>
       </div>
-    </div>
 
-    <nav class="main-nav">
-      <button class="nav-btn active" data-view="home" onclick="App.navigate('home')">Início</button>
-      <button class="nav-btn" data-view="agents" onclick="App.navigate('agents')">Agentes</button>
-      <button class="nav-btn" data-view="rituals" onclick="App.navigate('rituals')">Rituais</button>
-      <button class="nav-btn" data-view="bestiary" onclick="App.navigate('bestiary')">Ameaças</button>
-      <button class="nav-btn" data-view="campaigns" onclick="App.navigate('campaigns')">Campanhas</button>
-      <button class="nav-btn" data-view="rules" onclick="App.navigate('rules')">Regras Base</button>
-    </nav>
+      <button type="button" class="folder-tab active" data-view="arquivo" onclick="App.go('arquivo')">
+        <span class="tab-code">01</span>
+        <span class="tab-label">ARQUIVO</span>
+      </button>
+      <button type="button" class="folder-tab" data-view="entrevista" onclick="App.startInterview()">
+        <span class="tab-code">02</span>
+        <span class="tab-label">RECRUTAR</span>
+      </button>
+      <button type="button" class="folder-tab" data-view="prontuario" onclick="App.go('prontuario')">
+        <span class="tab-code">03</span>
+        <span class="tab-label">PRONTUÁRIO</span>
+      </button>
+      <button type="button" class="folder-tab" data-view="grimorio" onclick="App.go('grimorio')">
+        <span class="tab-code">04</span>
+        <span class="tab-label">RITUAIS</span>
+      </button>
+      <button type="button" class="folder-tab" data-view="ameacas" onclick="App.go('ameacas')">
+        <span class="tab-code">05</span>
+        <span class="tab-label">AMEAÇAS</span>
+      </button>
+      <button type="button" class="folder-tab" data-view="operacoes" onclick="App.go('operacoes')">
+        <span class="tab-code">06</span>
+        <span class="tab-label">MISSÕES</span>
+      </button>
+    </aside>
 
-    <div class="topbar-actions">
-      <span id="storage-badge" class="badge">Local</span>
-      <button class="btn btn-sm btn-primary" onclick="App.startWizard()">+ Novo Agente</button>
-    </div>
-  </header>
+    <!-- FOLHA PRINCIPAL DO DOSSIÊ -->
+    <main class="dossier-sheet">
 
-  <main class="container">
-    <!-- INÍCIO -->
-    <section id="view-home" class="view active">
-      <div class="hero-dossier">
-        <p class="epigraph">“O Medo é a chave, e a Ordem é o escudo.”</p>
-        <h2>Dossiê Central da Ordo Realitas</h2>
-        <p class="subtitle">Assistente guiado em 5 etapas, ficha clara de 3 colunas sem tetos rígidos, Grimório de Rituais e Arquivo de Ameaças.</p>
-        <div class="hero-cta">
-          <button class="btn btn-primary" onclick="App.startWizard()">+ Criar Agente (Wizard)</button>
-          <button class="btn btn-outline" onclick="App.navigate('agents')">Biblioteca de Agentes</button>
+      <!-- FAIXA SUPERIOR DE CLASSIFICAÇÃO -->
+      <div class="classification-bar no-print">
+        <div class="class-left">
+          <span class="stamp-box">CONFIDENCIAL // MEMBRANA</span>
+          <span class="doc-serial" id="doc-serial">REGISTRO LOCAL • OFFLINE</span>
         </div>
-      </div>
-
-      <div class="hub-grid">
-        <article class="hub-card" onclick="App.navigate('agents')">
-          <div class="hub-icon">🪪</div>
-          <h3>Biblioteca de Agentes</h3>
-          <p>Fichas salvas, criação guiada e exportação/importação em JSON.</p>
-          <div class="hub-meta"><span id="home-agent-count">0 agentes</span> &rarr;</div>
-        </article>
-
-        <article class="hub-card" onclick="App.navigate('rituals')">
-          <div class="hub-icon">🔮</div>
-          <h3>Rituais</h3>
-          <p>Consulta por círculo (1º ao 4º) e elemento.</p>
-          <div class="hub-meta"><span id="home-ritual-count">0 rituais</span> &rarr;</div>
-        </article>
-
-        <article class="hub-card" onclick="App.navigate('bestiary')">
-          <div class="hub-icon">👁️</div>
-          <h3>Ameaças</h3>
-          <p>Criaturas do Outro Lado, VD, estatísticas e ataques.</p>
-          <div class="hub-meta"><span id="home-bestiary-count">0 ameaças</span> &rarr;</div>
-        </article>
-
-        <article class="hub-card" onclick="App.navigate('campaigns')">
-          <div class="hub-icon">📂</div>
-          <h3>Campanhas</h3>
-          <p>Operações ativas e registro de missões.</p>
-          <div class="hub-meta"><span id="home-camp-count">0 campanhas</span> &rarr;</div>
-        </article>
-      </div>
-    </section>
-
-    <!-- AGENTES -->
-    <section id="view-agents" class="view">
-      <div class="section-header">
-        <div>
-          <h2>Biblioteca de Agentes</h2>
-          <p>Abra uma ficha, inicie o wizard de criação ou importe um arquivo <code>.json</code>.</p>
-        </div>
-        <div class="btn-group">
-          <button class="btn btn-primary" onclick="App.startWizard()">+ Novo Agente (Wizard)</button>
-          <label class="btn btn-outline">
-            Importar JSON
-            <input type="file" accept=".json" hidden onchange="App.importAgentJSON(event)">
+        <div class="class-right">
+          <button type="button" class="ink-btn" onclick="App.startInterview()">+ Recrutar Agente</button>
+          <label class="ink-btn ghost">
+            Importar .JSON
+            <input type="file" accept=".json" hidden onchange="App.importJSON(event)">
           </label>
         </div>
       </div>
-      <div id="agent-list" class="cards-grid"></div>
-    </section>
 
-    <!-- WIZARD -->
-    <section id="view-wizard" class="view">
-      <div class="section-header">
-        <div>
-          <span class="sheet-stamp">CRIAÇÃO GUIADA • ORDO REALITAS</span>
-          <h2 id="wiz-header-title">Etapa 1 de 5: Identidade &amp; Origem</h2>
-        </div>
-        <button class="btn btn-outline" onclick="App.cancelWizard()">Cancelar</button>
-      </div>
-
-      <div class="wizard-stepper" id="wizard-stepper"></div>
-
-      <div class="sheet-paper">
-        <div id="wizard-body"></div>
-        <div class="wizard-footer">
-          <button id="wiz-prev-btn" class="btn btn-outline" onclick="App.wizardPrev()">&larr; Anterior</button>
-          <button id="wiz-next-btn" class="btn btn-primary" onclick="App.wizardNext()">Próxima &rarr;</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- FICHA 3 COLUNAS -->
-    <section id="view-sheet" class="view">
-      <div class="sheet-toolbar no-print">
-        <button class="btn btn-outline" onclick="App.navigate('agents')">&larr; Voltar</button>
-        <div class="btn-group">
-          <button class="btn btn-outline" onclick="App.exportCurrentAgent()">Exportar JSON</button>
-          <button class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
-        </div>
-      </div>
-
-      <div class="sheet-paper">
-        <div class="dossier-banner">
-          <div class="dossier-identity">
-            <div class="dossier-avatar" id="sheet-avatar">AG</div>
-            <div>
-              <span class="sheet-stamp">DOSSIÊ DO AGENTE</span>
-              <h2 id="sheet-title-name" class="dossier-name">Sem Nome</h2>
-              <div class="dossier-tags">
-                <span class="meta-pill" id="sheet-meta-origin">Origem</span>
-                <span class="meta-pill" id="sheet-meta-class">Classe</span>
-                <span class="meta-pill" id="sheet-meta-track">Trilha</span>
-                <span class="meta-pill subtle" id="sheet-meta-player">Jogador</span>
-              </div>
-            </div>
+      <!-- 01. ARQUIVO DE AGENTES -->
+      <section id="view-arquivo" class="pane active">
+        <div class="doc-title-block">
+          <div>
+            <p class="typewriter-kicker">BASE DE DADOS // PESSOAL ATIVO</p>
+            <h2>Dossiês de Agentes</h2>
           </div>
-          <button class="btn btn-sm btn-outline no-print" onclick="App.openIdentityModal()">Editar Dados</button>
+          <input type="text" id="search-agentes" class="ink-search" placeholder="Filtrar por nome, origem ou classe..." oninput="App.renderArquivo()">
+        </div>
+        <div id="grid-agentes" class="dossier-list-grid"></div>
+      </section>
+
+      <!-- 02. ENTREVISTA DE RECRUTAMENTO (WIZARD) -->
+      <section id="view-entrevista" class="pane">
+        <div class="doc-title-block">
+          <div>
+            <p class="typewriter-kicker" id="wiz-kicker">ENTREVISTA DE ADMISSÃO • ETAPA 1 DE 5</p>
+            <h2 id="wiz-title">Identificação &amp; Histórico Civil</h2>
+          </div>
+          <div class="wiz-steps-dots" id="wiz-dots"></div>
         </div>
 
-        <div class="sheet-3col">
-          <!-- COLUNA 1 -->
-          <div class="col-left">
-            <div class="pentagon-plate">
-              <div class="pentagon-box" id="sheet-pentagon-box"></div>
-            </div>
+        <div id="wiz-stage" class="interview-stage"></div>
 
-            <div class="telemetry-bar">
-              <div class="telemetry-cell">
-                <span>NEX</span>
-                <input type="number" step="5" id="f-nex" onchange="App.updateAgentField('nex', Number(this.value) || 0)">
-              </div>
-              <div class="telemetry-cell">
-                <span>PE/TURNO</span>
-                <input type="number" id="f-pe-turn" onchange="App.updateAgentField('peTurn', Number(this.value) || 1)">
-              </div>
-              <div class="telemetry-cell wide">
-                <span>DESLOCAMENTO</span>
-                <input type="text" id="f-mov" onchange="App.updateAgentField('mov', this.value)">
-              </div>
-            </div>
+        <div class="interview-footer">
+          <button type="button" class="ink-btn ghost" id="wiz-back" onclick="App.wizPrev()">← Anterior</button>
+          <button type="button" class="ink-btn" id="wiz-forward" onclick="App.wizNext()">Prosseguir →</button>
+        </div>
+      </section>
 
-            <div class="meter-row hp">
-              <div class="meter-header">
-                <span>VIDA</span>
-                <small id="f-pv-ref">Ref: 20</small>
-              </div>
-              <div class="meter-body">
-                <button type="button" onclick="App.adjustVital('pv', -5)">&laquo;</button>
-                <button type="button" onclick="App.adjustVital('pv', -1)">&lsaquo;</button>
-                <input type="number" id="f-pv" onchange="App.updateAgentField('pv', Number(this.value) || 0)">
-                <button type="button" onclick="App.adjustVital('pv', 1)">&rsaquo;</button>
-                <button type="button" onclick="App.adjustVital('pv', 5)">&raquo;</button>
-              </div>
-            </div>
+      <!-- 03. PRONTUÁRIO DO AGENTE (FICHA 3 COLUNAS A NANQUIM) -->
+      <section id="view-prontuario" class="pane">
+        <div id="prontuario-empty" class="empty-paper" style="display:none;">
+          <p class="typewriter-kicker">NENHUM PRONTUÁRIO ABERTO</p>
+          <p>Selecione um agente no <strong>Arquivo</strong> ou inicie um novo recrutamento.</p>
+          <button type="button" class="ink-btn" style="margin-top:0.8rem;" onclick="App.startInterview()">Iniciar Recrutamento</button>
+        </div>
 
-            <div class="meter-row san">
-              <div class="meter-header">
-                <span>SANIDADE</span>
-                <small id="f-san-ref">Ref: 12</small>
-              </div>
-              <div class="meter-body">
-                <button type="button" onclick="App.adjustVital('san', -5)">&laquo;</button>
-                <button type="button" onclick="App.adjustVital('san', -1)">&lsaquo;</button>
-                <input type="number" id="f-san" onchange="App.updateAgentField('san', Number(this.value) || 0)">
-                <button type="button" onclick="App.adjustVital('san', 1)">&rsaquo;</button>
-                <button type="button" onclick="App.adjustVital('san', 5)">&raquo;</button>
-              </div>
-            </div>
+        <div id="prontuario-content">
+          <!-- Cabeçalho de Prontuário Impresso -->
+          <div class="record-header">
+            <div class="record-photo" id="rec-monogram">OR</div>
 
-            <div class="meter-row pe">
-              <div class="meter-header">
-                <span>ESFORÇO</span>
-                <small id="f-pe-ref">Ref: 2</small>
+            <div class="record-fields">
+              <div class="rec-row">
+                <div class="rec-cell grow">
+                  <span class="rec-lbl">SUJEITO / AGENTE</span>
+                  <input type="text" id="p-nome" class="paper-type-input big" placeholder="Nome do Agente" onchange="App.setField('nome', this.value)">
+                </div>
+                <div class="rec-cell">
+                  <span class="rec-lbl">JOGADOR</span>
+                  <input type="text" id="p-jogador" class="paper-type-input" placeholder="—" onchange="App.setField('jogador', this.value)">
+                </div>
               </div>
-              <div class="meter-body">
-                <button type="button" onclick="App.adjustVital('pe', -5)">&laquo;</button>
-                <button type="button" onclick="App.adjustVital('pe', -1)">&lsaquo;</button>
-                <input type="number" id="f-pe" onchange="App.updateAgentField('pe', Number(this.value) || 0)">
-                <button type="button" onclick="App.adjustVital('pe', 1)">&rsaquo;</button>
-                <button type="button" onclick="App.adjustVital('pe', 5)">&raquo;</button>
+
+              <div class="rec-row">
+                <div class="rec-cell">
+                  <span class="rec-lbl">ORIGEM</span>
+                  <select id="p-origem" class="paper-select" onchange="App.setField('origem', this.value)"></select>
+                </div>
+                <div class="rec-cell">
+                  <span class="rec-lbl">CLASSE</span>
+                  <select id="p-classe" class="paper-select" onchange="App.changeClasse(this.value)"></select>
+                </div>
+                <div class="rec-cell">
+                  <span class="rec-lbl">TRILHA</span>
+                  <select id="p-trilha" class="paper-select" onchange="App.setField('trilha', this.value)"></select>
+                </div>
               </div>
             </div>
 
-            <div class="guard-plate">
-              <div class="guard-shield" id="f-def-total">11</div>
-              <div class="guard-slots">
-                <div class="guard-slot"><span>EQUIP.</span><input type="number" id="f-def-equip" onchange="App.updateAgentField('defEquip', Number(this.value) || 0)"></div>
-                <div class="guard-slot"><span>OUTROS</span><input type="number" id="f-def-other" onchange="App.updateAgentField('defOther', Number(this.value) || 0)"></div>
-                <div class="guard-slot"><span>BLOQ.</span><input type="number" id="f-block" onchange="App.updateAgentField('block', Number(this.value) || 0)"></div>
-                <div class="guard-slot"><span>ESQUIVA</span><input type="number" id="f-dodge" onchange="App.updateAgentField('dodge', Number(this.value) || 0)"></div>
-              </div>
-            </div>
-
-            <div class="ledger-notes">
-              <div class="ledger-line">
-                <span>PROTEÇÃO</span>
-                <input type="text" id="f-protection" placeholder="—" onchange="App.updateAgentField('protection', this.value)">
-              </div>
-              <div class="ledger-line">
-                <span>RESISTÊNCIAS</span>
-                <input type="text" id="f-resistances" placeholder="—" onchange="App.updateAgentField('resistances', this.value)">
-              </div>
-              <div class="ledger-static">
-                <span>PROFICIÊNCIAS</span>
-                <strong id="f-proficiencies">Armas simples</strong>
-              </div>
+            <div class="record-actions no-print">
+              <button type="button" class="ink-btn ghost sm" onclick="App.exportCurrent()">.JSON</button>
+              <button type="button" class="ink-btn sm" onclick="window.print()">Imprimir</button>
             </div>
           </div>
 
-          <!-- COLUNA 2 -->
-          <div class="col-center">
-            <div class="col-heading">
-              <h3>Perícias</h3>
-              <input type="text" id="skill-search" class="compact-search" placeholder="Buscar perícia..." oninput="App.renderSkills()">
+          <!-- Corpo em 3 Colunas -->
+          <div class="record-3col">
+            <!-- Coluna 1: Pentágono + Sinais Vitais -->
+            <div class="rec-col">
+              <div class="diagram-box">
+                <div class="pentagon-canvas" id="p-pentagon"></div>
+              </div>
+
+              <div class="metric-strip">
+                <div class="m-cell">
+                  <span>NEX %</span>
+                  <input type="number" step="5" id="p-nex" onchange="App.setField('nex', Number(this.value) || 0)">
+                </div>
+                <div class="m-cell">
+                  <span>PE/TURNO</span>
+                  <input type="number" id="p-pe-turno" onchange="App.setField('peTurno', Number(this.value) || 1)">
+                </div>
+                <div class="m-cell wide">
+                  <span>DESLOCAMENTO</span>
+                  <input type="text" id="p-desloc" onchange="App.setField('deslocamento', this.value)">
+                </div>
+              </div>
+
+              <!-- Medidores sem teto rígido -->
+              <div class="vital-track pv">
+                <div class="vt-head">
+                  <span>PONTOS DE VIDA</span>
+                  <em id="p-pv-ref">ref. 20</em>
+                </div>
+                <div class="vt-ctrl">
+                  <button type="button" onclick="App.stepVital('pv', -5)">-5</button>
+                  <button type="button" onclick="App.stepVital('pv', -1)">-1</button>
+                  <input type="number" id="p-pv" onchange="App.setField('pv', Number(this.value) || 0)">
+                  <button type="button" onclick="App.stepVital('pv', 1)">+1</button>
+                  <button type="button" onclick="App.stepVital('pv', 5)">+5</button>
+                </div>
+              </div>
+
+              <div class="vital-track san">
+                <div class="vt-head">
+                  <span>SANIDADE</span>
+                  <em id="p-san-ref">ref. 12</em>
+                </div>
+                <div class="vt-ctrl">
+                  <button type="button" onclick="App.stepVital('san', -5)">-5</button>
+                  <button type="button" onclick="App.stepVital('san', -1)">-1</button>
+                  <input type="number" id="p-san" onchange="App.setField('san', Number(this.value) || 0)">
+                  <button type="button" onclick="App.stepVital('san', 1)">+1</button>
+                  <button type="button" onclick="App.stepVital('san', 5)">+5</button>
+                </div>
+              </div>
+
+              <div class="vital-track pe">
+                <div class="vt-head">
+                  <span>PONTOS DE ESFORÇO</span>
+                  <em id="p-pe-ref">ref. 2</em>
+                </div>
+                <div class="vt-ctrl">
+                  <button type="button" onclick="App.stepVital('pe', -5)">-5</button>
+                  <button type="button" onclick="App.stepVital('pe', -1)">-1</button>
+                  <input type="number" id="p-pe" onchange="App.setField('pe', Number(this.value) || 0)">
+                  <button type="button" onclick="App.stepVital('pe', 1)">+1</button>
+                  <button type="button" onclick="App.stepVital('pe', 5)">+5</button>
+                </div>
+              </div>
+
+              <div class="defense-ledger">
+                <div class="def-main">
+                  <span>DEFESA</span>
+                  <strong id="p-def-total">11</strong>
+                </div>
+                <div class="def-sub">
+                  <label>EQUIP <input type="number" id="p-def-eq" onchange="App.setField('defEquip', Number(this.value) || 0)"></label>
+                  <label>OUTROS <input type="number" id="p-def-out" onchange="App.setField('defOutros', Number(this.value) || 0)"></label>
+                  <label>BLOQ <input type="number" id="p-bloq" onchange="App.setField('bloqueio', Number(this.value) || 0)"></label>
+                  <label>ESQ <input type="number" id="p-esq" onchange="App.setField('esquiva', Number(this.value) || 0)"></label>
+                </div>
+              </div>
+
+              <div class="note-lines">
+                <div class="nl-row"><span>PROTEÇÃO</span><input type="text" id="p-prot" placeholder="—" onchange="App.setField('protecao', this.value)"></div>
+                <div class="nl-row"><span>RESISTÊNCIAS</span><input type="text" id="p-res" placeholder="—" onchange="App.setField('resistencias', this.value)"></div>
+                <div class="nl-row static"><span>PROFICIÊNCIAS</span><strong id="p-prof">Armas simples</strong></div>
+              </div>
             </div>
-            <div id="skills-list" class="ledger-list"></div>
-            <small class="hint">* Treinada • + Carga</small>
-          </div>
 
-          <!-- COLUNA 3 -->
-          <div class="col-right">
-            <div class="sheet-tabs no-print">
-              <button class="stab active" data-stab="combat" onclick="App.switchSheetTab('combat')">Combate</button>
-              <button class="stab" data-stab="abilities" onclick="App.switchSheetTab('abilities')">Habilidades</button>
-              <button class="stab" data-stab="rituals" onclick="App.switchSheetTab('rituals')">Rituais</button>
-              <button class="stab" data-stab="inventory" onclick="App.switchSheetTab('inventory')">Inventário</button>
-              <button class="stab" data-stab="notes" onclick="App.switchSheetTab('notes')">Descrição</button>
+            <!-- Coluna 2: Perícias -->
+            <div class="rec-col">
+              <div class="sub-head">
+                <h3>PERÍCIAS</h3>
+                <input type="text" id="p-skill-filter" class="ink-search sm" placeholder="Filtrar..." oninput="App.renderSkills()">
+              </div>
+              <div id="p-skills-table" class="skills-ledger"></div>
+              <p class="micro-footnote">* Somente treinada &nbsp;|&nbsp; + Penalidade de carga</p>
             </div>
 
-            <div id="stab-combat" class="stab-content active"></div>
-            <div id="stab-abilities" class="stab-content"></div>
-            <div id="stab-rituals" class="stab-content"></div>
-            <div id="stab-inventory" class="stab-content"></div>
-            <div id="stab-notes" class="stab-content"></div>
+            <!-- Coluna 3: Anexos do Prontuário -->
+            <div class="rec-col">
+              <div class="annex-tabs no-print">
+                <button type="button" class="annex-btn active" data-tab="combate" onclick="App.switchAnnex('combate')">COMBATE</button>
+                <button type="button" class="annex-btn" data-tab="poderes" onclick="App.switchAnnex('poderes')">PODERES</button>
+                <button type="button" class="annex-btn" data-tab="rituais" onclick="App.switchAnnex('rituais')">RITUAIS</button>
+                <button type="button" class="annex-btn" data-tab="carga" onclick="App.switchAnnex('carga')">CARGA</button>
+                <button type="button" class="annex-btn" data-tab="notas" onclick="App.switchAnnex('notas')">NOTAS</button>
+              </div>
+
+              <div id="annex-combate" class="annex-pane active"></div>
+              <div id="annex-poderes" class="annex-pane"></div>
+              <div id="annex-rituais" class="annex-pane"></div>
+              <div id="annex-carga" class="annex-pane"></div>
+              <div id="annex-notas" class="annex-pane"></div>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- RITUAIS -->
-    <section id="view-rituals" class="view">
-      <div class="section-header">
-        <div>
-          <h2>Rituais</h2>
-          <p>Filtragem por círculo, elemento ou palavra-chave.</p>
+      <!-- 04. GRIMÓRIO DE RITUAIS -->
+      <section id="view-grimorio" class="pane">
+        <div class="doc-title-block">
+          <div>
+            <p class="typewriter-kicker">ARQUIVO OCULTISTA // 1º AO 4º CÍRCULO</p>
+            <h2>Rituais Catalogados</h2>
+          </div>
+          <div class="inline-filters">
+            <input type="text" id="f-rit-q" class="ink-search" placeholder="Nome ou efeito..." oninput="App.renderGrimorio()">
+            <select id="f-rit-c" class="paper-select box" onchange="App.renderGrimorio()">
+              <option value="all">Círculo: Todos</option>
+              <option value="1">1º Círculo</option>
+              <option value="2">2º Círculo</option>
+              <option value="3">3º Círculo</option>
+              <option value="4">4º Círculo</option>
+            </select>
+            <select id="f-rit-e" class="paper-select box" onchange="App.renderGrimorio()">
+              <option value="all">Elemento: Todos</option>
+              <option value="Sangue">Sangue</option>
+              <option value="Morte">Morte</option>
+              <option value="Conhecimento">Conhecimento</option>
+              <option value="Energia">Energia</option>
+              <option value="Medo">Medo</option>
+            </select>
+          </div>
         </div>
-      </div>
-      <div class="filter-bar">
-        <input type="text" id="ritual-search" placeholder="Buscar ritual..." oninput="App.renderRituals()">
-        <select id="ritual-circle" onchange="App.renderRituals()">
-          <option value="all">Todos os Círculos</option>
-          <option value="1">1º Círculo</option>
-          <option value="2">2º Círculo</option>
-          <option value="3">3º Círculo</option>
-          <option value="4">4º Círculo</option>
-        </select>
-        <select id="ritual-element" onchange="App.renderRituals()">
-          <option value="all">Todos os Elementos</option>
-          <option value="Sangue">Sangue</option>
-          <option value="Morte">Morte</option>
-          <option value="Conhecimento">Conhecimento</option>
-          <option value="Energia">Energia</option>
-          <option value="Medo">Medo</option>
-        </select>
-      </div>
-      <div id="rituals-grid" class="cards-grid"></div>
-    </section>
+        <div id="grid-rituais" class="dossier-list-grid"></div>
+      </section>
 
-    <!-- AMEAÇAS -->
-    <section id="view-bestiary" class="view">
-      <div class="section-header">
-        <div>
-          <h2>Ameaças</h2>
-          <p>Catálogo de criaturas e perigos paranormais.</p>
+      <!-- 05. AMEAÇAS -->
+      <section id="view-ameacas" class="pane">
+        <div class="doc-title-block">
+          <div>
+            <p class="typewriter-kicker">REGISTRO DE CONTENÇÃO // BESTIÁRIO</p>
+            <h2>Ameaças Paranormais</h2>
+          </div>
+          <div class="inline-filters">
+            <input type="text" id="f-am-q" class="ink-search" placeholder="Criatura ou VD..." oninput="App.renderAmeacas()">
+            <select id="f-am-e" class="paper-select box" onchange="App.renderAmeacas()">
+              <option value="all">Elemento: Todos</option>
+              <option value="Sangue">Sangue</option>
+              <option value="Morte">Morte</option>
+              <option value="Conhecimento">Conhecimento</option>
+              <option value="Energia">Energia</option>
+              <option value="Medo">Medo</option>
+            </select>
+          </div>
         </div>
-      </div>
-      <div class="filter-bar">
-        <input type="text" id="bestiary-search" placeholder="Buscar ameaça ou VD..." oninput="App.renderBestiary()">
-        <select id="bestiary-element" onchange="App.renderBestiary()">
-          <option value="all">Todos os Elementos</option>
-          <option value="Sangue">Sangue</option>
-          <option value="Morte">Morte</option>
-          <option value="Conhecimento">Conhecimento</option>
-          <option value="Energia">Energia</option>
-          <option value="Medo">Medo</option>
-        </select>
-      </div>
-      <div id="bestiary-grid" class="cards-grid"></div>
-    </section>
+        <div id="grid-ameacas" class="dossier-list-grid"></div>
+      </section>
 
-    <!-- CAMPANHAS -->
-    <section id="view-campaigns" class="view">
-      <div class="section-header">
-        <div>
-          <h2>Campanhas</h2>
-          <p>Missões e registros de investigação.</p>
+      <!-- 06. OPERAÇÕES / CAMPANHAS -->
+      <section id="view-operacoes" class="pane">
+        <div class="doc-title-block">
+          <div>
+            <p class="typewriter-kicker">ORDENS DE SERVIÇO</p>
+            <h2>Operações &amp; Campanhas</h2>
+          </div>
+          <button type="button" class="ink-btn" onclick="App.novaOperacao()">+ Nova Operação</button>
         </div>
-        <button class="btn btn-primary" onclick="App.openCreateCampaignModal()">+ Nova Campanha</button>
-      </div>
-      <div id="campaigns-list" class="cards-grid"></div>
-    </section>
+        <div id="grid-operacoes" class="dossier-list-grid"></div>
+      </section>
 
-    <!-- REGRAS BASE -->
-    <section id="view-rules" class="view">
-      <div class="section-header">
-        <div>
-          <h2>Regras Base</h2>
-          <p>Referência rápida de testes, estados e carga.</p>
-        </div>
-      </div>
-      <div id="quick-rules-container" class="rules-grid"></div>
-    </section>
-  </main>
-
-  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeModal()">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3 id="modal-title">Título</h3>
-        <button class="btn-close" onclick="App.closeModal()">&times;</button>
-      </div>
-      <div id="modal-body" class="modal-body"></div>
-    </div>
+    </main>
   </div>
 
   <script src="data.js"></script>
