@@ -3,82 +3,72 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CONFIDENCIAL // MEMBRANA — Ordo Realitas</title>
+  <title>Ordem Paranormal — Dossiê &amp; Gerenciador de Fichas</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand" onclick="App.goLibrary()">
-      <span class="stamp">CONFIDENCIAL // MEMBRANA</span>
-      <div>
-        <div class="brand-name">C.R.I.S. — Dossiê de Agentes</div>
-        <div class="brand-meta">Ordem Paranormal RPG • Livro de Regras v1.3</div>
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">CONFIDENCIAL // ORDO REALITAS</span>
+        <h1>Arquivo de Agentes</h1>
       </div>
-    </div>
 
-    <div class="topbar-actions">
-      <div class="cloud-status">
-        <span class="dot" id="cloudDot"></span>
-        <span id="cloudText">Iniciando...</span>
-      </div>
-      <button class="btn-sm" id="btnAccount" onclick="App.openAccountModal()">Conta / Firebase</button>
-      <button class="btn-sm" onclick="App.exportJson()">Exportar JSON</button>
-      <label class="btn btn-sm file-btn">
-        Importar JSON
-        <input type="file" accept=".json" onchange="App.importJson(event)" hidden />
-      </label>
-      <button class="btn-accent btn-sm" onclick="App.startWizard()">+ Novo Agente</button>
+      <nav class="nav-actions" aria-label="Navegação principal">
+        <button type="button" id="btn-view-library" class="btn btn-ghost is-active">Fichas Salvas</button>
+        <button type="button" id="btn-view-wizard" class="btn btn-primary">+ Nova Ficha</button>
+      </nav>
     </div>
   </header>
 
   <main class="container">
-    <!-- BIBLIOTECA -->
-    <section id="view-library" class="view active">
-      <div class="doc-header">
+    <!-- BIBLIOTECA DE FICHAS -->
+    <section id="view-library" class="view is-active">
+      <div class="section-head">
         <div>
-          <div class="doc-kicker">ARQUIVO OPERACIONAL</div>
-          <h1 class="doc-title">Agentes Cadastrados</h1>
-          <p class="doc-sub" id="accountBanner">Fichas separadas por usuário no Firebase Firestore com cache local.</p>
+          <h2>Fichas Armazenadas</h2>
+          <p class="muted">Gerencie seus agentes, avance o NEX ou importe/exporte dossiês em JSON.</p>
         </div>
-        <button class="btn-dark" onclick="App.startWizard()">+ Criar Agente no Wizard</button>
+        <div class="toolbar">
+          <input type="search" id="search-agents" class="input" placeholder="Buscar por nome, classe ou trilha..." />
+          <button type="button" id="btn-import-json" class="btn btn-ghost">Importar JSON</button>
+          <input type="file" id="file-import-json" accept="application/json" hidden />
+        </div>
       </div>
-      <div id="libraryList" class="cards-grid"></div>
+
+      <div id="agents-list" class="agents-grid"></div>
     </section>
 
-    <!-- WIZARD -->
+    <!-- WIZARD GUIADO DE CRIAÇÃO -->
     <section id="view-wizard" class="view">
-      <div class="doc-header">
+      <div class="section-head">
         <div>
-          <div class="doc-kicker">WIZARD PASSO A PASSO</div>
-          <h1 class="doc-title">Criação de Agente</h1>
-          <p class="doc-sub">Siga as etapas do Capítulo 1 de Ordem Paranormal RPG v1.3.</p>
+          <h2 id="wizard-title">Criação de Agente</h2>
+          <p class="muted">Etapas guiadas com cálculos automáticos de PV, PE, Sanidade, Defesa e perícias.</p>
         </div>
-        <button class="btn-sm" onclick="App.goLibrary()">← Cancelar</button>
+        <button type="button" id="btn-cancel-wizard" class="btn btn-ghost">Cancelar</button>
       </div>
 
-      <div class="wizard-nav" id="wizardNav"></div>
-      <div id="wizardStage"></div>
+      <ol id="wizard-steps" class="stepper" aria-label="Etapas da criação"></ol>
+
+      <div id="wizard-body" class="panel"></div>
 
       <div class="wizard-footer">
-        <button id="btnWizPrev" onclick="App.wizPrev()">← Anterior</button>
-        <button class="btn-dark" id="btnWizNext" onclick="App.wizNext()">Próximo →</button>
+        <button type="button" id="btn-prev-step" class="btn btn-ghost">Voltar</button>
+        <div class="wizard-footer-right">
+          <button type="button" id="btn-next-step" class="btn btn-primary">Próxima Etapa</button>
+          <button type="button" id="btn-save-agent" class="btn btn-primary" hidden>Salvar Ficha</button>
+        </div>
       </div>
     </section>
 
-    <!-- FICHA -->
+    <!-- VISUALIZAÇÃO / EDIÇÃO DE FICHA -->
     <section id="view-sheet" class="view">
-      <div id="sheetRoot"></div>
+      <div id="sheet-container"></div>
     </section>
   </main>
 
-  <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)App.closeModal()">
-    <div class="modal-panel" id="modalPanel"></div>
-  </div>
-
-  <div class="toast-box" id="toastBox"></div>
-
   <script src="data.js"></script>
-  <script type="module" src="firebase.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
