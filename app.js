@@ -17,6 +17,10 @@
     view: 'library', // 'library' | 'creator' | 'sheet'
     sheetTab: 'overview', // 'overview' | 'powers' | 'inventory' | 'rituals' | 'bio'
     characters: [],
+    customCreatures: [],
+    campaigns: [],
+    activeCampaignId: null,
+    campaignUnsub: null,
     activeId: null,
     rollLog: [],
     filters: {
@@ -31,7 +35,11 @@
       ritualQuery: '',
       ppElement: 'all',
       gpQuery: '',
-      powersOwnedOnly: false
+      powersOwnedOnly: false,
+      crQuery: '',
+      crSource: 'all',
+      crElement: 'all',
+      crGroup: 'element'
     },
     creator: null
   };
@@ -199,10 +207,8 @@
     if (hasGeneralPower('personalidade_esoterica')) extraEnergy += 3;
     if (hasGeneralPower('vontade_inabalavel')) extraEnergy += Math.floor(effNex / 10);
     if ((char.inventory || []).some((i) => i.catalogId === 'esforco_adicional')) extraEnergy += 5;
-    extraEnergy += Number(char.bonusPeMax || 0);
-
-    peMax = Math.max(1, peMax + extraEnergy);
-    pdMax = Math.max(1, pdMax + extraEnergy);
+    peMax = Math.max(1, peMax + extraEnergy + Number(char.bonusPeMax || 0));
+    pdMax = Math.max(1, pdMax + extraEnergy + Number(char.bonusPdMax ?? 0));
 
     // SAN Máxima
     let sanMax = 0;
@@ -229,6 +235,7 @@
       const em = getParanormalEntry('encarar_a_morte');
       peLimit += em && em.affinity && hasAffinity('morte') ? 3 : 1;
     }
+    peLimit = Math.max(1, peLimit + Number(char.bonusPeLimit || 0));
 
     // DT de Rituais
     let ritualDT = 10 + basePeLimit + attrs.pre;
@@ -713,6 +720,7 @@
     const ch = getActiveChar();
     if (!ch) return;
     await FB.saveCharacter(ch);
+    if (FB.syncAgentToCampaigns) await FB.syncAgentToCampaigns(ch);
     updateThemeForActive();
     if (!silent) toast('Dossiê salvo.');
   }
@@ -752,6 +760,8 @@
     document.getElementById('view-library').classList.toggle('hidden', viewName !== 'library');
     document.getElementById('view-creator').classList.toggle('hidden', viewName !== 'creator');
     document.getElementById('view-sheet').classList.toggle('hidden', viewName !== 'sheet');
+    document.getElementById('view-creatures').classList.toggle('hidden', viewName !== 'creatures');
+    document.getElementById('view-campaigns').classList.toggle('hidden', viewName !== 'campaigns');
 
     document.getElementById('nav-sheet').disabled = !getActiveChar();
     updateThemeForActive();
@@ -759,6 +769,8 @@
     if (viewName === 'library') renderLibrary();
     else if (viewName === 'creator') renderCreator();
     else if (viewName === 'sheet') renderSheet();
+    else if (viewName === 'creatures') renderCreatures();
+    else if (viewName === 'campaigns') renderCampaigns();
   }
 
   // =========================================================================
@@ -1783,6 +1795,7 @@
                      </button>`
                   : ''
               }
+              <button class="btn btn-sm" id="sh-perm-mods" title="Ajustes Permanentes em PV, PE, SAN, PD e Defesa">⚙ Máx. Perm.</button>
               <button class="btn btn-sm" id="sh-save-btn">💾 Salvar</button>
               <button class="btn btn-sm" id="sh-back-lib">Biblioteca</button>
             </div>
@@ -1888,6 +1901,7 @@
     `;
 
     container.querySelector('#sh-back-lib').onclick = () => setView('library');
+    container.querySelector('#sh-perm-mods').onclick = () => openPermanentModsModal();
     container.querySelector('#sh-save-btn').onclick = () => saveActiveChar(false);
     container.querySelector('#sh-toggle-pd').onclick = async () => {
       ch.usePD = !ch.usePD;
@@ -4003,11 +4017,89 @@
   // =========================================================================
   // ABA 5: DOSSIÊ & NOTAS
   // =========================================================================
+  function openPermanentModsModal() {
+    const ch = getActiveChar();
+    if (!ch) return;
+    const modal = document.getElementById('modal-confirm');
+    const body = document.getElementById('modal-confirm-body');
+    modal.querySelector('.modal-dialog').style.maxWidth = '540px';
+
+    const fields = [
+      { key: 'bonusPvMax', label: 'PV Máximo (Permanente)', getMax: (d) => d.pvMax },
+      { key: 'bonusPeMax', label: 'PE Máximo (Permanente)', getMax: (d) => d.peMax },
+      { key: 'bonusSanMax', label: 'Sanidade Máxima (Permanente)', getMax: (d) => d.sanMax },
+      { key: 'bonusPdMax', label: 'PD Máximo (Permanente)', getMax: (d) => d.pdMax },
+      { key: 'bonusDef', label: 'Defesa (Permanente)', getMax: (d) => d.defense },
+      { key: 'bonusPeLimit', label: 'Limite PE/PD por Turno', getMax: (d) => d.peLimit }
+    ];
+
+    function draw() {
+      const d = computeDerived(ch);
+      body.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <h2 style="margin:0;font-size:17px;">⚙ Modificadores Permanentes (PV / PE / SAN / PD)</h2>
+            <div class="muted" style="font-size:12px;margin-top:4px;">Use valores positivos (+) ou negativos (−) para efeitos permanentes de habilidades, maldições ou traumas.</div>
+          </div>
+          <button class="btn btn-sm" id="pm-close">✕</button>
+        </div>
+        <div style="display:grid;gap:8px;margin-bottom:14px;">
+          ${fields.map((f) => {
+            const val = Number(ch[f.key] || 0);
+            return `
+              <div class="vital-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <div class="vital-label">${esc(f.label)}</div>
+                  <div class="mono muted" style="font-size:11px;">Total atual na ficha: <strong>${f.getMax(d)}</strong></div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <button class="btn btn-xs" data-pm-delta="${f.key}" data-d="-5">-5</button>
+                  <button class="btn btn-xs" data-pm-delta="${f.key}" data-d="-1">-1</button>
+                  <input type="number" data-pm-inp="${f.key}" value="${val}" style="width:62px;text-align:center;padding:4px;" />
+                  <button class="btn btn-xs" data-pm-delta="${f.key}" data-d="1">+1</button>
+                  <button class="btn btn-xs" data-pm-delta="${f.key}" data-d="5">+5</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button class="btn btn-primary" id="pm-done">Concluir</button>
+        </div>
+      `;
+
+      const closePm = async () => {
+        modal.classList.remove('open');
+        modal.querySelector('.modal-dialog').style.maxWidth = '440px';
+        await saveActiveChar(true);
+        renderSheet();
+      };
+      body.querySelector('#pm-close').onclick = closePm;
+      body.querySelector('#pm-done').onclick = closePm;
+      body.querySelectorAll('[data-pm-delta]').forEach((b) => {
+        b.onclick = () => {
+          const k = b.dataset.pmDelta;
+          ch[k] = Number(ch[k] || 0) + Number(b.dataset.d);
+          draw();
+        };
+      });
+      body.querySelectorAll('[data-pm-inp]').forEach((inp) => {
+        inp.onchange = () => {
+          ch[inp.dataset.pmInp] = Number(inp.value) || 0;
+          draw();
+        };
+      });
+    }
+
+    draw();
+    modal.classList.add('open');
+  }
+
   function renderBioTab(root, ch) {
     root.innerHTML = `
       <div class="panel">
         <div class="panel-header">
-          <h3 class="panel-title">📝 Dossiê Biográfico & Ajustes</h3>
+          <h3 class="panel-title">📝 Dossiê Biográfico & Ajustes Permanentes</h3>
           <button class="btn btn-sm" id="bio-export-btn">Exportar Ficha JSON</button>
         </div>
         <div class="creator-grid">
@@ -4016,7 +4108,7 @@
               <label class="field-label">Nome do Agente</label>
               <input type="text" id="bio-name" value="${esc(ch.name)}" />
             </div>
-            <div style="display:grid;grid-template-columns:1fr 100px 100px;gap:8px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(110px, 1fr));gap:8px;">
               <div>
                 <label class="field-label">Jogador</label>
                 <input type="text" id="bio-player" value="${esc(ch.player || '')}" />
@@ -4030,14 +4122,26 @@
                 <input type="number" id="bio-pp" value="${ch.pp || 0}" />
               </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
               <div>
-                <label class="field-label">Bônus Manual Defesa</label>
-                <input type="number" id="bio-bdef" value="${ch.bonusDef || 0}" />
+                <label class="field-label">PV Máx Permanente</label>
+                <input type="number" id="bio-bpv" value="${ch.bonusPvMax || 0}" />
               </div>
               <div>
-                <label class="field-label">Bônus Manual PV Máx</label>
-                <input type="number" id="bio-bpv" value="${ch.bonusPvMax || 0}" />
+                <label class="field-label">PE Máx Permanente</label>
+                <input type="number" id="bio-bpe" value="${ch.bonusPeMax || 0}" />
+              </div>
+              <div>
+                <label class="field-label">SAN Máx Permanente</label>
+                <input type="number" id="bio-bsan" value="${ch.bonusSanMax || 0}" />
+              </div>
+              <div>
+                <label class="field-label">PD Máx Permanente</label>
+                <input type="number" id="bio-bpd" value="${ch.bonusPdMax || 0}" />
+              </div>
+              <div>
+                <label class="field-label">Defesa Permanente</label>
+                <input type="number" id="bio-bdef" value="${ch.bonusDef || 0}" />
               </div>
             </div>
           </div>
@@ -4060,6 +4164,9 @@
       ch.pp = Number(root.querySelector('#bio-pp').value) || 0;
       ch.bonusDef = Number(root.querySelector('#bio-bdef').value) || 0;
       ch.bonusPvMax = Number(root.querySelector('#bio-bpv').value) || 0;
+      ch.bonusPeMax = Number(root.querySelector('#bio-bpe').value) || 0;
+      ch.bonusSanMax = Number(root.querySelector('#bio-bsan').value) || 0;
+      ch.bonusPdMax = Number(root.querySelector('#bio-bpd').value) || 0;
       ch.notes = root.querySelector('#bio-notes').value;
       await saveActiveChar(false);
       renderSheet();
@@ -4562,6 +4669,774 @@
   }
 
   // =========================================================================
+  // VIEW 4: BESTIÁRIO DE CRIATURAS (OPRPG + SAH + AS#01-05 + CUSTOMIZADAS)
+  // =========================================================================
+  function getAllCreatures() {
+    return [...(state.customCreatures || []), ...(D.CREATURES || [])];
+  }
+
+  function getCreatureElements(c) {
+    if (Array.isArray(c.elements) && c.elements.length > 0) return c.elements;
+    return [c.element || 'realidade'];
+  }
+
+  function openCreatureSheetModal(c) {
+    if (!c) return;
+    const modal = document.getElementById('modal-confirm');
+    const body = document.getElementById('modal-confirm-body');
+    modal.querySelector('.modal-dialog').style.maxWidth = '640px';
+
+    const cEls = getCreatureElements(c);
+    const primaryEl = D.CREATURE_ELEMENTS[cEls[0]] || D.CREATURE_ELEMENTS.realidade;
+    const srcName = D.CREATURE_SOURCES.find((s) => s.id === c.source)?.name || c.source;
+    const attrs = c.attrs || { agi: 1, for: 1, int: 1, pre: 1, vig: 1 };
+    const details = Array.isArray(c.abilityDetails) && c.abilityDetails.length > 0
+      ? c.abilityDetails
+      : (c.abilities ? [{ name: 'Habilidades', desc: c.abilities }] : []);
+
+    body.innerHTML = `
+      <div class="modal-header" style="border-bottom-color:${primaryEl.color};">
+        <div>
+          <h2 style="margin:0;font-size:20px;color:${primaryEl.color};">${esc(c.name)}</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <span class="tag tag-accent">VD ${c.vd}</span>
+            ${cEls.map((el) => {
+              const eo = D.CREATURE_ELEMENTS[el] || D.CREATURE_ELEMENTS.realidade;
+              return `<span class="tag" style="border-color:${eo.color};color:${eo.color};">${esc(eo.name)}</span>`;
+            }).join('')}
+            <span class="tag">${esc(srcName)}</span>
+            <span class="tag">${esc(c.size || 'Médio')}</span>
+          </div>
+        </div>
+        <button class="btn btn-sm" id="cs-close">✕</button>
+      </div>
+
+      <div class="telemetry-strip" style="margin-bottom:12px;">
+        <div class="telemetry-box"><span>PV</span><strong>${c.pv}</strong></div>
+        <div class="telemetry-box"><span>Defesa</span><strong>${c.def}</strong></div>
+        <div class="telemetry-box"><span>Deslocamento</span><strong>${esc(c.move || '9m')}</strong></div>
+        <div class="telemetry-box"><span>Presença</span><strong style="font-size:12px;">${esc(c.presenca || 'Padrão')}</strong></div>
+      </div>
+
+      <div class="pentagram-attrs" style="margin-bottom:12px;">
+        ${['agi', 'for', 'int', 'pre', 'vig'].map((k) => `
+          <div class="attr-card-sheet">
+            <span class="code">${k.toUpperCase()}</span>
+            <span class="val" style="font-size:18px;cursor:default;">${attrs[k] ?? 1}</span>
+          </div>
+        `).join('')}
+      </div>
+
+      ${c.resistances ? `<div class="ability-card" style="--el-color:${primaryEl.color};"><h4>Resistências & Imunidades</h4><p>${esc(c.resistances)}</p></div>` : ''}
+      ${c.attacks ? `<div class="ability-card" style="--el-color:${primaryEl.color};"><h4>⚔ Ações & Ataques</h4><p>${esc(c.attacks)}</p></div>` : ''}
+
+      <div style="margin-top:10px;">
+        <h4 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;color:var(--text-secondary);">Habilidades & Enigmas</h4>
+        <div style="max-height:240px;overflow-y:auto;">
+          ${details.length === 0
+            ? `<p class="muted" style="font-size:12px;">Sem habilidades especiais registradas.</p>`
+            : details.map((ab) => `
+                <div class="ability-card" style="--el-color:${primaryEl.color};">
+                  <h4>${esc(ab.name)}</h4>
+                  <p>${esc(ab.desc)}</p>
+                </div>
+              `).join('')}
+        </div>
+      </div>
+
+      ${c.desc ? `<div class="muted" style="font-size:12px;margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">${esc(c.desc)}</div>` : ''}
+    `;
+
+    body.querySelector('#cs-close').onclick = () => {
+      modal.classList.remove('open');
+      modal.querySelector('.modal-dialog').style.maxWidth = '440px';
+    };
+    modal.classList.add('open');
+  }
+
+  function openCustomCreatureModal(existing = null) {
+    const modal = document.getElementById('modal-confirm');
+    const body = document.getElementById('modal-confirm-body');
+    modal.querySelector('.modal-dialog').style.maxWidth = '560px';
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <h2 style="margin:0;font-size:17px;">${existing ? '✏️ Editar Ameaça Customizada' : '👹 Nova Ameaça Customizada'}</h2>
+        <button class="btn btn-sm" id="cc-close">✕</button>
+      </div>
+      <div style="display:grid;gap:10px;">
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+          <div>
+            <label class="field-label">Nome da Ameaça *</label>
+            <input type="text" id="cc-name" value="${esc(existing?.name || '')}" placeholder="Ex: Aberração do Subsolo" />
+          </div>
+          <div>
+            <label class="field-label">VD</label>
+            <input type="number" id="cc-vd" value="${existing?.vd ?? 40}" min="0" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Elemento(s) (pode marcar mais de um)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);">
+            ${Object.values(D.CREATURE_ELEMENTS).map((e) => {
+              const checked = existing ? getCreatureElements(existing).includes(e.id) : e.id === 'sangue';
+              return `<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+                <input type="checkbox" data-cc-el="${e.id}" ${checked ? 'checked' : ''} style="width:auto;" />
+                <span style="color:${e.color};font-weight:600;">${esc(e.name)}</span>
+              </label>`;
+            }).join('')}
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label class="field-label">PV Máx</label>
+            <input type="number" id="cc-pv" value="${existing?.pv ?? 60}" min="1" />
+          </div>
+          <div>
+            <label class="field-label">Defesa</label>
+            <input type="number" id="cc-def" value="${existing?.def ?? 18}" min="1" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Ataques</label>
+          <input type="text" id="cc-atk" value="${esc(existing?.attacks || '')}" placeholder="Ex: Garras +10 (2d6+5 corte)" />
+        </div>
+        <div>
+          <label class="field-label">Habilidades & Enigmas</label>
+          <textarea id="cc-ab" rows="2">${esc(existing?.abilities || '')}</textarea>
+        </div>
+        <div>
+          <label class="field-label">Descrição</label>
+          <textarea id="cc-desc" rows="2">${esc(existing?.desc || '')}</textarea>
+        </div>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" id="cc-cancel">Cancelar</button>
+        <button class="btn btn-primary" id="cc-save">Salvar Ameaça</button>
+      </div>
+    `;
+
+    const closeCc = () => {
+      modal.classList.remove('open');
+      modal.querySelector('.modal-dialog').style.maxWidth = '440px';
+    };
+    body.querySelector('#cc-close').onclick = closeCc;
+    body.querySelector('#cc-cancel').onclick = closeCc;
+    body.querySelector('#cc-save').onclick = async () => {
+      const name = body.querySelector('#cc-name').value.trim();
+      if (!name) return toast('Informe o nome da ameaça.');
+      const checkedEls = [...body.querySelectorAll('[data-cc-el]:checked')].map((x) => x.dataset.ccEl);
+      const finalEls = checkedEls.length > 0 ? checkedEls : ['realidade'];
+      const rec = {
+        id: existing?.id || uid('creature'),
+        name,
+        vd: Number(body.querySelector('#cc-vd').value) || 0,
+        element: finalEls[0],
+        elements: finalEls,
+        source: 'custom',
+        size: existing?.size || 'Médio',
+        pv: Math.max(1, Number(body.querySelector('#cc-pv').value) || 20),
+        def: Math.max(1, Number(body.querySelector('#cc-def').value) || 15),
+        attacks: body.querySelector('#cc-atk').value.trim(),
+        abilities: body.querySelector('#cc-ab').value.trim(),
+        desc: body.querySelector('#cc-desc').value.trim()
+      };
+      await FB.saveCustomCreature(rec);
+      state.customCreatures = await FB.listCustomCreatures();
+      closeCc();
+      toast(`Ameaça "${rec.name}" salva!`);
+      renderCreatures();
+    };
+    modal.classList.add('open');
+  }
+
+  function renderCreatures() {
+    const container = document.getElementById('view-creatures');
+    const crQ = state.filters.crQuery;
+    const crSrc = state.filters.crSource;
+    const crEl = state.filters.crElement;
+    const crGrp = state.filters.crGroup;
+
+    container.innerHTML = `
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-header">
+          <h2 class="panel-title">👁 Bestiário & Ameaças (${getAllCreatures().length})</h2>
+          <button class="btn btn-primary btn-sm" id="cr-new-custom">+ Nova Ameaça Customizada</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="cr-search" placeholder="Buscar por nome ou VD (ex: 180, Zumbi)..." value="${esc(crQ)}" style="flex:1;min-width:200px;" />
+          <select id="cr-source-filter" style="width:auto;">
+            <option value="all" ${crSrc === 'all' ? 'selected' : ''}>Todos os Livros</option>
+            ${D.CREATURE_SOURCES.map((s) => `<option value="${s.id}" ${crSrc === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+          </select>
+          <select id="cr-el-filter" style="width:auto;">
+            <option value="all" ${crEl === 'all' ? 'selected' : ''}>Todos Elementos</option>
+            ${Object.values(D.CREATURE_ELEMENTS).map((e) => `<option value="${e.id}" ${crEl === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}
+          </select>
+          <select id="cr-group-mode" style="width:auto;">
+            <option value="element" ${crGrp === 'element' ? 'selected' : ''}>Agrupar por Elemento</option>
+            <option value="source" ${crGrp === 'source' ? 'selected' : ''}>Agrupar por Material/Livro</option>
+          </select>
+        </div>
+      </div>
+      <div id="creatures-list-wrap"></div>
+    `;
+
+    function renderCreaturesList() {
+      const wrap = container.querySelector('#creatures-list-wrap');
+      if (!wrap) return;
+      const q = state.filters.crQuery.trim().toLowerCase();
+      const sF = state.filters.crSource;
+      const eF = state.filters.crElement;
+      const gMode = state.filters.crGroup;
+
+      const list = getAllCreatures().filter((c) => {
+        const cEls = getCreatureElements(c);
+        const mS = sF === 'all' || c.source === sF;
+        const mE = eF === 'all' || cEls.includes(eF);
+        const mQ = !q || c.name.toLowerCase().includes(q) || String(c.vd).includes(q) || (`vd ${c.vd}`).includes(q);
+        return mS && mE && mQ;
+      });
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="panel" style="text-align:center;padding:30px;"><p class="muted">Nenhuma ameaça encontrada com estes filtros.</p></div>`;
+        return;
+      }
+
+      const groups = [];
+      if (gMode === 'element') {
+        for (const elObj of Object.values(D.CREATURE_ELEMENTS)) {
+          const items = list.filter((c) => getCreatureElements(c).includes(elObj.id)).sort((a, b) => a.vd - b.vd);
+          if (items.length > 0) groups.push({ title: `${elObj.name} (${items.length})`, elObj, items });
+        }
+      } else {
+        for (const srcObj of D.CREATURE_SOURCES) {
+          const items = list.filter((c) => c.source === srcObj.id).sort((a, b) => a.vd - b.vd);
+          if (items.length > 0) groups.push({ title: `${srcObj.name} (${items.length})`, elObj: null, items });
+        }
+      }
+
+      wrap.innerHTML = groups.map((g) => {
+        const secStyle = g.elObj
+          ? `--sec-color:${g.elObj.color};--sec-bg:${g.elObj.bg};--sec-border:${g.elObj.border};`
+          : '';
+        return `
+          <section class="creature-section" style="${secStyle}">
+            <div class="creature-section-head">
+              <h3>${esc(g.title)}</h3>
+            </div>
+            <div class="creature-grid">
+              ${g.items.map((c) => {
+                const cEls = getCreatureElements(c);
+                const cEl = g.elObj || D.CREATURE_ELEMENTS[cEls[0]] || D.CREATURE_ELEMENTS.realidade;
+                const srcName = D.CREATURE_SOURCES.find((s) => s.id === c.source)?.name || c.source;
+                return `
+                  <article class="creature-card" style="--sec-color:${cEl.color};">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                      <div>
+                        <strong style="font-size:15px;">${esc(c.name)}</strong>
+                        <div class="mono muted" style="font-size:11px;">${esc(srcName)} · ${esc(c.size || 'Médio')}</div>
+                      </div>
+                      <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                        <span class="tag tag-accent">VD ${c.vd}</span>
+                        ${cEls.map((el) => {
+                          const eo = D.CREATURE_ELEMENTS[el] || D.CREATURE_ELEMENTS.realidade;
+                          return `<span class="tag" style="border-color:${eo.color};color:${eo.color};">${esc(eo.name)}</span>`;
+                        }).join('')}
+                      </div>
+                    </div>
+                    <div class="mono" style="font-size:12px;color:var(--text-primary);">
+                      PV: <strong>${c.pv}</strong> · Defesa: <strong>${c.def}</strong>
+                    </div>
+                    ${c.desc ? `<div class="muted" style="font-size:11.5px;">${esc(c.desc)}</div>` : ''}
+                    <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+                      <button class="btn btn-xs btn-accent-outline" data-open-creature="${esc(c.id)}">📄 Abrir Ficha</button>
+                      ${c.source === 'custom'
+                        ? `<button class="btn btn-xs" data-edit-creature="${esc(c.id)}">✏️ Editar</button>
+                           <button class="btn btn-xs btn-danger" data-del-creature="${esc(c.id)}">✕</button>`
+                        : ''}
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('[data-open-creature]').forEach((b) => {
+        b.onclick = () => {
+          const found = getAllCreatures().find((x) => x.id === b.dataset.openCreature);
+          if (found) openCreatureSheetModal(found);
+        };
+      });
+      wrap.querySelectorAll('[data-edit-creature]').forEach((b) => {
+        b.onclick = () => {
+          const found = (state.customCreatures || []).find((x) => x.id === b.dataset.editCreature);
+          if (found) openCustomCreatureModal(found);
+        };
+      });
+      wrap.querySelectorAll('[data-del-creature]').forEach((b) => {
+        b.onclick = async () => {
+          await FB.deleteCustomCreature(b.dataset.delCreature);
+          state.customCreatures = await FB.listCustomCreatures();
+          toast('Ameaça customizada removida.');
+          renderCreaturesList();
+        };
+      });
+    }
+
+    renderCreaturesList();
+
+    container.querySelector('#cr-new-custom').onclick = () => openCustomCreatureModal(null);
+    container.querySelector('#cr-search').oninput = (e) => {
+      state.filters.crQuery = e.target.value;
+      renderCreaturesList();
+    };
+    container.querySelector('#cr-source-filter').onchange = (e) => {
+      state.filters.crSource = e.target.value;
+      renderCreaturesList();
+    };
+    container.querySelector('#cr-el-filter').onchange = (e) => {
+      state.filters.crElement = e.target.value;
+      renderCreaturesList();
+    };
+    container.querySelector('#cr-group-mode').onchange = (e) => {
+      state.filters.crGroup = e.target.value;
+      renderCreaturesList();
+    };
+  }
+
+  // =========================================================================
+  // VIEW 5: CAMPANHAS & GERENCIADOR DE COMBATE (MESTRE / JOGADORES)
+  // =========================================================================
+  function openCreateCampaignModal() {
+    const modal = document.getElementById('modal-confirm');
+    const body = document.getElementById('modal-confirm-body');
+    modal.querySelector('.modal-dialog').style.maxWidth = '480px';
+    body.innerHTML = `
+      <div class="modal-header">
+        <h2 style="margin:0;font-size:17px;">🗺️ Nova Campanha</h2>
+        <button class="btn btn-sm" id="nc-close">✕</button>
+      </div>
+      <div style="display:grid;gap:10px;">
+        <div>
+          <label class="field-label">Nome da Campanha *</label>
+          <input type="text" id="nc-name" placeholder="Ex: O Segredo na Floresta" />
+        </div>
+        <div>
+          <label class="field-label">Breve Descrição</label>
+          <textarea id="nc-desc" rows="3" placeholder="Sinopse ou aviso para os jogadores..."></textarea>
+        </div>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" id="nc-cancel">Cancelar</button>
+        <button class="btn btn-primary" id="nc-save">Criar como Mestre</button>
+      </div>
+    `;
+    const closeNc = () => {
+      modal.classList.remove('open');
+      modal.querySelector('.modal-dialog').style.maxWidth = '440px';
+    };
+    body.querySelector('#nc-close').onclick = closeNc;
+    body.querySelector('#nc-cancel').onclick = closeNc;
+    body.querySelector('#nc-save').onclick = async () => {
+      const name = body.querySelector('#nc-name').value.trim();
+      if (!name) return toast('Informe o nome da campanha.');
+      const desc = body.querySelector('#nc-desc').value.trim();
+      const camp = await FB.createCampaign({ name, desc });
+      state.campaigns = await FB.listCampaigns();
+      state.activeCampaignId = camp.id;
+      closeNc();
+      toast(`Campanha "${camp.name}" criada! Código: ${camp.code}`);
+      renderCampaigns();
+    };
+    modal.classList.add('open');
+  }
+
+  function renderCampaigns() {
+    const container = document.getElementById('view-campaigns');
+    const actor = FB.getActor();
+
+    if (state.campaignUnsub) {
+      state.campaignUnsub();
+      state.campaignUnsub = null;
+    }
+
+    if (!state.activeCampaignId) {
+      container.innerHTML = `
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-header">
+            <h2 class="panel-title">🗺️ Biblioteca de Campanhas (${(state.campaigns || []).length})</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <div style="display:flex;gap:4px;">
+                <input type="text" id="camp-join-code" placeholder="Código (ORD-...)" style="width:140px;" />
+                <button class="btn btn-sm btn-accent-outline" id="camp-join-btn">Entrar</button>
+              </div>
+              <button class="btn btn-primary btn-sm" id="camp-create-btn">+ Criar Campanha</button>
+            </div>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin:0;">
+            Crie uma campanha para assumir o papel de <strong>Mestre</strong> e gerar um link/código de convite, ou entre em uma mesa usando o código recebido.
+          </p>
+        </div>
+
+        ${(state.campaigns || []).length === 0
+          ? `<div class="panel" style="text-align:center;padding:36px;">
+               <p class="muted">Nenhuma campanha encontrada. Crie sua primeira campanha ou entre com um código.</p>
+             </div>`
+          : `<div class="agents-grid">
+               ${(state.campaigns || []).map((c) => {
+                 const isGm = c.gmUid === actor.uid;
+                 return `
+                   <article class="agent-card">
+                     <div class="agent-card-head">
+                       <div>
+                         <h3 class="agent-name">${esc(c.name)}</h3>
+                         <div class="mono muted" style="font-size:11px;">Código: <strong>${esc(c.code)}</strong> · Mestre: ${esc(c.gmName || 'Mestre')}</div>
+                       </div>
+                       <span class="tag ${isGm ? 'tag-accent' : ''}">${isGm ? '👑 Mestre' : '🎭 Jogador'}</span>
+                     </div>
+                     ${c.desc ? `<p class="muted" style="font-size:12.5px;margin:4px 0;">${esc(c.desc)}</p>` : ''}
+                     <div class="mono muted" style="font-size:11px;">
+                       ${(c.members || []).length} membro(s) · ${(c.agents || []).length} agente(s)
+                     </div>
+                     <div class="agent-actions">
+                       <button class="btn btn-primary btn-sm" data-open-camp="${esc(c.id)}">Gerenciar Campanha</button>
+                       ${isGm ? `<button class="btn btn-danger btn-sm" data-del-camp="${esc(c.id)}">Excluir</button>` : ''}
+                     </div>
+                   </article>
+                 `;
+               }).join('')}
+             </div>`}
+      `;
+
+      container.querySelector('#camp-create-btn').onclick = () => openCreateCampaignModal();
+      container.querySelector('#camp-join-btn').onclick = async () => {
+        const code = container.querySelector('#camp-join-code').value;
+        const res = await FB.joinCampaignByCode(code);
+        if (!res.ok) return toast(res.reason);
+        state.campaigns = await FB.listCampaigns();
+        state.activeCampaignId = res.campaign.id;
+        toast(`Você entrou na campanha "${res.campaign.name}" como Jogador!`);
+        renderCampaigns();
+      };
+      container.querySelectorAll('[data-open-camp]').forEach((b) => {
+        b.onclick = () => {
+          state.activeCampaignId = b.dataset.openCamp;
+          renderCampaigns();
+        };
+      });
+      container.querySelectorAll('[data-del-camp]').forEach((b) => {
+        b.onclick = async () => {
+          await FB.deleteCampaign(b.dataset.delCamp);
+          state.campaigns = await FB.listCampaigns();
+          toast('Campanha removida.');
+          renderCampaigns();
+        };
+      });
+      return;
+    }
+
+    // --- Segunda Seção: Gerenciamento da Campanha ---
+    const camp = (state.campaigns || []).find((c) => c.id === state.activeCampaignId);
+    if (!camp) {
+      state.activeCampaignId = null;
+      renderCampaigns();
+      return;
+    }
+
+    const isGM = camp.gmUid === actor.uid;
+    const combat = camp.combat || { round: 1, turnIdx: 0, combatants: [] };
+    const shareUrl = `${window.location.origin}${window.location.pathname}?camp=${encodeURIComponent(camp.code)}`;
+
+    state.campaignUnsub = FB.subscribeCampaign(camp.id, (updated) => {
+      const idx = state.campaigns.findIndex((x) => x.id === updated.id);
+      if (idx >= 0) state.campaigns[idx] = updated;
+      if (state.view === 'campaigns' && state.activeCampaignId === updated.id) {
+        renderCampaigns();
+      }
+    });
+
+    container.innerHTML = `
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">${esc(camp.name)} <span class="tag ${isGM ? 'tag-accent' : ''}">${isGM ? '👑 Mestre' : '🎭 Jogador'}</span></h2>
+            ${camp.desc ? `<div class="muted" style="font-size:12.5px;margin-top:4px;">${esc(camp.desc)}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="tag tag-accent">Código: ${esc(camp.code)}</span>
+            <button class="btn btn-sm btn-accent-outline" id="camp-copy-invite">📋 Copiar Link / Código</button>
+            <button class="btn btn-sm" id="camp-back-list">← Voltar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="powers-layout">
+        <!-- Coluna 1: Agentes da Campanha (Tempo Real) -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title">🕵️ Agentes na Mesa (${(camp.agents || []).length})</h3>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <select id="camp-add-agent-sel" style="width:auto;max-width:170px;">
+                <option value="">-- Meu Banco Local --</option>
+                ${(state.characters || []).map((ch) => `<option value="${esc(ch.id)}">${esc(ch.name)}</option>`).join('')}
+              </select>
+              <button class="btn btn-xs btn-primary" id="camp-add-agent-btn">+ Adicionar</button>
+            </div>
+          </div>
+
+          ${(camp.agents || []).length === 0
+            ? `<p class="muted" style="font-size:12.5px;">Nenhum agente adicionado à campanha ainda.</p>`
+            : (camp.agents || []).map((ag) => {
+                const d = computeDerived(ag);
+                const isMine = ag.ownerUid === actor.uid || (state.characters || []).some((lc) => lc.id === ag.id);
+                const canInspect = isGM || isMine;
+                return `
+                  <div class="ability-card">
+                    <div class="ability-card-head">
+                      <div>
+                        <h4>${esc(ag.name)}</h4>
+                        <div class="mono muted" style="font-size:11px;">
+                          ${esc(d.cls.name)} · ${d.isSurvivor ? `Estágio ${d.stage}` : d.separateLevelNex ? `Nível ${d.level} · NEX ${ag.nex}%` : `NEX ${ag.nex}%`} · Jogador: ${esc(ag.ownerName || ag.player || 'Agente')}
+                        </div>
+                      </div>
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        ${canInspect ? `<button class="btn btn-xs btn-accent-outline" data-camp-open-ag="${esc(ag.id)}">${isMine ? '✏ Gerenciar Ficha' : '👁 Visualizar Ficha'}</button>` : ''}
+                        ${isGM || isMine ? `<button class="btn btn-xs btn-danger" data-camp-rem-ag="${esc(ag.id)}">✕</button>` : ''}
+                      </div>
+                    </div>
+                    ${canInspect
+                      ? `<div class="mono" style="font-size:12px;margin-top:6px;">
+                           PV: <strong>${ag.pv ?? d.pvMax}/${d.pvMax}</strong> ·
+                           ${d.usePD ? `PD: <strong>${ag.pd ?? d.pdMax}/${d.pdMax}</strong>` : `PE: <strong>${ag.pe ?? d.peMax}/${d.peMax}</strong> · SAN: <strong>${ag.san ?? d.sanMax}/${d.sanMax}</strong>`} ·
+                           Def: <strong>${d.defense}</strong>
+                         </div>`
+                      : `<div class="muted" style="font-size:11.5px;margin-top:4px;">Aliado ativo na missão.</div>`}
+                  </div>
+                `;
+              }).join('')}
+        </div>
+
+        <!-- Coluna 2: Combate (Visível e Gerenciável APENAS pelo Mestre) -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title">⚔ Combate & Iniciativa</h3>
+            ${isGM ? `<span class="tag tag-accent">Rodada ${combat.round || 1}</span>` : `<span class="tag">🔒 Restrito ao Mestre</span>`}
+          </div>
+
+          ${!isGM
+            ? `<div style="padding:22px;text-align:center;">
+                 <p class="muted" style="font-size:13px;">🔒 As informações de ameaças, iniciativa e PV dos inimigos ficam ocultas para jogadores.</p>
+               </div>`
+            : `
+              <div style="display:grid;gap:8px;margin-bottom:12px;padding:10px;background:var(--bg-card);border-radius:var(--radius-md);border:1px solid var(--border-subtle);">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <select id="cmb-threat-sel" style="flex:1;min-width:160px;">
+                    <option value="">-- Adicionar Ameaça do Bestiário --</option>
+                    ${getAllCreatures().map((cr) => `<option value="${esc(cr.id)}">${esc(cr.name)} (VD ${cr.vd} · PV ${cr.pv})</option>`).join('')}
+                  </select>
+                  <button class="btn btn-xs btn-primary" id="cmb-add-threat">+ Ameaça</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <button class="btn btn-xs btn-accent-outline" id="cmb-add-all-agents">+ Agentes da Mesa</button>
+                  <button class="btn btn-xs" id="cmb-sort-init">⇅ Ordenar Iniciativa</button>
+                  <button class="btn btn-xs btn-primary" id="cmb-next-turn">⏭ Próximo Turno</button>
+                  <button class="btn btn-xs btn-danger" id="cmb-clear">Limpar</button>
+                </div>
+              </div>
+
+              ${(combat.combatants || []).length === 0
+                ? `<p class="muted" style="font-size:12.5px;">Nenhum participante no combate. Adicione ameaças ou agentes acima.</p>`
+                : (combat.combatants || []).map((cb, idx) => {
+                    const isTurn = idx === (combat.turnIdx || 0);
+                    return `
+                      <div class="combat-row ${isTurn ? 'active-turn' : ''}">
+                        <div>
+                          <strong>${cb.kind === 'threat' ? '👹' : '🕵️'} ${esc(cb.name)}</strong>
+                          <div class="mono muted" style="font-size:11px;">
+                            ${cb.kind === 'threat' ? `VD ${cb.vd} · Def ${cb.def} · ${esc(cb.attacks || '')}` : `Agente · Def ${cb.def}`}
+                          </div>
+                        </div>
+                        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                          <label class="mono muted" style="font-size:11px;">Inic:
+                            <input type="number" data-cb-init="${esc(cb.uid)}" value="${cb.init || 0}" style="width:50px;padding:3px;text-align:center;" />
+                          </label>
+                          ${cb.kind === 'threat'
+                            ? `<div style="display:flex;gap:3px;align-items:center;">
+                                 ${cb.creatureId ? `<button class="btn btn-xs btn-accent-outline" data-cb-sheet="${esc(cb.creatureId)}" title="Abrir Ficha da Ameaça">📄</button>` : ''}
+                                 <button class="btn btn-xs" data-cb-hp="${esc(cb.uid)}" data-d="-10">-10</button>
+                                 <button class="btn btn-xs" data-cb-hp="${esc(cb.uid)}" data-d="-5">-5</button>
+                                 <span class="mono" style="font-size:12px;min-width:60px;text-align:center;">PV ${cb.pv}/${cb.pvMax}</span>
+                                 <button class="btn btn-xs" data-cb-hp="${esc(cb.uid)}" data-d="5">+5</button>
+                               </div>`
+                            : ''}
+                          <button class="btn btn-xs btn-danger" data-cb-del="${esc(cb.uid)}">✕</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+            `}
+        </div>
+      </div>
+    `;
+
+    container.querySelector('#camp-back-list').onclick = () => {
+      state.activeCampaignId = null;
+      renderCampaigns();
+    };
+    container.querySelector('#camp-copy-invite').onclick = async () => {
+      try {
+        if (navigator.clipboard) await navigator.clipboard.writeText(`${shareUrl} (Código: ${camp.code})`);
+      } catch (e) { /* ignore */ }
+      toast(`Código copiado: ${camp.code}`);
+    };
+
+    container.querySelector('#camp-add-agent-btn').onclick = async () => {
+      const aid = container.querySelector('#camp-add-agent-sel').value;
+      const ch = (state.characters || []).find((x) => x.id === aid);
+      if (!ch) return toast('Selecione um agente do seu banco local.');
+      const nextAgents = [...(camp.agents || [])];
+      const payload = { ...ch, ownerUid: actor.uid, ownerName: actor.name, syncedAt: Date.now() };
+      const idx = nextAgents.findIndex((a) => a.id === ch.id);
+      if (idx >= 0) nextAgents[idx] = payload;
+      else nextAgents.push(payload);
+      await FB.updateCampaign(camp.id, { agents: nextAgents });
+      state.campaigns = await FB.listCampaigns();
+      toast(`${ch.name} adicionado à campanha!`);
+      renderCampaigns();
+    };
+
+    container.querySelectorAll('[data-camp-open-ag]').forEach((b) => {
+      b.onclick = () => {
+        const ag = (camp.agents || []).find((a) => a.id === b.dataset.campOpenAg);
+        if (!ag) return;
+        const localIdx = state.characters.findIndex((c) => c.id === ag.id);
+        if (localIdx >= 0) {
+          state.characters[localIdx] = { ...ag };
+        } else {
+          state.characters.unshift({ ...ag });
+        }
+        state.activeId = ag.id;
+        state.sheetTab = 'overview';
+        setView('sheet');
+      };
+    });
+
+    container.querySelectorAll('[data-camp-rem-ag]').forEach((b) => {
+      b.onclick = async () => {
+        const nextAgents = (camp.agents || []).filter((a) => a.id !== b.dataset.campRemAg);
+        await FB.updateCampaign(camp.id, { agents: nextAgents });
+        state.campaigns = await FB.listCampaigns();
+        renderCampaigns();
+      };
+    });
+
+    if (isGM) {
+      const saveCombat = async (nextCombat) => {
+        await FB.updateCampaign(camp.id, { combat: nextCombat });
+        state.campaigns = await FB.listCampaigns();
+        renderCampaigns();
+      };
+
+      container.querySelector('#cmb-add-threat').onclick = () => {
+        const tid = container.querySelector('#cmb-threat-sel').value;
+        const t = getAllCreatures().find((x) => x.id === tid);
+        if (!t) return toast('Selecione uma ameaça.');
+        const initRoll = Math.floor(Math.random() * 20) + 1;
+        const next = {
+          ...combat,
+          combatants: [...(combat.combatants || []), {
+            uid: uid('cb'),
+            creatureId: t.id,
+            kind: 'threat',
+            name: t.name,
+            vd: t.vd,
+            def: t.def,
+            pv: t.pv,
+            pvMax: t.pv,
+            attacks: t.attacks || '',
+            init: initRoll
+          }]
+        };
+        saveCombat(next);
+      };
+
+      container.querySelector('#cmb-add-all-agents').onclick = () => {
+        const cur = [...(combat.combatants || [])];
+        for (const ag of camp.agents || []) {
+          if (cur.some((c) => c.agentId === ag.id)) continue;
+          const d = computeDerived(ag);
+          const initBonus = Number(ag.skills?.iniciativa?.tier || 0) + Number(ag.skills?.iniciativa?.other || 0);
+          const initRoll = Math.floor(Math.random() * 20) + 1 + initBonus;
+          cur.push({
+            uid: uid('cb'),
+            agentId: ag.id,
+            kind: 'agent',
+            name: ag.name,
+            def: d.defense,
+            init: initRoll
+          });
+        }
+        saveCombat({ ...combat, combatants: cur });
+      };
+
+      container.querySelector('#cmb-sort-init').onclick = () => {
+        const sorted = [...(combat.combatants || [])].sort((a, b) => (b.init || 0) - (a.init || 0));
+        saveCombat({ ...combat, turnIdx: 0, combatants: sorted });
+      };
+
+      container.querySelector('#cmb-next-turn').onclick = () => {
+        const len = (combat.combatants || []).length;
+        if (!len) return;
+        let nextIdx = (combat.turnIdx || 0) + 1;
+        let nextRound = combat.round || 1;
+        if (nextIdx >= len) {
+          nextIdx = 0;
+          nextRound += 1;
+        }
+        saveCombat({ ...combat, round: nextRound, turnIdx: nextIdx });
+      };
+
+      container.querySelector('#cmb-clear').onclick = () => {
+        saveCombat({ round: 1, turnIdx: 0, combatants: [] });
+      };
+
+      container.querySelectorAll('[data-cb-init]').forEach((inp) => {
+        inp.onchange = () => {
+          const nextList = (combat.combatants || []).map((c) => c.uid === inp.dataset.cbInit ? { ...c, init: Number(inp.value) || 0 } : c);
+          saveCombat({ ...combat, combatants: nextList });
+        };
+      });
+
+      container.querySelectorAll('[data-cb-hp]').forEach((b) => {
+        b.onclick = () => {
+          const nextList = (combat.combatants || []).map((c) => {
+            if (c.uid !== b.dataset.cbHp) return c;
+            return { ...c, pv: Math.max(0, Math.min(c.pvMax, (c.pv ?? c.pvMax) + Number(b.dataset.d))) };
+          });
+          saveCombat({ ...combat, combatants: nextList });
+        };
+      });
+
+      container.querySelectorAll('[data-cb-sheet]').forEach((b) => {
+        b.onclick = () => {
+          const found = getAllCreatures().find((x) => x.id === b.dataset.cbSheet);
+          if (found) openCreatureSheetModal(found);
+        };
+      });
+
+      container.querySelectorAll('[data-cb-del]').forEach((b) => {
+        b.onclick = () => {
+          const nextList = (combat.combatants || []).filter((c) => c.uid !== b.dataset.cbDel);
+          saveCombat({ ...combat, turnIdx: 0, combatants: nextList });
+        };
+      });
+    }
+  }
+
+  // =========================================================================
   // INICIALIZAÇÃO
   // =========================================================================
   async function bootstrap() {
@@ -4569,7 +5444,11 @@
     FB.onAuthChange(async () => {
       updateSyncBadge();
       state.characters = await FB.listCharacters();
+      state.customCreatures = await FB.listCustomCreatures();
+      state.campaigns = await FB.listCampaigns();
       if (state.view === 'library') renderLibrary();
+      else if (state.view === 'creatures') renderCreatures();
+      else if (state.view === 'campaigns') renderCampaigns();
     });
     updateSyncBadge();
 
@@ -4580,6 +5459,19 @@
       list = samples;
     }
     state.characters = list;
+    state.customCreatures = await FB.listCustomCreatures();
+    state.campaigns = await FB.listCampaigns();
+    try {
+      const urlCamp = new URLSearchParams(window.location.search).get('camp');
+      if (urlCamp) {
+        const joined = await FB.joinCampaignByCode(urlCamp);
+        if (joined.ok) {
+          state.campaigns = await FB.listCampaigns();
+          state.activeCampaignId = joined.campaign.id;
+          toast(`Ingressou na campanha "${joined.campaign.name}"!`);
+        }
+      }
+    } catch (e) { /* ignore */ }
 
     document.querySelectorAll('.nav-pill').forEach((btn) => {
       btn.onclick = () => {
