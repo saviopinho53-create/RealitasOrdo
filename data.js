@@ -1500,6 +1500,29 @@ window.OP_DATA = {
     { id: 'eco_medo_sah', name: 'Eco do Medo', vd: 120, element: 'medo', source: 'sah', size: 'Médio', pv: 180, def: 26, attacks: 'Toque Gélido +17 (3d6+8 Medo)', abilities: 'Imune a dano comum até que a fonte do trauma seja confrontada.', desc: 'Manifestação residual de pânico coletivo.' },
     { id: 'pesadelo_encarnado_sah', name: 'Pesadelo Encarnado', vd: 280, element: 'medo', source: 'sah', size: 'Grande', pv: 560, def: 38, attacks: 'Garras Oníricas +32 (5d8+18 Medo)', abilities: 'Enigma de Medo, Aura de Terror (PD/SAN -2d6).', desc: 'Criatura de horror puro que se alimenta de desespero.' },
     { id: 'sobrevivente_hostil_sah', name: 'Sobrevivente Hostil', vd: 10, element: 'realidade', source: 'sah', size: 'Médio', pv: 16, def: 13, attacks: 'Pé de Cabra +4 (1d6+2) ou Estilingue +4 (1d4)', abilities: 'Desesperado (foge se machucado).', desc: 'Civil em pânico disposto a tudo por recursos.' },
+    {
+      id: 'amigo_imaginario_sah',
+      name: 'Amigo Imaginário',
+      vd: 120,
+      element: 'medo',
+      elements: ['medo', 'sangue'],
+      source: 'sah',
+      size: 'Médio',
+      move: '12m',
+      pv: 180,
+      def: 26,
+      attrs: { agi: 3, for: 3, int: 2, pre: 4, vig: 2 },
+      presenca: 'DT 22 (4d6 mental)',
+      resistances: 'RD 10 · Imune a Medo enquanto invisível aos demais',
+      attacks: 'Garras Ilusórias +18 (2d8+10 Sangue) · Sussurro Infantil +18 (3d6 mental)',
+      abilities: 'Visível Apenas ao Alvo, Brincadeira Mortal, Enigma de Medo.',
+      abilityDetails: [
+        { name: 'Visível Apenas ao Alvo', desc: 'Manifesta-se apenas para sua vítima escolhida; outros personagens não conseguem vê-lo claramente (camuflagem total) até que ele ataque ou o Enigma seja confrontado.' },
+        { name: 'Brincadeira Mortal', desc: 'Atrai o alvo para longe do grupo; se o alvo estiver sozinho, sofre -1d20 em testes de Vontade contra o Amigo Imaginário.' },
+        { name: 'Enigma de Medo', desc: 'Descobrir e confrontar o trauma ou o vínculo de solidão que o criou anula sua invisibilidade seletiva e reduz sua RD.' }
+      ],
+      desc: 'Entidade nascida da solidão infantil que protege e devora sua vítima escolhida.'
+    },
 
     // --- ARQUIVOS SECRETOS #01 ---
     { id: 'transtornado_as1', name: 'Transtornado', vd: 60, element: 'sangue', source: 'as1', size: 'Médio', pv: 105, def: 21, attacks: 'Marreta +12 (2d10+6 + 1d6 Sangue)', abilities: 'Fúria Masoquista (+2 dano se ferido).', desc: 'Cultista marcado por rituais de Sangue e dor extrema.' },
@@ -1693,4 +1716,454 @@ window.OP_DATA = {
       }
     }
   }
+})();
+
+// ============================================================================
+// ARQUIVOS SECRETOS #06 & #07 + CONDIÇÕES DO LIVRO BASE
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D) return;
+
+  // 1. Condições do Livro Base (OPRPG, p. 310-311)
+  D.CONDICOES = [
+    { id: 'abalado', name: 'Abalado', cat: 'Medo', desc: 'Sofre –1d20 em testes. Se ficar abalado novamente, em vez disso fica apavorado.' },
+    { id: 'agarrado', name: 'Agarrado', cat: 'Movimento', desc: 'Fica desprevenido e imóvel, sofre –1d20 em ataques e só ataca com armas leves.' },
+    { id: 'alquebrado', name: 'Alquebrado', cat: 'Mental', desc: 'O custo em PE de suas habilidades e rituais aumenta em +1.' },
+    { id: 'apavorado', name: 'Apavorado', cat: 'Medo', desc: 'Sofre –2d20 em testes de perícia e deve fugir da fonte do medo da maneira mais rápida.' },
+    { id: 'asfixiado', name: 'Asfixiado', cat: 'Físico', desc: 'Não consegue respirar. Prende o fôlego por VIG rodadas; depois perde 1d6 PV/rodada.' },
+    { id: 'atordoado', name: 'Atordoado', cat: 'Paralisia', desc: 'Fica desprevenido e não pode fazer ações.' },
+    { id: 'caido', name: 'Caído', cat: 'Movimento', desc: 'Deslocamento reduzido a 1,5m; –2d20 em ataques CaC; +5 Defesa à distância, –5 Defesa CaC.' },
+    { id: 'cego', name: 'Cego', cat: 'Sentidos', desc: 'Desprevenido e lento; não faz testes de Percepção de visão; –2d20 em AGI/FOR; camuflagem total para todos.' },
+    { id: 'confuso', name: 'Confuso', cat: 'Mental', desc: 'Comporta-se aleatoriamente no turno (1d6: 1-2 move aleatório, 3-4 não age, 5-6 ataca ser mais próximo).' },
+    { id: 'debilitado', name: 'Debilitado', cat: 'Físico', desc: 'Sofre –2d20 em testes de AGI, FOR e VIG. Se ficar debilitado novamente, fica inconsciente.' },
+    { id: 'desprevenido', name: 'Desprevenido', cat: 'Sentidos', desc: 'Sofre –5 na Defesa e –1d20 em Reflexos.' },
+    { id: 'doente', name: 'Doente', cat: 'Físico', desc: 'Sob efeito de uma doença.' },
+    { id: 'em_chamas', name: 'Em Chamas', cat: 'Dano', desc: 'Sofre 1d6 pontos de dano de fogo no início de seus turnos (ação padrão apaga).' },
+    { id: 'enjoado', name: 'Enjoado', cat: 'Físico', desc: 'Só pode realizar uma ação padrão ou de movimento por rodada (não ambas).' },
+    { id: 'enredado', name: 'Enredado', cat: 'Movimento', desc: 'Fica lento, vulnerável e sofre –1d20 em ataques.' },
+    { id: 'envenenado', name: 'Envenenado', cat: 'Físico', desc: 'Sofre efeito do veneno específico (dano contínuo ou penalidades).' },
+    { id: 'esmorecido', name: 'Esmorecido', cat: 'Mental', desc: 'Sofre –2d20 em testes de INT e PRE.' },
+    { id: 'exausto', name: 'Exausto', cat: 'Fadiga', desc: 'Fica debilitado, lento e vulnerável. Se ficar exausto novamente, fica inconsciente.' },
+    { id: 'fascinado', name: 'Fascinado', cat: 'Mental', desc: 'Com atenção presa em algo; sofre –2d20 em Percepção e não pode agir (exceto observar).' },
+    { id: 'fatigado', name: 'Fatigado', cat: 'Fadiga', desc: 'Fica fraco e vulnerável. Se ficar fatigado novamente, em vez disso fica exausto.' },
+    { id: 'fraco', name: 'Fraco', cat: 'Físico', desc: 'Sofre –1d20 em testes de AGI, FOR e VIG. Se ficar fraco novamente, fica debilitado.' },
+    { id: 'frustrado', name: 'Frustrado', cat: 'Mental', desc: 'Sofre –1d20 em testes de INT e PRE. Se ficar frustrado novamente, fica esmorecido.' },
+    { id: 'imovel', name: 'Imóvel', cat: 'Paralisia', desc: 'Todas as formas de deslocamento são reduzidas a 0m.' },
+    { id: 'inconsciente', name: 'Inconsciente', cat: 'Paralisia', desc: 'Fica indefeso e não pode fazer ações (nem reações).' },
+    { id: 'indefeso', name: 'Indefeso', cat: 'Defesa', desc: 'Considerado desprevenido, sofre –10 na Defesa, falha em Reflexos e sofre golpes de misericórdia.' },
+    { id: 'lento', name: 'Lento', cat: 'Movimento', desc: 'Todas as formas de deslocamento são reduzidas à metade e não pode correr ou investir.' },
+    { id: 'ofuscado', name: 'Ofuscado', cat: 'Sentidos', desc: 'Sofre –1d20 em testes de ataque e de Percepção.' },
+    { id: 'paralisado', name: 'Paralisado', cat: 'Paralisia', desc: 'Fica imóvel e indefeso e só pode realizar ações puramente mentais.' },
+    { id: 'pasmo', name: 'Pasmo', cat: 'Mental', desc: 'Não pode fazer ações.' },
+    { id: 'petrificado', name: 'Petrificado', cat: 'Paralisia', desc: 'Fica inconsciente e recebe RD 10.' },
+    { id: 'sangrando', name: 'Sangrando', cat: 'Dano', desc: 'No início do turno, testa Vigor/Fortitude DT 20 ou perde 1d6 PV (passar estanca).' },
+    { id: 'surdo', name: 'Surdo', cat: 'Sentidos', desc: 'Não faz testes de Percepção para ouvir e sofre –2d20 em Iniciativa; rituais exigem concentração.' },
+    { id: 'surpreendido', name: 'Surpreendido', cat: 'Sentidos', desc: 'Fica desprevenido e não pode agir na primeira rodada do combate.' },
+    { id: 'tremulo', name: 'Trêmulo', cat: 'Medo', desc: 'Sofre –1d20 em testes de Pontaria e perícias que exijam firmeza (AS#03).' },
+    { id: 'vulneravel', name: 'Vulnerável', cat: 'Defesa', desc: 'Sofre –2 na Defesa.' }
+  ];
+
+  // 2. Origens AS#06 & AS#07
+  D.ORIGENS.push(
+    {
+      id: 'cientista_ex_panacea',
+      name: 'Cientista Ex-Panacea (AS#06)',
+      skills: ['atualidades', 'ciencias'],
+      power: 'Existe uma Explicação',
+      desc: 'Quando faz um teste de Ocultismo, pode gastar 2 PE para usar Ciências no lugar dessa perícia.'
+    },
+    {
+      id: 'seguranca_ex_panacea',
+      name: 'Segurança Ex-Panacea (AS#06)',
+      skills: ['luta', 'pontaria'],
+      power: 'Técnicas de Contenção',
+      desc: 'Quando faz uma manobra de combate, pode gastar 2 PE para receber +5 no teste de manobra.'
+    },
+    {
+      id: 'cobaia_sobrevivente',
+      name: 'Cobaia Sobrevivente (AS#06)',
+      skills: ['fortitude', 'vontade'],
+      power: 'Forças para Enfrentar',
+      desc: 'Em cena ligada ao seu trauma fica abalado, mas pode gastar 2 PE para ganhar imunidade a efeitos de medo até o fim da cena.'
+    },
+    {
+      id: 'exorcizado',
+      name: 'Exorcizado (AS#07)',
+      skills: ['fortitude', 'ocultismo'],
+      power: 'O Que Restou',
+      desc: 'Escolha um elemento (exceto Medo): recebe RD 10 contra ele, mas perde 3 SAN na 1ª vez que entrar em contato com o elemento na cena.'
+    },
+    {
+      id: 'sensitivo_rebelde',
+      name: 'Sensitivo Rebelde (AS#07)',
+      skills: ['intuicao', 'vontade'],
+      power: 'Sussurros e Vultos',
+      desc: 'Ao fazer teste de Diplomacia, Enganação, Intimidação ou Intuição, pode perder 2 SAN para receber +5 nesse teste.'
+    }
+  );
+
+  // 3. Trilhas AS#07: Monstruoso (Especialista) e Monstruoso (Ocultista)
+  D.CLASSES.especialista.tracks.push({
+    id: 'monstruoso_es',
+    name: 'Monstruoso (AS#07)',
+    abilities: {
+      '10': { name: 'Ser Experimentado', desc: 'Treinado/+2 em Ocultismo; –2 em Dip/Eng/Int. Escolha Sangue (Grande, soma FOR em testes de FOR e usa FOR p/ PE), Morte (2d6 PV temp, +1 ação/cena, soma VIG e usa VIG p/ PE), Conhecimento (2 perícias treinadas, soma INT e usa INT p/ PE) ou Energia (saque livre, +6m desl, soma AGI e usa AGI p/ PE).' },
+      '40': { name: 'Ser Testado', desc: '–5 Dip/Eng/Int; recupera 2d8+2 PV no experimento diário e pode sacrificar atributos secundários para bônus massivos do elemento escolhido.' },
+      '65': { name: 'Ser Expurgado', desc: '–1 PRE permanente; substitui um braço por membro paranormal do elemento (+1 no atributo do elemento e poderes de braço).' },
+      '99': { name: 'Ser Apavorante', desc: '–1 PRE permanente (–10 Dip/Eng/Int); +1 no atributo do elemento, aprende ritual de 4º círculo e forma monstruosa plena.' }
+    }
+  });
+
+  D.CLASSES.ocultista.tracks.push({
+    id: 'monstruoso_oc',
+    name: 'Monstruoso (AS#07)',
+    abilities: {
+      '10': { name: 'Ser Escarificado', desc: '+2 em Ocultismo; –2 Dip/Eng/Int. Escarificação diária recupera 1d4 PE; usa FOR (Sangue), VIG (Morte), INT (Conhecimento) ou AGI (Energia) para PE e DT de rituais e recebe +1 nesse atributo.' },
+      '40': { name: 'Ser Perfurado', desc: '–5 Dip/Eng/Int; escarificação recupera 1d6 PE. Recebe Tatuagem Ritualística aplicada a todos rituais do elemento marcados na pele e +5 em concentração.' },
+      '65': { name: 'Ser Rasgado', desc: '–1 PRE permanente; escarificação recupera 1d8 PE, DT +2 nos rituais marcados e efeitos avançados do elemento.' },
+      '99': { name: 'Ser Mutilado', desc: '–1 PRE permanente (–10 Dip/Eng/Int); +1 no atributo do elemento, conjura rituais marcados sem fala, gestos ou componentes.' }
+    }
+  });
+
+  // 4. Poderes de Classe AS#06
+  D.CLASSES.combatente.powers.push(
+    { id: 'analise_combativa', name: 'Análise Combativa (AS#06)', req: 'Treinado em Luta ou Pontaria', desc: 'Gaste 2 PE para usar Luta ou Pontaria ao investigar ações violentas.' },
+    { id: 'especialista_protecao_leve', name: 'Especialista em Proteção Leve (AS#06)', req: null, desc: 'Se estiver usando proteção leve, recebe +2 na Defesa e em Reflexos.' }
+  );
+
+  D.CLASSES.especialista.powers.push(
+    { id: 'doutor_emergencias', name: 'Doutor em Emergências (AS#06)', req: 'Especialista em Emergências', desc: 'Cicatrizantes/medicamentos aplicados curam/dão +1d8 PV; +5 em Medicina para tratamento (+10 Fortitude).' },
+    { id: 'farmaceutico_campo', name: 'Farmacêutico de Campo (AS#06)', req: 'Medicina e Profissão', desc: 'Em interlúdio, gasta kit e 2 PE (+2/cat) para fabricar cicatrizantes ou medicamentos.' },
+    { id: 'medico_salvacao', name: 'Médico da Salvação (AS#06)', req: 'Paramédico', desc: 'Dados de Paramédico sobem para d12; gaste 3 PE 1x/rodada para usar como movimento.' },
+    { id: 'resgatar_da_morte', name: 'Resgatar da Morte (AS#06)', req: 'Paramédico, Equipe de Trauma, Resgate', desc: 'Gaste 2 PE para obter sucesso automático em primeiros socorros (1x/cena por ser).' },
+    { id: 'veterano_equipe_trauma', name: 'Veterano da Equipe de Trauma (AS#06)', req: 'Paramédico, Equipe de Trauma', desc: 'Remove até 3 condições negativas (exceto morrendo) ao usar Equipe de Trauma.' }
+  );
+
+  D.CLASSES.ocultista.powers.push(
+    { id: 'dominador_elemento', name: 'Dominador de Elemento (AS#06)', req: 'Especialista em Elemento, NEX 30%', desc: 'Muda o tipo de dano de rituais do elemento oprimido para o seu elemento escolhido.' },
+    { id: 'grao_mestre_elemento', name: 'Grão-Mestre em Elemento (AS#06)', req: 'Mestre em Elemento, NEX 60%', desc: 'Gaste 1 PE ao conjurar ritual do elemento para conceder bônus a 1 aliado ou impor condição (ignora imunidade) a 1 inimigo.' }
+  );
+
+  // 5. Poderes Gerais & Paranormais AS#06
+  D.GENERAL_POWERS.push(
+    { id: 'adaptacao_climatica', name: 'Adaptação Climática (AS#06)', req: 'Vig 2', desc: 'Recebe +2 em Fortitude e não sofre dano por clima muito quente/frio ou extremo.' },
+    { id: 'especialista_armas_improvisadas', name: 'Especialista em Armas Improvisadas (AS#06)', req: 'For 2 ou Agi 2, Luta', desc: 'Sem penalidade com armas improvisadas e causa +1 dado de dano do mesmo tipo.' },
+    { id: 'muito_sorrateiro', name: 'Muito Sorrateiro (AS#06)', req: 'Sorrateiro', desc: 'Reduz visibilidade inicial em 1d4 em cenas de furtividade e recebe +3 em Furtividade.' }
+  );
+
+  D.PARANORMAL_POWERS.push(
+    { id: 'escudo_espiral_temporal', name: 'Escudo Espiral Temporal (AS#06)', element: 'morte', req: 'Morte 1', repeatable: false, desc: '1x/rodada, reação + 2 PE: RD 20 contra munição (vira cinzas) ou RD 10 contra arma CaC (envelhece arma).', affinity: 'Pode usar mais de uma vez por rodada.' },
+    { id: 'grilhoes_de_lodo', name: 'Grilhões de Lodo (AS#06)', element: 'morte', req: null, repeatable: false, desc: '2 PE: cria área de 9m de raio até fim da cena; seres na área sofrem 3d6 Morte e ficam lentos (Fort evita condição).', affinity: 'Dano sobe para 6d6 e condição muda para enredado.' },
+    { id: 'salto_de_dados', name: 'Salto de Dados (AS#06)', element: 'energia', req: 'Energia 2', repeatable: false, desc: '2 PE marca símbolo (1 dia); reação + 3 PE restaura PV/PE/condições para o estado da marca, mas perde memória (frustrado).', affinity: 'Duração da marca muda para 1 ano.' }
+  );
+
+  // 6. Rituais AS#06 & AS#07
+  D.RITUAIS.push(
+    { id: 'hesitacao_forcada', name: 'Hesitação Forçada (AS#06)', circle: 1, element: 'conhecimento', exec: 'Padrão', range: 'Curto', target: '1 pessoa', duration: 'Sustentada', res: 'Vontade parcial', desc: 'Sangue/Conhecimento: alvo testa Vontade no início do turno ou rerrola o maior dado de qualquer teste (2 sucessos seguidos encerra).', discente: '+2 PE: alvo 1 ser; sem ações hostis contra o conjurador. Requer 2º círculo.', verdadeiro: '+5 PE: alvo rerrola menor dado e protege aliados adjacentes como reação. Requer 3º círculo e afinidade.' },
+    { id: 'vampirismo', name: 'Vampirismo (AS#07)', circle: 2, element: 'sangue', exec: 'Completa', range: 'Toque', target: '1 pessoa', duration: '1 dia', res: 'Nenhuma', desc: 'Transforma corpo vivo/morto em banquete paranormal: consumir vasos dá +2 ataque (Visão), ritual 1º círc. (Audição), cura 3d8+3 PV (Paladar), +5 rastrear (Olfato) ou treina perícia (Tato).', discente: '+7 PE: bônus dobram (+5 atk, 6d8+6 PV, veterano). Requer 3º círculo.', verdadeiro: '+12 PE: +10 atk, 9d8+9 PV, expert. Requer 4º círculo e afinidade.' }
+  );
+
+  // 7. Itens, Mods e Maldições AS#06 & AS#07
+  D.ITEMS_CATALOG.push(
+    { id: 'anel_invertido', name: 'Anel Invertido (AS#06)', type: 'especial_amaldicoado', cat: 2, spaces: 0.5, desc: 'Morte. Reação + 2 PE concede RD 4d10 contra dano causado por um nidere.' },
+    { id: 'aplicador_adrenalina', name: 'Aplicador de Adrenalina (AS#06)', type: 'operacional', cat: 1, spaces: 1, desc: 'Medicamento: ação padrão dá 2d8+2 PV temp., +3m desl. e +2 em FOR/AGI/VIG na cena (depois fatigado).' },
+    { id: 'lanca_nitrogenio', name: 'Lança-nitrogênio (AS#06)', type: 'arma', subtype: 'arma_fogo', prof: 'pesada', cat: 3, spaces: 2, dmg: '6d6', crit: '20/x2', range: 'Curto', dmgType: 'Frio', desc: 'Linha 1,5m x curto: 6d6 frio e deixa enredado no gelo. Usa combustível.' },
+    { id: 'carranca_cacadora', name: 'Carranca Caçadora (AS#07)', type: 'paranormal', cat: 1, spaces: 2, desc: 'Guia pelo caminho mais perigoso até a criatura ligada ao material colocado em sua boca (10 min).' },
+    { id: 'cajado_cruz_sangue', name: 'Cajado da Cruz de Sangue (AS#07)', type: 'arma', subtype: 'arma_cac', prof: 'simples', cat: 3, spaces: 2, dmg: '1d12', crit: '20/x2', range: 'Corpo a corpo', dmgType: 'Corte', agile: true, desc: 'Sangue. Ágil (funciona com Combater com 2 Armas). Ocultista de Sangue: -1 PE, +1 DT e +1 dado em rituais/poderes de Sangue.' },
+    { id: 'pe_de_coelho', name: 'Pé de Coelho (AS#07)', type: 'acessorio', cat: 1, spaces: 1, desc: 'Paranormal (vestimenta): movimento concede +1d4 em todos os testes na cena (ímpar no d4 perde 1d4 PV).' },
+    { id: 'sal_dourado', name: 'Sal Dourado (AS#07)', type: 'paranormal', cat: 1, spaces: 1, desc: 'Linha/círculo repele criaturas de Energia VD <= 80 (Von DT 20 ou fica enjoada e não atravessa).' },
+    { id: 'terco_maculado', name: 'Terço Maculado (AS#07)', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Sangue (vestimenta): +2d10 em testes ligados à súplica herdada; não pode ser removido normalmente (-2d10 PV).' }
+  );
+
+  D.MODIFICACOES.operacional = [
+    { id: 'emulsificante_quimico', name: 'Emulsificante Químico (AS#06)', effect: 'Medicamento: combina o efeito de outro medicamento de categoria <=.' },
+    { id: 'potencializador_quimico', name: 'Potencializador Químico (AS#06)', effect: 'Medicamento: +5 bônus, +2d8 PV/PV temp. ou funciona 2x/cena.' }
+  ];
+  D.MALDICOES.operacional = [
+    { id: 'aceleracao_espiral', name: 'Aceleração Espiral', element: 'morte', effect: 'Medicamento: 3 PE concede 1 ação padrão extra (Fort DT 20 ou perde 2d8 PV).' },
+    { id: 'esforco_espiral', name: 'Esforço Espiral', element: 'morte', effect: 'Medicamento: recupera 1d8+1 PE (Fort DT 20 ou envelhece 1 ano e fica frustrado).' }
+  ];
+
+  // 8. Fontes e Ameaças AS#06 & AS#07
+  D.CREATURE_SOURCES.splice(7, 0,
+    { id: 'as6', name: 'Arquivos Secretos #06' },
+    { id: 'as7', name: 'Arquivos Secretos #07' }
+  );
+
+  D.CREATURES.push(
+    // AS#06
+    { id: 'alice_cruzes_as6', name: 'Alice Cruzes', vd: 40, element: 'realidade', elements: ['realidade'], source: 'as6', size: 'Médio', move: '9m', pv: 30, def: 18, attrs: { agi: 2, for: 1, int: 4, pre: 2, vig: 1 }, presenca: 'Nenhuma', resistances: 'Acompanhada por 2 seguranças', attacks: 'Pistola +5 (1d12+5 bal.)', abilityDetails: [
+      { name: 'Coordenar Equipe', desc: 'Ação de movimento: aliado em alcance curto recebe +5 no próximo teste.' },
+      { name: 'Recursos Humanos', desc: 'Ação padrão: detona implante em um segurança aliado (6d6 perfuração em 6m, Ref DT 15 reduz).' },
+      { name: 'Reencontro', desc: 'Reação ao chegar a 0 PV: detona explosivo pessoal (8d6 perfuração em 6m).' }
+    ], desc: 'CEO de Operações da Panacea Industries na América Latina e Europa.' },
+    { id: 'ketan_arjuna_as6', name: 'Ketan Arjuna', vd: 100, element: 'realidade', elements: ['realidade'], source: 'as6', size: 'Médio', move: '9m', pv: 90, def: 20, attrs: { agi: 4, for: 3, int: 2, pre: 2, vig: 1 }, presenca: 'Nenhuma', resistances: 'Prótese Robótica (Def 25, RD 5, 45 PV)', attacks: 'Revólver +10 (3d6+10), Punho de Aço +10 (2d10+10 + 2d4 eletric.)', abilityDetails: [
+      { name: 'Armado e Preparado', desc: 'Tem 1 ação padrão adicional por rodada e causa +1 dado de dano extra com armas.' },
+      { name: 'Atirar e Fatiar', desc: 'Reação: se acertar CaC após disparo na rodada, causa +1 dado extra.' },
+      { name: 'Defesa Improvisada', desc: '1x/rodada usa a prótese para absorver todo o dano de um ataque.' }
+    ], desc: 'Chefe de segurança da sede Durgā da Panacea.' },
+    { id: 'laila_verdante_as6', name: 'Laila Verdante', vd: 80, element: 'realidade', elements: ['realidade', 'conhecimento'], source: 'as6', size: 'Médio', move: '9m', pv: 70, def: 19, attrs: { agi: 2, for: 1, int: 3, pre: 4, vig: 1 }, presenca: 'Rituais DT 22', resistances: 'Padrão', attacks: 'Arremesso de Agulha +10 (1d4+5 perf.)', abilityDetails: [
+      { name: 'Arruinar Mentes', desc: 'Alvos sob condições mentais têm vulnerabilidade ao dano de Conhecimento dos rituais dela.' },
+      { name: 'Sedar', desc: 'Agulhas deixam o alvo esmorecido (Fort DT 22 muda para frustrado).' },
+      { name: 'Rituais', desc: 'Conjura Aurora da Verdade, Enfeitiçar, Invadir Mente e Hesitação Forçada.' }
+    ], desc: 'Parapsicóloga Sênior do Instituto de Parapsicologia da Panacea.' },
+    { id: 'dr_neruda_as6', name: 'Dr. Neruda', vd: 20, element: 'realidade', elements: ['realidade'], source: 'as6', size: 'Médio', move: '9m', pv: 15, def: 14, attrs: { agi: 2, for: 0, int: 3, pre: 2, vig: 1 }, presenca: 'Nenhuma', resistances: 'Padrão', attacks: 'Seringa +5 (1d4+5 perf. + veneno)', abilityDetails: [
+      { name: 'Veneno Sádico', desc: 'Em seres machucados, venenos causam +1d4 dano mental que ignora RD.' },
+      { name: 'Dose Experimental', desc: 'Frasco em 6m deixa alvos enjoados e fracos (Fort DT 15 evita).' }
+    ], desc: 'Pesquisador paranormal volátil da Estação Maximón.' },
+    { id: 'cientista_panacea_as6', name: 'Cientista da Panacea', vd: 40, element: 'realidade', elements: ['realidade'], source: 'as6', size: 'Médio', move: '9m', pv: 20, def: 16, attrs: { agi: 2, for: 1, int: 4, pre: 1, vig: 1 }, presenca: 'Nenhuma', resistances: 'Traje Hazmat: RD Químico/Perfuração 10', attacks: 'Injetar Veneno +5', abilityDetails: [
+      { name: 'Seringas com Venenos', desc: 'Injeta venenos letais ao acertar ataque.' },
+      { name: 'Submissão', desc: 'Recebe +5 em testes na presença de um Manda-Chuva da Panacea.' }
+    ], desc: 'Pesquisador antiético equipado com traje hazmat.' },
+    { id: 'manda_chuva_panacea_as6', name: 'Manda-Chuva da Panacea', vd: 120, element: 'realidade', elements: ['realidade'], source: 'as6', size: 'Médio', move: '9m', pv: 120, def: 23, attrs: { agi: 2, for: 1, int: 3, pre: 3, vig: 3 }, presenca: 'Nenhuma', resistances: 'Item amaldiçoado à escolha do mestre', attacks: 'Pistola +10 (2d12+10 bal.)', abilityDetails: [
+      { name: 'Sou Mais Importante', desc: '1x/rodada redireciona efeito negativo para um subalterno em alcance médio.' },
+      { name: 'Chamar Reforços', desc: '1x/cena traz 1d4+1 Seguranças da Panacea.' }
+    ], desc: 'Executivo da Panacea disposto a sacrificar subordinados.' },
+    { id: 'seguranca_panacea_as6', name: 'Segurança da Panacea', vd: 48, element: 'realidade', elements: ['realidade'], source: 'as6', size: 'Médio', move: '9m', pv: 80, def: 21, attrs: { agi: 3, for: 3, int: 1, pre: 2, vig: 2 }, presenca: 'Nenhuma', resistances: 'RD 5 · +5 vs paranormal · Máscara de gás (+10 Fort)', attacks: 'Submetralhadora +10 (3d6+10 bal.)', abilityDetails: [
+      { name: 'Granadas Táticas', desc: 'Porta granadas flashbang, fragmentação, gás lacrimogêneo e incendiária.' },
+      { name: 'Rajadas', desc: '2 ataques com submetralhadora (4d6+10 dano).' }
+    ], desc: 'Paramilitar de contenção da Panacea.' },
+    { id: 'hikikomori_as6', name: 'Hikikomori', vd: 20, element: 'energia', elements: ['energia'], source: 'as6', size: 'Médio', move: '9m', pv: 35, def: 16, attrs: { agi: 2, for: 1, int: 1, pre: 1, vig: 1 }, presenca: 'DT 14 (2d6 mental)', resistances: 'Energia 5 · Vulnerável a Conhecimento', attacks: 'Disparo/Esbarrão Infectado +5 (2d12 eletric.)', abilityDetails: [
+      { name: 'Casulo Voltáico', desc: 'Enquanto não machucado, tem cura acelerada 5 e causa 2d4 Energia a atacantes CaC.' },
+      { name: 'Infecção', desc: 'Transmite o vírus infecticídio (Fort DT 14 evita).' }
+    ], desc: 'Humanoide isolado consumido pelo vírus infecticídio e cabos elétricos.' },
+    { id: 'marca_passo_as6', name: 'Marca-Passo', vd: 80, element: 'energia', elements: ['energia'], source: 'as6', size: 'Médio', move: '9m', pv: 140, def: 23, attrs: { agi: 3, for: 3, int: 1, pre: 2, vig: 2 }, presenca: 'DT 20 (3d8 mental)', resistances: 'RD Balístico/Corte/Perfuração 10, Energia 20 · Vuln. Conhecimento', attacks: 'Golpe Infectado +10 x2 (2d12+5 impacto)', abilityDetails: [
+      { name: 'Trilha Digital', desc: 'Detecta eletrônicos e itens de Energia em alcance extremo (alvos ficam vulneráveis).' },
+      { name: 'Frenesi Eletrônico', desc: 'Reação: avança e explode (4d6+5 Energia em 6m) quando alguém usa Energia perto.' }
+    ], desc: 'Hospedeiro de implantes deformado pelo infecticídio.' },
+    { id: 'estimulo_as6', name: 'Estímulo', vd: 320, element: 'energia', elements: ['energia'], source: 'as6', size: 'Grande', move: '12m', pv: 800, def: 50, attrs: { agi: 5, for: 0, int: 5, pre: 5, vig: 4 }, presenca: 'DT 35 (9d6 mental)', resistances: 'Imune a dano (exceto Conhecimento) e condições', attacks: 'Imergir (10d12 Energia + avança infecticídio)', abilityDetails: [
+      { name: 'Sequestrar Sinal', desc: 'Teleporta-se adjacente a qualquer aparelho eletrônico em alcance médio.' },
+      { name: 'Rodar Simulação', desc: 'Troca o maior atributo do alvo com o menor até o fim da cena.' },
+      { name: 'Sequestro de Atenção', desc: 'Hipnotiza infectados em 30m a caminharem até ele.' }
+    ], desc: 'Manifestação espectral autoconsciente do vírus infecticídio.' },
+    { id: 'ssabaka_as6', name: 'Experimento Ssabáka', vd: 180, element: 'morte', elements: ['morte', 'sangue'], source: 'as6', size: 'Médio', move: '12m', pv: 360, def: 36, attrs: { agi: 3, for: 3, int: 0, pre: 2, vig: 4 }, presenca: 'DT 28 (6d6 mental)', resistances: 'RD 10, Sangue 20 · Imune a efeitos temporais · Vuln. Energia', attacks: 'Mordida +20 (4d12+20) e 2x Garras +20 (4d12+10)', abilityDetails: [
+      { name: 'Mastigar', desc: 'Agarra com a mordida e carrega a vítima consigo.' },
+      { name: 'Sofrimento Duradouro', desc: 'Despeja Lodo no alvo agarrado: cura 3d8+3 PV atuais mas reduz 1d8+1 PV máximos permanentemente!' }
+    ], desc: 'Experimento russo de ossadas amaldiçoadas e carne cruel.' },
+    // AS#07
+    { id: 'raziel_as7', name: 'Raziel', vd: 120, element: 'sangue', elements: ['sangue', 'realidade'], source: 'as7', size: 'Médio', move: '9m', pv: 240, def: 28, attrs: { agi: 4, for: 3, int: 3, pre: 2, vig: 3 }, presenca: 'Nenhuma', resistances: 'RD Balístico/Impacto/Perfuração 10, Sangue 20 · Vuln. Morte', attacks: 'Garras +15 x2 (2d10+10 corte)', abilityDetails: [
+      { name: 'Fúria Sanguinária', desc: 'Ao ficar machucado ou enfurecido, assume a forma de O Verdadeiro Raziel (VD 200).' },
+      { name: 'Abraço Sanguinolento', desc: 'Agarra e morde causando 6d6 Sangue e curando metade.' },
+      { name: 'Fazer Sangrar', desc: '6d6 Sangue em alcance longo e sangramento de 2d6 PV/turno (Fort DT 23).' }
+    ], desc: 'Vampiro aristocrata marcado por monstruosidade ritualística.' },
+    { id: 'verdadeiro_raziel_as7', name: 'O Verdadeiro Raziel', vd: 200, element: 'sangue', elements: ['sangue', 'realidade'], source: 'as7', size: 'Médio', move: '12m', pv: 400, def: 38, attrs: { agi: 4, for: 3, int: 3, pre: 2, vig: 3 }, presenca: 'Nenhuma', resistances: 'RD 10, Sangue 20 · Vuln. Morte', attacks: 'Garras +25 x2 (4d10+20 corte)', abilityDetails: [
+      { name: 'Bote Retalhador', desc: 'Salta sobre alvo em 3m causando 8d10+20 corte + caído e sangrando (Atacar ou Reflexos DT 29 reduz).' },
+      { name: 'Abraço Sanguinolento', desc: 'Mordida em alvo agarrado causa 10d6 Sangue (Fort DT 29).' }
+    ], desc: 'Forma bestial liberada de Raziel em fúria sanguinária.' },
+    { id: 'alvira_as7', name: 'Alvira', vd: 120, element: 'sangue', elements: ['sangue', 'realidade'], source: 'as7', size: 'Médio', move: '9m', pv: 210, def: 26, attrs: { agi: 3, for: 1, int: 2, pre: 4, vig: 2 }, presenca: 'Sussurro Horripilante DT 23 (4d6 mental)', resistances: 'RD 10, Sangue 20 · Vuln. Morte', attacks: 'Cruz de Sangue +15 x2 (2d12+10 corte)', abilityDetails: [
+      { name: 'Madre Superior', desc: 'Aliados adjacentes podem sugar seu sangue (ela sofre 3d8+3 e o aliado cura o mesmo).' },
+      { name: 'Titereira de Sangue', desc: 'Controla ações de quem bebeu ou foi curado pelo sangue dela (Fort DT 23).' },
+      { name: 'Ritual Vampirismo', desc: 'Conjura Vampirismo sem gastar PE.' }
+    ], desc: 'Freira vampírica devota do Sangue Divino.' },
+    { id: 'sabara_as7', name: 'Sabara', vd: 100, element: 'sangue', elements: ['sangue', 'realidade'], source: 'as7', size: 'Médio', move: '9m', pv: 200, def: 25, attrs: { agi: 3, for: 3, int: 2, pre: 2, vig: 2 }, presenca: 'Nenhuma', resistances: 'RD 10, Sangue 20 · Vuln. Morte', attacks: 'Espada e Adaga +15 x2 (2d6+10 + 2d4 Sangue)', abilityDetails: [
+      { name: 'Ripostar e Revidar', desc: 'Reação: apara ataque CaC com teste oposto e contra-ataca.' },
+      { name: 'Golpe Derrubante', desc: 'Derruba e mantém a lâmina no peito, reagindo se a vítima tentar levantar.' }
+    ], desc: 'Duelista vampírica ágil armada com espada e adaga.' },
+    { id: 'velisar_as7', name: 'Velisar', vd: 100, element: 'sangue', elements: ['sangue', 'realidade'], source: 'as7', size: 'Médio', move: '9m', pv: 180, def: 25, attrs: { agi: 2, for: 1, int: 4, pre: 3, vig: 2 }, presenca: 'Nenhuma', resistances: 'RD 10, Sangue 20 · Vuln. Morte', attacks: 'Garras +15 x2 (2d10+10 corte)', abilityDetails: [
+      { name: 'Armadilha Sanguinária', desc: 'Cria Caixão de Sangue (teleporta vítima), Explosão de Carne (6d6) ou Gás Paralisante.' },
+      { name: 'Velisar Sabe', desc: 'Percebe auras paranormais e invisíveis em alcance médio e armadilhas em 18m.' }
+    ], desc: 'Cientista e torturador vampírico criador de Zéfero.' },
+    { id: 'zefero_as7', name: 'Zéfero', vd: 80, element: 'sangue', elements: ['sangue', 'realidade'], source: 'as7', size: 'Médio', move: '12m', pv: 140, def: 23, attrs: { agi: 2, for: 3, int: 0, pre: 2, vig: 3 }, presenca: 'Nenhuma', resistances: 'RD 5, Sangue 10 · Vuln. Morte', attacks: 'Garras +10 x2 (1d10+10), Mordida +10 (3d12+20 Sangue)', abilityDetails: [
+      { name: 'Demônio de Coleira', desc: 'Obedece a Velisar; se Velisar morrer, pode ser domesticado (Adestramento DT 20).' },
+      { name: 'Dilacerar', desc: 'Acertar duas garras no mesmo alvo causa +1d10 corte.' }
+    ], desc: 'Experimento ágil e voraz mantido na coleira por Velisar.' },
+    { id: 'incinerado_as7', name: 'Incinerado', vd: 60, element: 'energia', elements: ['energia', 'sangue'], source: 'as7', size: 'Médio', move: '9m', pv: 100, def: 21, attrs: { agi: 3, for: 3, int: 0, pre: 0, vig: 2 }, presenca: 'DT 19 (3d6 mental)', resistances: 'Imune a Fogo · RD 5, Sangue 10, Energia 20 · Vuln. Conhecimento', attacks: 'Disparo de Labaredas +10 x2 (2d8+5 fogo + chamas)', abilityDetails: [
+      { name: 'Combustão Caótica', desc: 'Perde 10 PV/turno; quando machucado, ganha 2 ações padrões por turno.' },
+      { name: 'Instabilidade Ígnea', desc: 'Ao chegar a 0 PV, explode em raio de 6m causando 5d10 (Energia/mental) e chamas (Ref DT 19).' }
+    ], desc: 'Cadáver em combustão perpétua pelo caos da Energia e dor do Sangue.' },
+    { id: 'strzyga_as7', name: 'Strzyga', vd: 120, element: 'sangue', elements: ['sangue', 'morte'], source: 'as7', size: 'Médio', move: '9m (Voo 12m)', pv: 240, def: 28, attrs: { agi: 3, for: 2, int: 3, pre: 4, vig: 2 }, presenca: 'DT 23 (4d6 mental)', resistances: 'RD 10, Químico e Sangue 20 · Vuln. Fogo e Morte', attacks: 'Mordida e Garras +15 x2 (4d10+10 corte)', abilityDetails: [
+      { name: 'Dois Corações', desc: 'Se matar alguém e não for queimada em 1d4+3 dias, outra Strzyga nasce na sepultura mais próxima.' },
+      { name: 'Quebra-Ossos', desc: 'Agarra em voo e solta o alvo de grande altura (+4d6 dano extra de queda).' },
+      { name: 'Imitar Voz', desc: 'Imita voz de vítimas devoradas causando 4d6 mental (Von DT 23).' }
+    ], desc: 'Ave monstruosa nascida de pessoas de dois corações.' },
+    { id: 'apostata_as7', name: 'Apóstata', vd: 80, element: 'conhecimento', elements: ['conhecimento', 'morte', 'medo'], source: 'as7', size: 'Médio', move: '0m (9m exposta)', pv: 111, def: 22, attrs: { agi: 2, for: 2, int: 3, pre: 4, vig: 2 }, presenca: 'DT 20–40 (3d8–9d6 mental)', resistances: 'Imune a dano e condições atrás da parede · Vuln. Sangue', attacks: 'Flagellum +10 (6d10 mental)', abilityDetails: [
+      { name: 'Mentem Corrumpere', desc: 'Infecta mentes com uma fé esquecida em 4 estágios (Vontade diária DT 20+dias).' },
+      { name: 'Murus Idolorum', desc: 'Atravessar sua parede de ídolos causa 20d12 Conhecimento (0 PV = inexistido).' },
+      { name: 'Ritos & Enigma de Medo', desc: 'Escala de VD 80 até VD 320 (PV 777, Def 55) conforme seus 3 Ritos são concluídos; interromper um rito a expõe por 3 rodadas.' }
+    ], desc: 'Entidade oculta atrás de uma parede de ídolos esquecidos (VD 80–320).' }
+  );
+
+  // =========================================================================
+  // ARQUIVOS SECRETOS #09 — A HISTÓRIA DOS HELL HUNTERS E SEUS DESAFIOS
+  // =========================================================================
+
+  // 1. Origens AS#09
+  D.ORIGENS.push(
+    {
+      id: 'treinado_hell_hunters',
+      name: 'Treinado pela Hell Hunters (AS#09)',
+      skills: [],
+      power: 'Resistência do Treinamento',
+      desc: 'Escolha entre Luta e Fortitude (+2 PV no NEX 5% e +1 PV a cada 10% de NEX) ou Pontaria e Reflexos (+1 PE no NEX 5% e +1 PE a cada 10% de NEX).'
+    },
+    {
+      id: 'veterano_conflito_armado',
+      name: 'Veterano de Conflito Armado (AS#09)',
+      skills: ['luta', 'pontaria'],
+      power: 'Full Metal Jacket',
+      desc: 'Quando faz um teste de Luta ou Pontaria com alguma penalidade, pode gastar 2 PE para ignorar a penalidade nesse teste.'
+    }
+  );
+
+  // 2. Trilhas AS#09
+  D.CLASSES.combatente.tracks.push({
+    id: 'incursor',
+    name: 'Incursor (AS#09)',
+    abilities: {
+      '10': { name: 'CQB', desc: 'Recebe treinamento em Pontaria (ou Luta, se já treinado; ou +2 em ambas). Pode gastar 1 PE para anular -5 em Pontaria contra alvo em combate corpo a corpo.' },
+      '40': { name: 'Entrada Explosiva', desc: '+5 em testes para implantar/utilizar explosivos. Pode gastar 1 PE para implantar mina ou carga de arrombamento como ação de movimento.' },
+      '65': { name: 'Proteger Reféns', desc: 'A até 3m de um refém protegido, gaste 2 PE (reação) para se tornar o alvo de efeito negativo; se for dano, +2 PE reduz à metade (até 3 reféns/rodada).' },
+      '99': { name: 'Alvo-prioritário', desc: 'Sabe o VD de inimigos na linha de visão. Gaste 5 PE para marcar alvo-prioritário: VD 200 ou menos cai a 0 PV com qualquer dano; VD 201+ concede +5 na margem de ameaça.' }
+    }
+  });
+
+  D.CLASSES.especialista.tracks.push({
+    id: 'piloto_de_drone',
+    name: 'Piloto de Drone (AS#09)',
+    abilities: {
+      '10': { name: 'Companheiro Drone', desc: 'Recebe um drone de combate tático como aliado. Se quebrar, 1 ação de interlúdio conserta (com peças) ou 2 ações adquire um novo.' },
+      '40': { name: 'Protetor dos Drones', desc: 'Aplica 1 modificação no drone sem contar limite de categoria. Gaste 3 PE para evitar efeito negativo no drone.' },
+      '65': { name: 'Ás dos Drones', desc: 'Aplica +2 modificações no drone (total 3) sem contar categoria. Gaste 3 PE para tentar novamente uma falha em teste do drone (1x/teste).' },
+      '99': { name: 'Mestre dos Drones', desc: 'Aplica +3 modificações no drone (total 6) ou recebe um 2º drone com 3 modificações. Custo para evitar efeito negativo cai para 1 PE.' }
+    }
+  });
+
+  // 3. Poderes de Combatente AS#09
+  D.CLASSES.combatente.powers.push(
+    { id: 'municiador_ambulante', name: 'Municiador Ambulante (AS#09)', req: 'Int 2', desc: 'Nova ação de interlúdio (municiar): prepara 1d6 pacotes de munição por ponto de INT que não ocupam espaço.' },
+    { id: 'ripostar_ousado', name: 'Ripostar Ousado (AS#09)', req: 'Agi 2, treinado em Luta', desc: 'Ao ser alvo CaC, antes de saber se acertou, gaste reação especial de defesa e 2 PE para contra-atacar: +5 Defesa contra o ataque e +5 no ataque se o inimigo errar.' },
+    { id: 'tatica_de_abordagem', name: 'Tática de Abordagem (AS#09)', req: 'Int 1, veterano em Tática', desc: 'Ação de interlúdio (1x/cena): teste de Tática DT 10 gera 1 dado de tática (d6) +1 por 5 pontos acima para dar +1d6 em testes, dano ou cura contra a ameaça planejada.' },
+    { id: 'tiro_intuitivo', name: 'Tiro Intuitivo (AS#09)', req: 'Veterano em Pontaria', desc: 'Ao atacar à distância sem mirar, gaste 2 PE para receber +2 na margem de ameaça.' }
+  );
+
+  // 4. Itens AS#09
+  D.ITEMS_CATALOG.push(
+    { id: 'ariete_portatil', name: 'Aríete Portátil (AS#09)', type: 'operacional', subtype: 'operacional', cat: 1, spaces: 2, desc: 'Duas mãos. Concede +10 em testes para arrombar portas, fechaduras e barricadas.' },
+    { id: 'boroscopio_articulado', name: 'Boroscópio Articulado (AS#09)', type: 'operacional', subtype: 'operacional', cat: 1, spaces: 1, desc: 'Duas mãos. Cabo flexível de 3m com câmera e visão no escuro; permite Investigação e Percepção através de frestas.' },
+    { id: 'capacete_tatico', name: 'Capacete Tático (AS#09)', type: 'protecao', subtype: 'pesada', cat: 2, spaces: 1, desc: 'Proteção pesada (vestida). 25% de chance (1 em 1d4) de ignorar dano adicional de acerto crítico ou ataque furtivo.' },
+    { id: 'dmr', name: 'Designated Marksman Rifle (DMR) (AS#09)', type: 'arma', subtype: 'arma_fogo_longa', prof: 'tatica', cat: 3, spaces: 3, dmg: '2d10', crit: '19/x3', range: 'Médio', dmgType: 'Balístico', desc: 'Arma de fogo tática, duas mãos, usa balas longas. Permite Ataque Furtivo até alcance médio; veterano em Pontaria que mirar recebe +5 na margem de ameaça.' },
+    { id: 'drone_combate_tatico', name: 'Drone de Combate Tático (AS#09)', type: 'operacional', subtype: 'operacional', cat: 3, spaces: 2, desc: 'Duas mãos. Aliado drone (desl. 6m / voo 12m, alcance 5km) com câmera. Escolha: Atirador (+1d20 ataque; 2 PE +2d8 dano), Espião (+1d20 Inv/Perc, visão escuro; 2 PE visão térmica/rádio), Hacker (+1d20 Tec, hack wireless; 2 PE sem penalidade/3 PE evita rastreio), Inteligente (voz sem mãos; 2 PE braços 5 esp.), Médico (Medicina/+1d20; 2 PE cura 2d8+2 PV), Protetor (+5 Defesa; 2 PE +5 resistência) ou Utilitário (+1d20 perícia não-combate; 3 PE rerrola falha). Modificações adicionam +1 Cat e efeito de outro tipo (máx. IV).' },
+    { id: 'escudo_balistico_led', name: 'Escudo Balístico LED (AS#09)', type: 'protecao', subtype: 'pesada', def: 2, cat: 2, spaces: 2, desc: 'Proteção pesada (1 mão). +2 Defesa e RD 10 a balístico. Movimento: cobertura leve para si e atrás (anula ao mover). Lanterna 9m (movimento ofusca 1 rodada em alcance curto).' },
+    { id: 'espingarda_serrada', name: 'Espingarda Serrada (AS#09)', type: 'arma', subtype: 'arma_fogo_leve', prof: 'tatica', cat: 1, spaces: 1, dmg: '3d6', crit: '20/x3', range: 'Curto', dmgType: 'Balístico', desc: 'Arma de fogo tática, uma mão, usa cartuchos. Causa metade do dano em alcance médio ou maior.' },
+    { id: 'lancador_granadas_portatil', name: 'Lançador de Granadas Portátil (AS#09)', type: 'arma', subtype: 'arma_fogo_pesada', prof: 'pesada', cat: 2, spaces: 1, dmg: '—', crit: '—', range: 'Longo', dmgType: 'Variável', desc: 'Granadeira compacta; funciona como lançador de granadas (AS#04), mas comporta apenas 1 granada por vez.' },
+    { id: 'machado_tatico', name: 'Machado Tático (AS#09)', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 2, spaces: 1, dmg: '1d8', crit: '20/x3', range: 'Corpo a corpo / Curto', dmgType: 'Corte', agile: true, desc: 'Arma ágil de uma mão (arremessável curto). +2 em ataque ao contra-atacar; ao bloquear, gaste 2 PE e sacrifique o machado para +20 RD no bloqueio.' },
+    { id: 'pistola_taser', name: 'Pistola Taser (AS#09)', type: 'arma', subtype: 'arma_disparo', prof: 'simples', cat: 2, spaces: 1, dmg: '2d6', crit: '20/x3', range: 'Curto', dmgType: 'Eletricidade', desc: 'Arma de disparo, uma mão, usa Dardos Condutores (cap. 10). Alvo atingido fica atordoado por 1 rodada (Fortitude DT Agi evita, 1x/cena por alvo).' },
+    { id: 'dardos_condutores', name: 'Dardos Condutores (AS#09)', type: 'municao', subtype: 'municao', cat: 1, spaces: 1, ammoMax: 20, desc: 'Munição para Pistola Taser (pacote com 20 dardos na regra de contagem de munição).' }
+  );
+
+  // 5. Fonte e Ameaças / Membros dos Hell Hunters (AS#09)
+  D.CREATURE_SOURCES.push({ id: 'as9', name: 'Arquivos Secretos #09 (Hell Hunters)' });
+
+  D.CREATURES.push(
+    {
+      id: 'jason_bloom_as9', name: 'Jason Bloom', vd: 140, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 200, def: 30,
+      attrs: { agi: 2, for: 3, int: 1, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 10 (Blindado)',
+      attacks: 'Escudada 3d20+20 (2d8+15 impacto) · Pistola Modificada 2d20+20, crít 16 (2d10+17 balístico)',
+      abilityDetails: [
+        { name: 'Blindado & Treinamento Tático', desc: 'RD 10 sem penalidade de deslocamento; +5 em ataque, resistência, dano e Defesa (incluso). Faz 2 ações agredir por ação padrão.' },
+        { name: 'Proteger (Reação)', desc: '1x/rodada, redireciona dano ou efeito negativo contra um aliado adjacente para si.' },
+        { name: 'Atrás de Mim! & Empurrar e Atirar', desc: 'Padrão: aliados adjacentes ganham RD 10 e cobertura (+5 Defesa). Completa: carga de escudo empurra 9m e causa 4d12+24 balístico (Fort/Ref DT 22 metade).' },
+        { name: 'Como Aliado', desc: '+1d20 em Fortitude. Proteção de Jason: gaste 2 PE (reação) para reduzir dano sofrido em 10.' }
+      ],
+      desc: 'Guardião da linha de frente dos Hell Hunters com escudo balístico e pistola modificada.'
+    },
+    {
+      id: 'karen_brown_as9', name: 'Karen Brown', vd: 160, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 240, def: 33,
+      attrs: { agi: 4, for: 2, int: 2, pre: 3, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Modificada 4d20+20, crít 14 (2d12+17 balístico) · Fuzil de Precisão 4d20+20, crít 15/x3 (3d12+17 balístico)',
+      abilityDetails: [
+        { name: 'Olhos de Águia & Treinamento Tático', desc: '+5 Percepção, +2 margem de ameaça à distância; 2 ações agredir por padrão.' },
+        { name: 'Buscar Cobertura (Movimento)', desc: 'Percorre o dobro do deslocamento em direção a uma cobertura na linha de visão.' },
+        { name: 'Fogo de Supressão (Completa)', desc: 'Prepara tiros em cone (máx. AGI tiros, 1/alvo) como reação; alvo testa Vontade DT 25 (30 se atingido) ou fica intimidado e perde a ação.' },
+        { name: 'Como Aliada', desc: '+1d20 em Pontaria. Disparo de Karen: ao causar dano, gaste 2 PE para +3d6 de dano extra.' }
+      ],
+      desc: 'Chefe do setor de Confronto e atiradora de elite dos Hell Hunters.'
+    },
+    {
+      id: 'troy_walker_as9', name: 'Troy Walker', vd: 140, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 180, def: 29,
+      attrs: { agi: 2, for: 3, int: 1, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 5 / 10 / 15 conforme PV cai',
+      attacks: 'Coronhada 3d20+20 (3d6+15 impacto) · Espingarda Modificada 2d20+20, crít 18/x3 (4d6+17 balístico)',
+      abilityDetails: [
+        { name: 'Adrenalina de Pancadaria', desc: '135–90 PV: RD 5 e +5 dano; 90–45 PV: RD 10 e +10 dano; 45–0 PV: RD 15 e +15 dano. Pé na Porta: +4d8 dano em objetos.' },
+        { name: 'Revidar (Reação)', desc: '1x/rodada, apara ataque CaC com teste oposto e causa seu dano CaC se vencer.' },
+        { name: 'Pra Cima Deles! (Padrão)', desc: 'Ataque ousado: se acertar, causa dano máximo; se errar, sofre -10 na Defesa por 1 rodada.' },
+        { name: 'Como Aliado', desc: '+1d20 em Luta. Investida do Troy: ao atacar, gaste 5 PE (reação) para fazer um ataque adicional.' }
+      ],
+      desc: 'Especialista em combate de curto alcance, impetuoso e implacável.'
+    },
+    {
+      id: 'roy_stevens_as9', name: 'Roy Stevens', vd: 160, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 250, def: 32,
+      attrs: { agi: 2, for: 3, int: 3, pre: 4, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Modificada 2d20+20, crít 14 (2d8+17 balístico) · Submetralhadora 2d20+20, crít 17/x3 (3d6+17 balístico)',
+      abilityDetails: [
+        { name: 'Técnicas de Resgate & Treinamento Tático', desc: 'Carrega até 2 corpos sem penalidade de deslocamento; 2 ações agredir por padrão.' },
+        { name: 'Ao Resgate & Prestar Socorro', desc: 'Movimento: dobro do deslocamento até aliado ferido. Padrão: cura 3d10 PV ou remove 1 condição negativa (exceto morrendo).' },
+        { name: 'Como Aliado', desc: 'Treinado em Medicina (ou +1d20 se já treinado). Medicina do Roy: cura 3d10 PV ou remove 1 condição negativa (exceto morrendo) adjacente.' }
+      ],
+      desc: 'Chefe do setor Médico dos Hell Hunters, cirurgião e combatente frio.'
+    },
+    {
+      id: 'stella_green_as9', name: 'Stella Green', vd: 140, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 190, def: 29,
+      attrs: { agi: 3, for: 2, int: 3, pre: 2, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Modificada 3d20+20, crít 16 (2d10+17 balístico) · Fuzil de Assalto 3d20+20, crít 17/x3 (2d12+17 balístico)',
+      abilityDetails: [
+        { name: 'Por Água, Céu e Terra', desc: 'Sabe pilotar praticamente qualquer veículo humano; 2 ações agredir por padrão.' },
+        { name: 'Direção Defensiva / Ofensiva & Conserto', desc: '+1d20+5 em testes para proteger ou atacar com veículo; Padrão conserta objeto danificado até o fim da cena.' },
+        { name: 'Como Aliada', desc: '+1d20 em Pilotagem. Direção da Stella: ao falhar em Pilotagem, gaste 2 PE para tentar novamente.' }
+      ],
+      desc: 'Piloto principal e mecânica especializada dos Hell Hunters.'
+    },
+    {
+      id: 'arnold_strolley_as9', name: 'Arnold Strolley', vd: 140, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 200, def: 30,
+      attrs: { agi: 2, for: 2, int: 4, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 5 Eletricidade, Fogo, Frio e Químico',
+      attacks: 'Pistola Modificada 2d20+20, crít 16 (2d10+17 balístico) · Metralhadora 2d20+20, crít 17/x3 (3d12+17 balístico)',
+      abilityDetails: [
+        { name: 'Quimicamente Alterado', desc: 'RD 5 contra eletricidade, fogo, frio e químico; 2 ações agredir por padrão.' },
+        { name: 'Arsenal de Granadas (1x/cena cada)', desc: 'Flashbang (atordoado Fort DT 23), Fragmentação (8d6 perfuração Ref DT 23), Gás Lacrimogêneo (4d6 químico + asfixiado/enjoado Fort DT 23) e Incendiária (6d6 fogo + chamas Ref DT 23).' },
+        { name: 'Como Aliado', desc: '+1d20 em testes envolvendo explosivos. Explosão do Arnold: 1x/cena gaste 2 PE para receber 1 explosivo à escolha.' }
+      ],
+      desc: 'Chefe do Almoxarifado, engenheiro químico e especialista em explosivos.'
+    },
+    {
+      id: 'chloe_grey_as9', name: 'Chloe Grey', vd: 140, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 170, def: 29,
+      attrs: { agi: 3, for: 2, int: 3, pre: 3, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Combate Desarmado 3d20+20 (2d6+15 impacto) · Pistola Modificada 3d20+20, crít 16 (2d10+17 balístico)',
+      abilityDetails: [
+        { name: 'Braço Amputado & Superação', desc: '-1d20 quando a falta de um braço atrapalha (sem penalidade em ataques e resistências).' },
+        { name: 'Tocada pela Morte & Olhos para Documentos', desc: 'Conjura Nuvem de Cinzas (Morte 1, DT 21) sem gastar PE (limite 6 PE). Reação: 2 tentativas em pistas de documentos.' },
+        { name: 'Como Aliada', desc: '+1d20 em Investigação. Morte em Chloe: pode conjurar Nuvem de Cinzas (ou -1 PE se já conhecer).' }
+      ],
+      desc: 'Gestora logística, ex-detetive e sobrevivente da Mansão Leone tocada pela Morte.'
+    },
+    {
+      id: 'ryder_staten_as9', name: 'Ryder Staten', vd: 200, element: 'realidade', elements: ['realidade'], source: 'as9',
+      size: 'Médio', move: '9m', pv: 320, def: 34,
+      attrs: { agi: 4, for: 3, int: 2, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Modificada 4d20+25, crít 14 (2d10+22 balístico) · Fuzil de Assalto 4d20+25, crít 17/x3 (3d10+22 balístico)',
+      abilityDetails: [
+        { name: 'Treinamento Tático Superior', desc: '+5 em ataque, resistência, dano e Defesa (incluso); faz 3 ações agredir por ação padrão.' },
+        { name: 'Cuidado! (Reação)', desc: '1x/rodada, quando aliado em alcance médio falha em teste, Ryder faz o mesmo teste e converte em sucesso se passar.' },
+        { name: 'Formação! & Vai, Vai, Vai!', desc: 'Movimento (Formação): Cunha (+5 atq/Def), Coluna (+3m desl/+5 Furt.) ou Linha (+5 atq/dano). Padrão: Granada Fragmentação (8d6 Ref DT 23) ou acelera aliados em 9m.' },
+        { name: 'Como Aliado', desc: '+1d20 em 2 perícias à escolha na missão. Comando de Ryder: movimento + 2 PE para usar Formação!.' }
+      ],
+      desc: 'Fundador, líder e chefe de Inteligência dos Hell Hunters.'
+    }
+  );
+
 })();
