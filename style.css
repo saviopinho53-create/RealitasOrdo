@@ -46,26 +46,61 @@
   --radius-lg: 14px;
 }
 
-/* Temas Dinâmicos por Afinidade */
+/* Temas Dinâmicos por Afinidade (NEX 50%+) */
+body {
+  transition: background-color 0.35s ease, color 0.25s ease;
+}
+
 body[data-affinity="conhecimento"] {
-  --accent: #eab308;
-  --accent-soft: rgba(234, 179, 8, 0.15);
-  --accent-glow: rgba(234, 179, 8, 0.38);
+  --bg-void: #0d0a04;
+  --bg-panel: #151007;
+  --bg-card: #1c150a;
+  --bg-card-hover: #261d0e;
+  --bg-input: #100c05;
+  --border-subtle: rgba(234, 179, 8, 0.22);
+  --border-strong: rgba(250, 204, 21, 0.46);
+  --accent: #facc15;
+  --accent-soft: rgba(250, 204, 21, 0.16);
+  --accent-glow: rgba(234, 179, 8, 0.42);
 }
+
 body[data-affinity="energia"] {
-  --accent: #a855f7;
-  --accent-soft: rgba(168, 85, 247, 0.16);
-  --accent-glow: rgba(168, 85, 247, 0.4);
+  --bg-void: #090514;
+  --bg-panel: #110922;
+  --bg-card: #170d2e;
+  --bg-card-hover: #211340;
+  --bg-input: #0c061a;
+  --border-subtle: rgba(168, 85, 247, 0.26);
+  --border-strong: rgba(192, 132, 252, 0.50);
+  --accent: #c084fc;
+  --accent-soft: rgba(168, 85, 247, 0.18);
+  --accent-glow: rgba(168, 85, 247, 0.45);
 }
+
 body[data-affinity="morte"] {
-  --accent: #cbd5e1;
+  --bg-void: #050506;
+  --bg-panel: #0b0c0f;
+  --bg-card: #121418;
+  --bg-card-hover: #1a1d23;
+  --bg-input: #08090b;
+  --border-subtle: rgba(203, 213, 225, 0.18);
+  --border-strong: rgba(226, 232, 240, 0.40);
+  --accent: #e2e8f0;
   --accent-soft: rgba(148, 163, 184, 0.16);
-  --accent-glow: rgba(148, 163, 184, 0.34);
+  --accent-glow: rgba(203, 213, 225, 0.36);
 }
+
 body[data-affinity="sangue"] {
-  --accent: #ef4444;
-  --accent-soft: rgba(239, 68, 68, 0.16);
-  --accent-glow: rgba(239, 68, 68, 0.4);
+  --bg-void: #100406;
+  --bg-panel: #1a070b;
+  --bg-card: #220a0f;
+  --bg-card-hover: #2e0e15;
+  --bg-input: #140508;
+  --border-subtle: rgba(239, 68, 68, 0.25);
+  --border-strong: rgba(248, 113, 113, 0.50);
+  --accent: #f87171;
+  --accent-soft: rgba(239, 68, 68, 0.18);
+  --accent-glow: rgba(239, 68, 68, 0.44);
 }
 
 *, *::before, *::after {
