@@ -118,9 +118,15 @@
     const isSurvivor = char.classId === 'sobrevivente';
     const stage = Math.max(1, Math.min(5, Number(char.stage) || 1));
     const nex = isSurvivor ? 0 : Number(char.nex) || 0;
-    const levelSteps = getNexStepCount(nex);
-    const fiveSteps = getFivePercentSteps(nex);
+    const separateLevelNex = !isSurvivor && Boolean(char.separateLevelNex);
+    const level = separateLevelNex
+      ? Math.max(1, Math.min(20, Number(char.level) || 1))
+      : (nex >= 99 ? 20 : Math.max(1, Math.floor(nex / 5)));
+    const effNex = isSurvivor ? 0 : (separateLevelNex ? (level >= 20 ? 99 : level * 5) : nex);
+    const levelSteps = getNexStepCount(effNex);
+    const fiveSteps = getFivePercentSteps(effNex);
     const usePD = Boolean(char.usePD);
+    const useAmmoCount = Boolean(char.useAmmoCount);
 
     const hasClassPower = (id) => (char.classPowers || []).includes(id);
     const hasGeneralPower = (id) => (char.generalPowers || []).includes(id);
@@ -142,17 +148,20 @@
 
     // PV Máximo
     let pvMax = 0;
+    const hasVitSofrida = char.classId === 'combatente' && hasClassPower('vitalidade_sofrida');
+    const pvBaseEff = hasVitSofrida ? 24 : cls.pvBase;
+    const pvPerEff = hasVitSofrida ? 6 : cls.pvPerNex;
     if (isSurvivor) {
       pvMax = cls.pvBase + attrs.vig + (stage - 1) * cls.pvPerNex;
       if (char.trackId === 'durao' && stage >= 2) pvMax += 4 + (stage >= 3 ? 2 : 0);
-    } else if (char.classId === 'mundano' || nex === 0) {
+    } else if (char.classId === 'mundano' || effNex === 0) {
       pvMax = D.CLASSES.mundano.pvBase + attrs.vig;
     } else {
-      pvMax = cls.pvBase + attrs.vig + levelSteps * (cls.pvPerNex + attrs.vig) + transPv;
+      pvMax = pvBaseEff + attrs.vig + levelSteps * (pvPerEff + attrs.vig) + transPv;
     }
     if (char.origemId === 'desgarrado') pvMax += fiveSteps * 1;
     if (char.origemId === 'mergulhador') pvMax += 5;
-    if (char.classId === 'combatente' && char.trackId === 'tropa_de_choque' && nex >= 10) pvMax += fiveSteps * 1;
+    if (char.classId === 'combatente' && char.trackId === 'tropa_de_choque' && effNex >= 10) pvMax += fiveSteps * 1;
     if (hasParanormal('sangue_de_ferro')) pvMax += fiveSteps * 2;
     if (hasGeneralPower('vitalidade_reforcada')) pvMax += (isSurvivor ? stage : fiveSteps) * 1;
     if ((char.inventory || []).some((i) => i.catalogId === 'vitalidade')) pvMax += 15;
@@ -165,7 +174,7 @@
     if (isSurvivor) {
       peMax = cls.peBase + peAttr + (stage - 1) * cls.pePerNex;
       pdMax = 4 + peAttr + (stage - 1) * 2;
-    } else if (char.classId === 'mundano' || nex === 0) {
+    } else if (char.classId === 'mundano' || effNex === 0) {
       peMax = D.CLASSES.mundano.peBase + peAttr;
       pdMax = 4 + peAttr;
     } else {
@@ -178,15 +187,16 @@
     let extraEnergy = 0;
     if (char.origemId === 'universitario') {
       extraEnergy += 1;
-      for (let n = 15; n <= nex; n += 10) extraEnergy += 1;
+      for (let n = 15; n <= effNex; n += 10) extraEnergy += 1;
     }
+    if (hasClassPower('combatente_esforcado')) extraEnergy += fiveSteps;
     if (hasParanormal('potencial_aprimorado')) {
       const pp = getParanormalEntry('potencial_aprimorado');
       const mult = pp && pp.affinity && hasAffinity('morte') ? 2 : 1;
       extraEnergy += fiveSteps * mult;
     }
     if (hasGeneralPower('personalidade_esoterica')) extraEnergy += 3;
-    if (hasGeneralPower('vontade_inabalavel')) extraEnergy += Math.floor(nex / 10);
+    if (hasGeneralPower('vontade_inabalavel')) extraEnergy += Math.floor(effNex / 10);
     if ((char.inventory || []).some((i) => i.catalogId === 'esforco_adicional')) extraEnergy += 5;
     extraEnergy += Number(char.bonusPeMax || 0);
 
@@ -197,19 +207,21 @@
     let sanMax = 0;
     if (isSurvivor) {
       sanMax = cls.sanBase + (stage - 1) * cls.sanPerNex;
-    } else if (char.classId === 'mundano' || nex === 0) {
+    } else if (char.classId === 'mundano' || effNex === 0) {
       sanMax = D.CLASSES.mundano.sanBase;
     } else {
-      const baseSan = char.origemId === 'cultista_arrependido' ? Math.floor(cls.sanBase / 2) : cls.sanBase;
-      const effectiveSanSteps = Math.max(0, levelSteps - transcendedCount);
-      sanMax = baseSan + effectiveSanSteps * cls.sanPerNex + transSan;
+      const sanBaseEff = hasVitSofrida ? 11 : cls.sanBase;
+      const sanPerEff = hasVitSofrida ? 2 : cls.sanPerNex;
+      const baseSan = char.origemId === 'cultista_arrependido' ? Math.floor(sanBaseEff / 2) : sanBaseEff;
+      const effectiveSanSteps = separateLevelNex ? levelSteps : Math.max(0, levelSteps - transcendedCount);
+      sanMax = baseSan + effectiveSanSteps * sanPerEff + transSan;
     }
     if (char.origemId === 'vitima' && !usePD) sanMax += fiveSteps * 1;
     sanMax += Number(char.bonusSanMax || 0);
     sanMax = Math.max(1, sanMax);
 
     // Limite de PE/PD por Turno
-    const basePeLimit = isSurvivor ? 1 : getBasePeLimit(nex);
+    const basePeLimit = isSurvivor ? 1 : getBasePeLimit(effNex);
     let peLimit = basePeLimit;
     if (char.origemId === 'universitario') peLimit += 1;
     if (hasParanormal('encarar_a_morte')) {
@@ -219,13 +231,14 @@
 
     // DT de Rituais
     let ritualDT = 10 + basePeLimit + attrs.pre;
-    if (char.classId === 'ocultista' && char.trackId === 'graduado' && nex >= 65) ritualDT += 5;
+    if (char.classId === 'ocultista' && char.trackId === 'graduado' && effNex >= 65) ritualDT += 5;
     if ((char.inventory || []).some((i) => i.catalogId === 'potencia')) ritualDT += 1;
+    if ((char.inventory || []).some((i) => i.catalogId === 'a_antena')) ritualDT += 3;
 
     // Capacidade de Carga
     let carryMax = attrs.for <= 0 ? 2 : 5 * attrs.for;
-    if (char.classId === 'especialista' && char.trackId === 'tecnico' && nex >= 10) carryMax += Math.max(0, attrs.int);
-    if (char.classId === 'especialista' && char.trackId === 'muambeiro' && nex >= 10) carryMax += 5;
+    if (char.classId === 'especialista' && char.trackId === 'tecnico' && effNex >= 10) carryMax += Math.max(0, attrs.int);
+    if (char.classId === 'especialista' && char.trackId === 'muambeiro' && effNex >= 10) carryMax += 5;
     if (hasClassPower('mochileiro')) carryMax += 5;
     if (hasGeneralPower('inventario_organizado')) carryMax += Math.max(0, attrs.int);
     if ((char.inventory || []).some((i) => i.catalogId === 'mochila_militar')) carryMax += 2;
@@ -237,10 +250,12 @@
     // Defesa & Deslocamento
     let armorDef = 0;
     let shieldDef = 0;
+    const sangueItemsCount = (char.inventory || []).filter((i) => (i.maldicoes || []).some((m) => findMaldObj(m)?.element === 'sangue') || ['armadura_couracas', 'dupla_obsessiva', 'camiseta_psikolera', 'larva_da_furia', 'rubra'].includes(i.catalogId)).length;
     for (const item of char.inventory || []) {
       if (!item.equipped) continue;
       if (item.catalogId === 'protecao_leve') armorDef = Math.max(armorDef, 5);
       if (item.catalogId === 'protecao_pesada') armorDef = Math.max(armorDef, 10);
+      if (item.catalogId === 'armadura_couracas') armorDef = Math.max(armorDef, sangueItemsCount >= 2 ? 20 : 10);
       if (item.catalogId === 'escudo') shieldDef = Math.max(shieldDef, 2);
       if ((item.mods || []).includes('reforcada') && item.type === 'protecao') armorDef += 2;
     }
@@ -250,6 +265,7 @@
     let move = 9;
     if (hasGeneralPower('atletico')) move += 3;
     if (hasClassPower('correria_desesperada')) move += 3;
+    if ((char.inventory || []).some((i) => i.equipped && i.catalogId === 'tenis_lepidos')) move += 3;
     if (overburdened || overMaxCarry) move -= 3;
 
     const catCounts = { I: 0, II: 0, III: 0, IV: 0 };
@@ -265,17 +281,55 @@
     }
 
     let maxRitualCircle = 0;
-    if (char.classId === 'ocultista' && nex >= 5) {
-      if (nex >= 85) maxRitualCircle = 4;
-      else if (nex >= 55) maxRitualCircle = 3;
-      else if (nex >= 25) maxRitualCircle = 2;
+    if (char.classId === 'ocultista' && effNex >= 5) {
+      if (effNex >= 85) maxRitualCircle = 4;
+      else if (effNex >= 55) maxRitualCircle = 3;
+      else if (effNex >= 25) maxRitualCircle = 2;
       else maxRitualCircle = 1;
     } else if (isSurvivor && char.trackId === 'esoterico' && stage >= 4) {
       maxRitualCircle = 1;
     } else if (hasParanormal('aprender_ritual')) {
-      if (nex >= 75) maxRitualCircle = 3;
-      else if (nex >= 45) maxRitualCircle = 2;
+      if (effNex >= 75) maxRitualCircle = 3;
+      else if (effNex >= 45) maxRitualCircle = 2;
       else maxRitualCircle = 1;
+    }
+
+    // Recursos Extras de Trilha / Poderes / Itens (Possuído, etc.)
+    const extraResources = [];
+    if (char.classId === 'ocultista' && char.trackId === 'possuido') {
+      const ppCount = Math.max(transcendedCount, (char.paranormalPowers || []).length);
+      extraResources.push({
+        id: 'possessao',
+        name: 'PONTOS DE POSSESSÃO (POSSUÍDO)',
+        max: 3 + 2 * ppCount,
+        color: 'var(--el-medo)'
+      });
+    }
+    if (hasParanormal('antecipar_vitalidade')) {
+      const avEntry = getParanormalEntry('antecipar_vitalidade');
+      const avMax = Math.max(1, attrs.vig + (avEntry && avEntry.affinity && hasAffinity('morte') ? 2 : 0));
+      extraResources.push({
+        id: 'antecipar_vit',
+        name: 'CARGAS — ANTECIPAR VITALIDADE',
+        max: avMax,
+        color: 'var(--el-morte)'
+      });
+    }
+    if ((char.inventory || []).some((i) => i.catalogId === 'repositorio_fracasso')) {
+      extraResources.push({
+        id: 'repo_fracasso',
+        name: 'CARGAS — REPOSITÓRIO DO FRACASSO',
+        max: 6,
+        color: 'var(--el-conhecimento)'
+      });
+    }
+    if ((char.sacrificePowers || []).includes('odio_suprimido')) {
+      extraResources.push({
+        id: 'odio_suprimido',
+        name: 'MARCADORES — ÓDIO SUPRIMIDO',
+        max: 20,
+        color: 'var(--el-sangue)'
+      });
     }
 
     return {
@@ -286,6 +340,10 @@
       isSurvivor,
       stage,
       nex,
+      level,
+      effNex,
+      separateLevelNex,
+      useAmmoCount,
       usePD,
       levelSteps,
       transcendedCount,
@@ -304,7 +362,8 @@
       move,
       catCounts,
       cursedCount,
-      maxRitualCircle
+      maxRitualCircle,
+      extraResources
     };
   }
 
@@ -312,8 +371,10 @@
   // ROLAGEM DE DADOS (INCLUINDO ATRIBUTOS NEGATIVOS)
   // =========================================================================
   function rollOrdemDice(attrValue, bonus = 0, label = 'Teste', extraInfo = '') {
-    const isDisadvantage = attrValue <= 0;
-    const diceCount = isDisadvantage ? 2 + Math.abs(Math.min(0, attrValue)) : attrValue;
+    const numAttr = Number(attrValue);
+    const safeAttr = Number.isFinite(numAttr) ? numAttr : 1;
+    const isDisadvantage = safeAttr <= 0;
+    const diceCount = isDisadvantage ? 2 + Math.abs(Math.min(0, safeAttr)) : safeAttr;
     const rolls = [];
     for (let i = 0; i < diceCount; i++) {
       rolls.push(Math.floor(Math.random() * 20) + 1);
@@ -374,7 +435,7 @@
     if (!drawer || !body) return;
 
     if (autoOpen) drawer.classList.remove('collapsed');
-    countEl.textContent = `${state.rollLog.length} registro${state.rollLog.length === 1 ? '' : 's'}`;
+    countEl.textContent = String(state.rollLog.length);
 
     if (state.rollLog.length === 0) {
       body.innerHTML = `<div class="muted" style="font-size:12px;">Clique em qualquer atributo, perícia ou ataque para rolar os dados.</div>`;
@@ -663,22 +724,36 @@
         </div>
       </div>
 
-      ${
-        filtered.length === 0
-          ? `<div class="panel" style="text-align:center;padding:42px 20px;">
-               <h3 style="margin-top:0;">Nenhum agente encontrado nos arquivos da Ordo Realitas</h3>
-               <p class="muted">Crie uma nova ficha pelo Guia Passo a Passo ou importe um arquivo JSON.</p>
-               <button class="btn btn-primary" id="lib-empty-new">+ Criar Primeira Ficha</button>
-             </div>`
-          : `<div class="agents-grid">
-              ${filtered.map((c) => renderAgentCard(c)).join('')}
-            </div>`
-      }
+      <div id="lib-results-wrap"></div>
     `;
+
+    function renderLibResults() {
+      const q2 = state.filters.libQuery.trim().toLowerCase();
+      const cf2 = state.filters.libClass;
+      const list = state.characters.filter((c) => {
+        const mQ = !q2 || c.name.toLowerCase().includes(q2) || (c.player || '').toLowerCase().includes(q2);
+        const mC = cf2 === 'all' || c.classId === cf2;
+        return mQ && mC;
+      });
+      const wrap = container.querySelector('#lib-results-wrap');
+      if (!wrap) return;
+      wrap.innerHTML = list.length === 0
+        ? `<div class="panel" style="text-align:center;padding:42px 20px;">
+             <h3 style="margin-top:0;">Nenhum agente encontrado nos arquivos da Ordo Realitas</h3>
+             <p class="muted">Crie uma nova ficha pelo Guia Passo a Passo ou importe um arquivo JSON.</p>
+             <button class="btn btn-primary" id="lib-empty-new">+ Criar Primeira Ficha</button>
+           </div>`
+        : `<div class="agents-grid">${list.map((c) => renderAgentCard(c)).join('')}</div>`;
+      const eb = wrap.querySelector('#lib-empty-new');
+      if (eb) eb.onclick = () => { initCreatorState(); setView('creator'); };
+      bindLibraryCardEvents(wrap);
+    }
+
+    renderLibResults();
 
     container.querySelector('#lib-search').oninput = (e) => {
       state.filters.libQuery = e.target.value;
-      renderLibrary();
+      renderLibResults();
     };
     container.querySelector('#lib-class-filter').onchange = (e) => {
       state.filters.libClass = e.target.value;
@@ -688,13 +763,7 @@
       initCreatorState();
       setView('creator');
     };
-    const emptyBtn = container.querySelector('#lib-empty-new');
-    if (emptyBtn) {
-      emptyBtn.onclick = () => {
-        initCreatorState();
-        setView('creator');
-      };
-    }
+
 
     container.querySelector('#lib-import-json').onchange = (e) => {
       const file = e.target.files[0];
@@ -722,53 +791,55 @@
       reader.readAsText(file);
     };
 
-    container.querySelectorAll('[data-open-agent]').forEach((btn) => {
-      btn.onclick = () => {
-        state.activeId = btn.dataset.openAgent;
-        state.sheetTab = 'overview';
-        setView('sheet');
-      };
-    });
+    function bindLibraryCardEvents(wrap) {
+      wrap.querySelectorAll('[data-open-agent]').forEach((btn) => {
+        btn.onclick = () => {
+          state.activeId = btn.dataset.openAgent;
+          state.sheetTab = 'overview';
+          setView('sheet');
+        };
+      });
 
-    container.querySelectorAll('[data-dup-agent]').forEach((btn) => {
-      btn.onclick = async () => {
-        const orig = state.characters.find((c) => c.id === btn.dataset.dupAgent);
-        if (!orig) return;
-        const copy = JSON.parse(JSON.stringify(orig));
-        copy.id = uid('agent');
-        copy.name = `${orig.name} (Cópia)`;
-        state.characters.unshift(copy);
-        await FB.saveCharacter(copy);
-        toast(`Ficha duplicada: ${copy.name}`);
-        renderLibrary();
-      };
-    });
+      wrap.querySelectorAll('[data-dup-agent]').forEach((btn) => {
+        btn.onclick = async () => {
+          const orig = state.characters.find((c) => c.id === btn.dataset.dupAgent);
+          if (!orig) return;
+          const copy = JSON.parse(JSON.stringify(orig));
+          copy.id = uid('agent');
+          copy.name = `${orig.name} (Cópia)`;
+          state.characters.unshift(copy);
+          await FB.saveCharacter(copy);
+          toast(`Ficha duplicada: ${copy.name}`);
+          renderLibrary();
+        };
+      });
 
-    container.querySelectorAll('[data-exp-agent]').forEach((btn) => {
-      btn.onclick = () => {
-        const agent = state.characters.find((c) => c.id === btn.dataset.expAgent);
-        if (!agent) return;
-        downloadJson(agent, `${(agent.name || 'agente').toLowerCase().replace(/\s+/g, '_')}.json`);
-      };
-    });
+      wrap.querySelectorAll('[data-exp-agent]').forEach((btn) => {
+        btn.onclick = () => {
+          const agent = state.characters.find((c) => c.id === btn.dataset.expAgent);
+          if (!agent) return;
+          downloadJson(agent, `${(agent.name || 'agente').toLowerCase().replace(/\s+/g, '_')}.json`);
+        };
+      });
 
-    container.querySelectorAll('[data-del-agent]').forEach((btn) => {
-      btn.onclick = () => {
-        const agent = state.characters.find((c) => c.id === btn.dataset.delAgent);
-        if (!agent) return;
-        openConfirmModal(
-          'Arquivar / Excluir Agente',
-          `Tem certeza que deseja excluir permanentemente "${agent.name}"?`,
-          async () => {
-            await FB.deleteCharacter(agent.id);
-            state.characters = state.characters.filter((c) => c.id !== agent.id);
-            if (state.activeId === agent.id) state.activeId = null;
-            toast(`Agente "${agent.name}" removido.`);
-            renderLibrary();
-          }
-        );
-      };
-    });
+      wrap.querySelectorAll('[data-del-agent]').forEach((btn) => {
+        btn.onclick = () => {
+          const agent = state.characters.find((c) => c.id === btn.dataset.delAgent);
+          if (!agent) return;
+          openConfirmModal(
+            'Arquivar / Excluir Agente',
+            `Tem certeza que deseja excluir permanentemente "${agent.name}"?`,
+            async () => {
+              await FB.deleteCharacter(agent.id);
+              state.characters = state.characters.filter((c) => c.id !== agent.id);
+              if (state.activeId === agent.id) state.activeId = null;
+              toast(`Agente "${agent.name}" removido.`);
+              renderLibrary();
+            }
+          );
+        };
+      });
+    }
   }
 
   function renderAgentCard(c) {
@@ -858,7 +929,10 @@
       classId: 'sobrevivente',
       stage: 1,
       nex: 0,
+      level: 1,
       usePD: false,
+      useAmmoCount: false,
+      separateLevelNex: false,
       origemId: D.ORIGENS[0].id,
       patenteId: 'recruta',
       attrs: { agi: 1, for: 1, int: 1, pre: 1, vig: 1 },
@@ -1271,6 +1345,20 @@
                   ${D.PATENTES.map((p) => `<option value="${p.id}" ${cr.patenteId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
                 </select>
               </div>
+              <div>
+                <label class="field-label">Contagem de Munição (OPRPG p. 62)</label>
+                <select id="cr-use-ammo">
+                  <option value="0" ${!cr.useAmmoCount ? 'selected' : ''}>Padrão (Duração por Cena)</option>
+                  <option value="1" ${cr.useAmmoCount ? 'selected' : ''}>Contagem de Munição (Balas)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Progressão (SAH p. 98)</label>
+                <select id="cr-sep-nex">
+                  <option value="0" ${!cr.separateLevelNex ? 'selected' : ''}>Padrão (NEX Unificado)</option>
+                  <option value="1" ${cr.separateLevelNex ? 'selected' : ''}>Separar Nível e NEX</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -1324,6 +1412,8 @@
 
       stepBody.querySelector('#cr-use-pd').onchange = (e) => (cr.usePD = e.target.value === '1');
       stepBody.querySelector('#cr-patente').onchange = (e) => (cr.patenteId = e.target.value);
+      stepBody.querySelector('#cr-use-ammo').onchange = (e) => (cr.useAmmoCount = e.target.value === '1');
+      stepBody.querySelector('#cr-sep-nex').onchange = (e) => (cr.separateLevelNex = e.target.value === '1');
       const amEl = stepBody.querySelector('#cr-amald-el');
       if (amEl) amEl.onchange = (e) => (cr.amaldicoarElement = e.target.value);
 
@@ -1370,12 +1460,16 @@
           patenteId: cr.patenteId,
           pp: D.PATENTES.find((p) => p.id === cr.patenteId)?.minPP || 0,
           nex: cr.classId === 'mundano' || cr.classId === 'sobrevivente' ? 0 : cr.nex,
+          level: cr.classId === 'mundano' || cr.classId === 'sobrevivente' ? 1 : Math.max(1, Math.floor((cr.nex || 5) / 5)),
           usePD: Boolean(cr.usePD),
+          useAmmoCount: Boolean(cr.useAmmoCount),
+          separateLevelNex: Boolean(cr.separateLevelNex),
           affinity: 'none',
           attrs: { ...cr.attrs },
           skills,
           classPowers: [],
           generalPowers: [],
+          sacrificePowers: [],
           paranormalPowers: [],
           transcendedNex: [],
           rituals: cr.classId === 'ocultista' ? [...cr.selectedRituals] : [],
@@ -1433,6 +1527,16 @@
               <button class="btn btn-sm ${d.usePD ? 'btn-accent-outline' : ''}" id="sh-toggle-pd" title="Alternar entre PE+SAN (Padrão) e PD (Jogando sem Sanidade)">
                 ${d.usePD ? 'Modo: PD (Sem Sanidade)' : 'Modo: Padrão (PE+SAN)'}
               </button>
+              <button class="btn btn-sm ${d.useAmmoCount ? 'btn-accent-outline' : ''}" id="sh-toggle-ammo" title="Regra Opcional: Contagem de Munição (OPRPG p. 62)">
+                ${d.useAmmoCount ? '🔫 Munição: Contagem' : '🔫 Munição: Cena'}
+              </button>
+              ${
+                !d.isSurvivor
+                  ? `<button class="btn btn-sm ${d.separateLevelNex ? 'btn-accent-outline' : ''}" id="sh-toggle-sep-nex" title="Regra Opcional: Separar Nível e NEX (SAH p. 98)">
+                       ${d.separateLevelNex ? '📊 Nível & NEX: Separados' : '📊 Nível & NEX: Padrão'}
+                     </button>`
+                  : ''
+              }
               <button class="btn btn-sm" id="sh-save-btn">💾 Salvar</button>
               <button class="btn btn-sm" id="sh-back-lib">Biblioteca</button>
             </div>
@@ -1462,18 +1566,42 @@
                      <button class="btn btn-accent-outline btn-sm" id="sh-survivor-train">🌟 Treinamento Especial (Mudar Classe)</button>
                    </div>
                  </div>`
-              : `<div class="nex-controls">
-                   <div>
-                     <label class="field-label" style="margin-bottom:2px;">NEX Atual</label>
-                     <select id="sh-nex-select">
-                       ${D.NEX_STEPS.map((n) => `<option value="${n}" ${ch.nex === n ? 'selected' : ''}>NEX ${n}%</option>`).join('')}
-                     </select>
-                   </div>
-                   <div style="align-self:flex-end;display:flex;gap:6px;flex-wrap:wrap;">
-                     ${nextNexVal !== null ? `<button class="btn btn-primary btn-sm" id="sh-advance-nex">⚡ Avançar para ${nextNexVal}%</button>` : `<span class="tag tag-accent">NEX MÁXIMO (99%)</span>`}
-                     <button class="btn btn-accent-outline btn-sm" id="sh-open-upgrades">Cards de Upgrade</button>
-                   </div>
-                 </div>`
+              : d.separateLevelNex
+                ? `<div class="nex-controls">
+                     <div>
+                       <label class="field-label" style="margin-bottom:2px;">Nível de Classe (Upgrades)</label>
+                       <select id="sh-level-select">
+                         ${Array.from({ length: 20 }, (_, i) => i + 1)
+                           .map((lvl) => `<option value="${lvl}" ${d.level === lvl ? 'selected' : ''}>Nível ${lvl}</option>`)
+                           .join('')}
+                       </select>
+                     </div>
+                     <div>
+                       <label class="field-label" style="margin-bottom:2px;">NEX Paranormal (0–99%)</label>
+                       <div style="display:flex;gap:4px;align-items:center;">
+                         <button class="btn btn-xs" data-nex-delta="-1">-1</button>
+                         <input type="number" id="sh-nex-input" min="0" max="99" value="${ch.nex}" style="width:64px;text-align:center;padding:5px;" />
+                         <button class="btn btn-xs" data-nex-delta="1">+1</button>
+                         <button class="btn btn-xs" data-nex-delta="5">+5%</button>
+                       </div>
+                     </div>
+                     <div style="align-self:flex-end;display:flex;gap:6px;flex-wrap:wrap;">
+                       ${d.level < 20 ? `<button class="btn btn-primary btn-sm" id="sh-advance-level">⚡ Nível ${d.level + 1}</button>` : `<span class="tag tag-accent">NÍVEL MÁX (20)</span>`}
+                       <button class="btn btn-accent-outline btn-sm" id="sh-open-upgrades">Cards do Nível ${d.level}</button>
+                     </div>
+                   </div>`
+                : `<div class="nex-controls">
+                     <div>
+                       <label class="field-label" style="margin-bottom:2px;">NEX Atual</label>
+                       <select id="sh-nex-select">
+                         ${D.NEX_STEPS.map((n) => `<option value="${n}" ${ch.nex === n ? 'selected' : ''}>NEX ${n}%</option>`).join('')}
+                       </select>
+                     </div>
+                     <div style="align-self:flex-end;display:flex;gap:6px;flex-wrap:wrap;">
+                       ${nextNexVal !== null ? `<button class="btn btn-primary btn-sm" id="sh-advance-nex">⚡ Avançar para ${nextNexVal}%</button>` : `<span class="tag tag-accent">NEX MÁXIMO (99%)</span>`}
+                       <button class="btn btn-accent-outline btn-sm" id="sh-open-upgrades">Cards de Upgrade</button>
+                     </div>
+                   </div>`
           }
         </div>
 
@@ -1485,6 +1613,12 @@
               : `${renderVitalRow('pe', 'PONTOS DE ESFORÇO (PE)', peCur, d.peMax, 'var(--pe-color)')}
                  ${renderVitalRow('san', 'SANIDADE (SAN)', sanCur, d.sanMax, 'var(--san-color)')}`
           }
+          ${(d.extraResources || [])
+            .map((er) => {
+              const cur = ch.extraResources && ch.extraResources[er.id] !== undefined ? ch.extraResources[er.id] : er.max;
+              return renderVitalRow(`er_${er.id}`, er.name, cur, er.max, er.color);
+            })
+            .join('')}
 
           <div class="telemetry-strip">
             <div class="telemetry-box"><span>Defesa</span><strong>${d.defense}</strong></div>
@@ -1517,6 +1651,79 @@
       toast(ch.usePD ? 'Regra "Jogando sem Sanidade (PD)" ativada!' : 'Regra Padrão (PE + SAN) restaurada.');
       renderSheet();
     };
+
+    const ammoTog = container.querySelector('#sh-toggle-ammo');
+    if (ammoTog) {
+      ammoTog.onclick = async () => {
+        ch.useAmmoCount = !ch.useAmmoCount;
+        if (ch.useAmmoCount) {
+          const hasChuva = (ch.classPowers || []).includes('chuva_de_balas');
+          for (const it of ch.inventory || []) {
+            if (it.type === 'municao' && !it.ammoMax) {
+              const baseM = D.AMMO_DEFAULTS?.[it.catalogId]?.max || 20;
+              const bonus = hasChuva && (it.catalogId === 'balas_curtas' || it.catalogId === 'balas_longas') ? 10 : 0;
+              it.ammoMax = baseM + bonus;
+              it.ammoCurrent = it.ammoMax;
+            }
+          }
+        }
+        await saveActiveChar(true);
+        toast(ch.useAmmoCount ? 'Contagem de Munição (OPRPG p. 62) ativada!' : 'Munição por Cena restaurada.');
+        renderSheet();
+      };
+    }
+
+    const sepNexTog = container.querySelector('#sh-toggle-sep-nex');
+    if (sepNexTog) {
+      sepNexTog.onclick = async () => {
+        ch.separateLevelNex = !ch.separateLevelNex;
+        if (ch.separateLevelNex && !ch.level) {
+          ch.level = ch.nex >= 99 ? 20 : Math.max(1, Math.floor((ch.nex || 5) / 5));
+        }
+        const newD = computeDerived(ch);
+        ch.pv = Math.min(ch.pv ?? newD.pvMax, newD.pvMax);
+        ch.pe = Math.min(ch.pe ?? newD.peMax, newD.peMax);
+        ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
+        ch.pd = Math.min(ch.pd ?? newD.pdMax, newD.pdMax);
+        await saveActiveChar(true);
+        toast(ch.separateLevelNex ? 'Regra "Separar Nível e NEX" (SAH) ativada!' : 'NEX Unificado restaurado.');
+        renderSheet();
+      };
+    }
+
+    const lvlSel = container.querySelector('#sh-level-select');
+    if (lvlSel) {
+      lvlSel.onchange = async (e) => {
+        const oldLvl = d.level;
+        const newLvl = Number(e.target.value);
+        ch.level = newLvl;
+        const newD = computeDerived(ch);
+        if (newLvl > oldLvl) {
+          ch.pv = newD.pvMax;
+          ch.pe = newD.peMax;
+          ch.san = newD.sanMax;
+          ch.pd = newD.pdMax;
+        }
+        await saveActiveChar(true);
+        renderSheet();
+        if (newLvl > oldLvl) openNexUpgradeModal(newD.effNex);
+      };
+    }
+
+    const advLvlBtn = container.querySelector('#sh-advance-level');
+    if (advLvlBtn) {
+      advLvlBtn.onclick = async () => {
+        ch.level = Math.min(20, d.level + 1);
+        const newD = computeDerived(ch);
+        ch.pv = newD.pvMax;
+        ch.pe = newD.peMax;
+        ch.san = newD.sanMax;
+        ch.pd = newD.pdMax;
+        await saveActiveChar(true);
+        renderSheet();
+        openNexUpgradeModal(newD.effNex);
+      };
+    }
 
     const stSel = container.querySelector('#sh-stage-select');
     if (stSel) {
@@ -1590,7 +1797,25 @@
     }
 
     const upBtn = container.querySelector('#sh-open-upgrades');
-    if (upBtn) upBtn.onclick = () => openNexUpgradeModal(ch.nex);
+    if (upBtn) upBtn.onclick = () => openNexUpgradeModal(d.effNex);
+
+    const nexInp = container.querySelector('#sh-nex-input');
+    if (nexInp) {
+      nexInp.onchange = async () => {
+        ch.nex = Math.max(0, Math.min(99, Number(nexInp.value) || 0));
+        await saveActiveChar(true);
+        updateThemeForActive();
+        renderSheet();
+      };
+    }
+    container.querySelectorAll('[data-nex-delta]').forEach((b) => {
+      b.onclick = async () => {
+        ch.nex = Math.max(0, Math.min(99, (Number(ch.nex) || 0) + Number(b.dataset.nexDelta)));
+        await saveActiveChar(true);
+        updateThemeForActive();
+        renderSheet();
+      };
+    });
 
     ['pv', 'pe', 'san', 'pd'].forEach((key) => {
       const inp = container.querySelector(`#vital-input-${key}`);
@@ -1605,6 +1830,28 @@
         b.onclick = async () => {
           const maxVal = key === 'pv' ? d.pvMax : key === 'pe' ? d.peMax : key === 'pd' ? d.pdMax : d.sanMax;
           ch[key] = Math.max(0, (ch[key] ?? maxVal) + Number(b.dataset.delta));
+          await saveActiveChar(true);
+          renderSheet();
+        };
+      });
+    });
+
+    (d.extraResources || []).forEach((er) => {
+      const key = `er_${er.id}`;
+      const inp = container.querySelector(`#vital-input-${key}`);
+      if (inp) {
+        inp.onchange = async () => {
+          if (!ch.extraResources) ch.extraResources = {};
+          ch.extraResources[er.id] = Math.max(0, Number(inp.value) || 0);
+          await saveActiveChar(true);
+          renderSheet();
+        };
+      }
+      container.querySelectorAll(`[data-vital-delta="${key}"]`).forEach((b) => {
+        b.onclick = async () => {
+          if (!ch.extraResources) ch.extraResources = {};
+          const cur = ch.extraResources[er.id] ?? er.max;
+          ch.extraResources[er.id] = Math.max(0, cur + Number(b.dataset.delta));
           await saveActiveChar(true);
           renderSheet();
         };
@@ -1881,13 +2128,16 @@
                 ? `<p class="muted" style="font-size:12.5px;margin:0;">Nenhuma arma no inventário. Adicione armas na aba <strong>Inventário & Catálogo</strong>.</p>`
                 : weapons
                     .map((w) => {
-                      const isRanged = w.subtype === 'arma_fogo' || w.subtype === 'arma_disparo' || (w.range && w.range !== '—' && w.range !== 'Corpo a corpo');
+                      const isRanged = (w.subtype && (w.subtype.includes('fogo') || w.subtype.includes('disparo'))) || (w.range && w.range !== '—' && w.range !== 'Corpo a corpo');
                       const skillId = isRanged ? 'pontaria' : 'luta';
                       const attrKey = isRanged ? 'agi' : w.agile ? 'agi' : 'for';
                       const skillState = ch.skills[skillId] || { tier: 0, other: 0 };
                       let atkBonus = Number(skillState.tier || 0) + Number(skillState.other || 0);
-                      if ((w.mods || []).includes('certeira')) atkBonus += 2;
+                      if ((w.mods || []).includes('certeira') || (w.mods || []).includes('alongada')) atkBonus += 2;
                       const profLbl = getProfLabel(w.prof);
+                      const matchingAmmo = d.useAmmoCount && isRanged
+                        ? (ch.inventory || []).find((it) => it.type === 'municao' && (it.ammoCurrent ?? it.ammoMax ?? 0) > 0)
+                        : null;
 
                       return `
                         <div class="attack-card">
@@ -1898,10 +2148,13 @@
                                 ${profLbl ? `${profLbl} · ` : ''}${isRanged ? 'Pontaria' : 'Luta'} (${attrKey.toUpperCase()}) · Dano ${esc(w.dmg || '—')} · Crít ${esc(w.crit || '20/2x')} · ${esc(w.range || 'Corpo a corpo')}
                               </div>
                             </div>
-                            <span class="tag">Cat ${getCatRoman(getItemFinalCategory(w, ch))}</span>
+                            <div style="display:flex;gap:4px;align-items:center;">
+                              ${d.useAmmoCount && isRanged ? `<span class="tag ${matchingAmmo ? 'tag-accent' : 'tag-danger'}">🔫 ${matchingAmmo ? `${matchingAmmo.ammoCurrent}/${matchingAmmo.ammoMax}` : 'Sem Munição'}</span>` : ''}
+                              <span class="tag">Cat ${getCatRoman(getItemFinalCategory(w, ch))}</span>
+                            </div>
                           </div>
                           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-name="${esc(w.name)}">
+                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
                               🎲 Ataque (+${atkBonus})
                             </button>
                             ${
@@ -1935,53 +2188,88 @@
                   <th>Rolar</th>
                 </tr>
               </thead>
-              <tbody>
-                ${filteredSkills
-                  .map((p) => {
-                    const st = ch.skills[p.id] || { tier: 0, other: 0 };
-                    const loadPen = p.carga && (d.overburdened || d.overMaxCarry) ? -5 : 0;
-                    const total = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
-                    const attrVal = ch.attrs[p.attr] ?? 1;
-                    return `
-                      <tr>
-                        <td>
-                          <strong>${esc(p.name)}</strong>
-                          <span class="skill-flags">
-                            ${p.onlyTrained ? `<span class="skill-flag" title="Somente Treinada">T</span>` : ''}
-                            ${p.carga ? `<span class="skill-flag" title="Sofre Penalidade de Carga">C</span>` : ''}
-                            ${p.kit ? `<span class="skill-flag" title="Requer Kit">K</span>` : ''}
-                          </span>
-                        </td>
-                        <td class="mono muted">${p.attr.toUpperCase()} (${attrVal})</td>
-                        <td>
-                          <select data-skill-tier="${p.id}" style="width:auto;padding:4px 6px;font-size:12px;">
-                            <option value="0" ${st.tier === 0 ? 'selected' : ''}>Destr. (+0)</option>
-                            <option value="5" ${st.tier === 5 ? 'selected' : ''}>Treinado (+5)</option>
-                            <option value="10" ${st.tier === 10 ? 'selected' : ''}>Veterano (+10)</option>
-                            <option value="15" ${st.tier === 15 ? 'selected' : ''}>Expert (+15)</option>
-                          </select>
-                        </td>
-                        <td>
-                          <input type="number" data-skill-other="${p.id}" value="${st.other || 0}" style="width:62px;padding:4px 6px;text-align:center;" />
-                        </td>
-                        <td class="mono" style="font-weight:700;color:var(--accent);">${total >= 0 ? '+' + total : total}</td>
-                        <td>
-                          <button class="btn btn-xs" data-roll-skill="${p.id}">🎲</button>
-                        </td>
-                      </tr>
-                    `;
-                  })
-                  .join('')}
-              </tbody>
+              <tbody id="skills-tbody"></tbody>
             </table>
           </div>
         </div>
       </div>
     `;
 
+    function renderSkillsRows(curD) {
+      const tbody = root.querySelector('#skills-tbody');
+      if (!tbody) return;
+      const sq2 = state.filters.skillQuery.toLowerCase();
+      const list = D.PERICIAS.filter((p) => !sq2 || p.name.toLowerCase().includes(sq2));
+      tbody.innerHTML = list.map((p) => {
+        const st = ch.skills[p.id] || { tier: 0, other: 0 };
+        const loadPen = p.carga && (curD.overburdened || curD.overMaxCarry) ? -5 : 0;
+        const total = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
+        const attrVal = ch.attrs[p.attr.toLowerCase()] ?? 1;
+        return `
+          <tr>
+            <td>
+              <strong>${esc(p.name)}</strong>
+              <span class="skill-flags">
+                ${p.onlyTrained ? `<span class="skill-flag" title="Somente Treinada">T</span>` : ''}
+                ${p.carga ? `<span class="skill-flag" title="Sofre Penalidade de Carga">C</span>` : ''}
+                ${p.kit ? `<span class="skill-flag" title="Requer Kit">K</span>` : ''}
+              </span>
+            </td>
+            <td class="mono muted">${p.attr.toUpperCase()} (${attrVal})</td>
+            <td>
+              <select data-skill-tier="${p.id}" style="width:auto;padding:4px 6px;font-size:12px;">
+                <option value="0" ${st.tier === 0 ? 'selected' : ''}>Destr. (+0)</option>
+                <option value="5" ${st.tier === 5 ? 'selected' : ''}>Treinado (+5)</option>
+                <option value="10" ${st.tier === 10 ? 'selected' : ''}>Veterano (+10)</option>
+                <option value="15" ${st.tier === 15 ? 'selected' : ''}>Expert (+15)</option>
+              </select>
+            </td>
+            <td>
+              <input type="number" data-skill-other="${p.id}" value="${st.other || 0}" style="width:62px;padding:4px 6px;text-align:center;" />
+            </td>
+            <td class="mono" style="font-weight:700;color:var(--accent);">${total >= 0 ? '+' + total : total}</td>
+            <td>
+              <button class="btn btn-xs" data-roll-skill="${p.id}">🎲</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('[data-skill-tier]').forEach((sel) => {
+        sel.onchange = async () => {
+          const sid = sel.dataset.skillTier;
+          if (!ch.skills[sid]) ch.skills[sid] = { tier: 0, other: 0 };
+          ch.skills[sid].tier = Number(sel.value);
+          await saveActiveChar(true);
+          renderSkillsRows(computeDerived(ch));
+        };
+      });
+      tbody.querySelectorAll('[data-skill-other]').forEach((inp) => {
+        inp.onchange = async () => {
+          const sid = inp.dataset.skillOther;
+          if (!ch.skills[sid]) ch.skills[sid] = { tier: 0, other: 0 };
+          ch.skills[sid].other = Number(inp.value) || 0;
+          await saveActiveChar(true);
+          renderSkillsRows(computeDerived(ch));
+        };
+      });
+      tbody.querySelectorAll('[data-roll-skill]').forEach((btn) => {
+        btn.onclick = () => {
+          const sid = btn.dataset.rollSkill;
+          const p = D.PERICIAS.find((x) => x.id === sid);
+          const st = ch.skills[sid] || { tier: 0, other: 0 };
+          const loadPen = p.carga && (curD.overburdened || curD.overMaxCarry) ? -5 : 0;
+          const bonus = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
+          rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
+        };
+      });
+    }
+
+    renderSkillsRows(d);
+
     root.querySelector('#skill-search').oninput = (e) => {
       state.filters.skillQuery = e.target.value;
-      renderOverviewTab(root, ch, d);
+      renderSkillsRows(d);
     };
 
     root.querySelectorAll('[data-attr-mod]').forEach((b) => {
@@ -2028,14 +2316,22 @@
         const st = ch.skills[sid] || { tier: 0, other: 0 };
         const loadPen = p.carga && (d.overburdened || d.overMaxCarry) ? -5 : 0;
         const bonus = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
-        rollOrdemDice(ch.attrs[p.attr], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
+        rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
       };
     });
 
     root.querySelectorAll('[data-roll-atk]').forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const attrVal = ch.attrs[btn.dataset.attr] ?? 1;
         const bonus = Number(btn.dataset.bonus) || 0;
+        if (d.useAmmoCount && btn.dataset.ammoUid) {
+          const ammoIt = (ch.inventory || []).find((it) => it.uid === btn.dataset.ammoUid);
+          if (ammoIt && (ammoIt.ammoCurrent ?? 0) > 0) {
+            ammoIt.ammoCurrent -= 1;
+            await saveActiveChar(true);
+            renderOverviewTab(root, ch, computeDerived(ch));
+          }
+        }
         rollOrdemDice(attrVal, bonus, `Ataque: ${btn.dataset.name}`);
       };
     });
@@ -2101,7 +2397,7 @@
             ${
               d.track
                 ? (d.isSurvivor ? ['2', '4'] : ['10', '40', '65', '99'])
-                    .filter((lvl) => (d.isSurvivor ? d.stage >= Number(lvl) : ch.nex >= Number(lvl)) && d.track.abilities[lvl])
+                    .filter((lvl) => (d.isSurvivor ? d.stage >= Number(lvl) : d.effNex >= Number(lvl)) && d.track.abilities[lvl])
                     .map(
                       (lvl) => `
                     <div class="ability-card">
@@ -2126,27 +2422,7 @@
               <h3 class="panel-title">⭐ Poderes Gerais (${(ch.generalPowers || []).length})</h3>
               <input type="text" id="gp-search" placeholder="Filtrar poder geral..." value="${esc(state.filters.gpQuery)}" style="max-width:190px;" />
             </div>
-            <div style="max-height:360px;overflow-y:auto;">
-              ${filteredGP
-                .map((gp) => {
-                  const owned = (ch.generalPowers || []).includes(gp.id);
-                  return `
-                    <div class="ability-card" style="opacity:${owned ? 1 : 0.82};">
-                      <div class="ability-card-head">
-                        <h4>${esc(gp.name)}</h4>
-                        <div style="display:flex;gap:6px;align-items:center;">
-                          ${gp.req ? `<span class="tag">${esc(gp.req)}</span>` : ''}
-                          <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-gp="${gp.id}">
-                            ${owned ? 'Remover' : '+ Adquirir'}
-                          </button>
-                        </div>
-                      </div>
-                      <p>${esc(gp.desc)}</p>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>
+            <div id="gp-list-wrap" style="max-height:360px;overflow-y:auto;"></div>
           </div>
 
           <div class="panel">
@@ -2218,6 +2494,32 @@
             </div>
           </div>
 
+          <!-- PODERES DE SACRIFÍCIO (HEXATOMBE - AS#03) -->
+          <div class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title">🩸 Poderes de Sacrifício (${(ch.sacrificePowers || []).length})</h3>
+              <span class="tag">Hexatombe (AS#03)</span>
+            </div>
+            <div style="max-height:260px;overflow-y:auto;">
+              ${(D.SACRIFICE_POWERS || [])
+                .map((sp) => {
+                  const owned = (ch.sacrificePowers || []).includes(sp.id);
+                  return `
+                    <div class="ability-card" style="--el-color:#ef4444;opacity:${owned ? 1 : 0.8};">
+                      <div class="ability-card-head">
+                        <h4>${esc(sp.name)}</h4>
+                        <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-sp="${sp.id}">
+                          ${owned ? 'Remover' : '+ Adquirir'}
+                        </button>
+                      </div>
+                      <p>${esc(sp.desc)}</p>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
           <div class="panel">
             <div class="panel-header">
               <h3 class="panel-title">Poderes Paranormais (${D.PARANORMAL_POWERS.length})</h3>
@@ -2227,6 +2529,8 @@
                 <option value="energia" ${ppEl === 'energia' ? 'selected' : ''}>Energia</option>
                 <option value="morte" ${ppEl === 'morte' ? 'selected' : ''}>Morte</option>
                 <option value="sangue" ${ppEl === 'sangue' ? 'selected' : ''}>Sangue</option>
+                <option value="intencao" ${ppEl === 'intencao' ? 'selected' : ''}>Intenção (AS#02)</option>
+                <option value="transmissao" ${ppEl === 'transmissao' ? 'selected' : ''}>Transmissão (AS#05)</option>
               </select>
             </div>
             <div style="max-height:540px;overflow-y:auto;">
@@ -2300,17 +2604,53 @@
       };
     }
 
+    function renderGpList() {
+      const wrap = root.querySelector('#gp-list-wrap');
+      if (!wrap) return;
+      const q2 = state.filters.gpQuery.toLowerCase();
+      const list = (D.GENERAL_POWERS || []).filter((g) => !q2 || g.name.toLowerCase().includes(q2) || g.desc.toLowerCase().includes(q2));
+      wrap.innerHTML = list.map((gp) => {
+        const owned = (ch.generalPowers || []).includes(gp.id);
+        return `
+          <div class="ability-card" style="opacity:${owned ? 1 : 0.82};">
+            <div class="ability-card-head">
+              <h4>${esc(gp.name)}</h4>
+              <div style="display:flex;gap:6px;align-items:center;">
+                ${gp.req ? `<span class="tag">${esc(gp.req)}</span>` : ''}
+                <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-gp="${gp.id}">
+                  ${owned ? 'Remover' : '+ Adquirir'}
+                </button>
+              </div>
+            </div>
+            <p>${esc(gp.desc)}</p>
+          </div>
+        `;
+      }).join('');
+      wrap.querySelectorAll('[data-toggle-gp]').forEach((btn) => {
+        btn.onclick = async () => {
+          const id = btn.dataset.toggleGp;
+          if (!ch.generalPowers) ch.generalPowers = [];
+          if (ch.generalPowers.includes(id)) ch.generalPowers = ch.generalPowers.filter((x) => x !== id);
+          else ch.generalPowers.push(id);
+          await saveActiveChar(true);
+          renderSheet();
+        };
+      });
+    }
+
+    renderGpList();
+
     root.querySelector('#gp-search').oninput = (e) => {
       state.filters.gpQuery = e.target.value;
-      renderPowersTab(root, ch, d);
+      renderGpList();
     };
 
-    root.querySelectorAll('[data-toggle-gp]').forEach((btn) => {
-      btn.onclick = async () => {
-        const id = btn.dataset.toggleGp;
-        if (!ch.generalPowers) ch.generalPowers = [];
-        if (ch.generalPowers.includes(id)) ch.generalPowers = ch.generalPowers.filter((x) => x !== id);
-        else ch.generalPowers.push(id);
+    root.querySelectorAll('[data-toggle-sp]').forEach((b) => {
+      b.onclick = async () => {
+        const id = b.dataset.toggleSp;
+        if (!ch.sacrificePowers) ch.sacrificePowers = [];
+        if (ch.sacrificePowers.includes(id)) ch.sacrificePowers = ch.sacrificePowers.filter((x) => x !== id);
+        else ch.sacrificePowers.push(id);
         await saveActiveChar(true);
         renderSheet();
       };
@@ -2499,7 +2839,7 @@
                     const finalCat = getItemFinalCategory(item, ch);
                     const modNames = (item.mods || []).map((mid) => findModName(mid)).filter(Boolean);
                     const maldObjs = (item.maldicoes || []).map((mid) => findMaldObj(mid)).filter(Boolean);
-                    const canWorkshop = ['arma', 'municao', 'protecao', 'acessorio'].includes(item.type);
+                    const canWorkshop = ['arma', 'municao', 'protecao', 'acessorio', 'explosivo'].includes(item.type);
                     const profLbl = getProfLabel(item.prof);
 
                     return `
@@ -2512,7 +2852,17 @@
                             <div class="mono muted" style="font-size:11px;margin-top:2px;">
                               Cat ${getCatRoman(finalCat)} · ${item.spaces} esp. · Qtd: ${item.qty || 1}
                               ${item.dmg ? ` · Dano ${esc(item.dmg)}` : ''}
+                              ${d.useAmmoCount && item.type === 'municao' ? ` · 🔫 ${item.ammoCurrent ?? item.ammoMax ?? 20}/${item.ammoMax ?? 20}` : ''}
                             </div>
+                            ${
+                              d.useAmmoCount && item.type === 'municao'
+                                ? `<div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
+                                     <button class="btn btn-xs" data-ammo-delta="${esc(item.uid)}" data-delta="-1">-1 Disparo</button>
+                                     <button class="btn btn-xs" data-ammo-delta="${esc(item.uid)}" data-delta="-3">-3 Rajada</button>
+                                     <button class="btn btn-xs btn-accent-outline" data-ammo-reload="${esc(item.uid)}">↻ Recarregar</button>
+                                   </div>`
+                                : ''
+                            }
                           </div>
                           <div style="display:flex;gap:5px;flex-wrap:wrap;">
                             <button class="btn btn-xs ${item.equipped ? 'btn-primary' : ''}" data-inv-equip="${esc(item.uid)}">
@@ -2565,9 +2915,7 @@
               <option value="especial_amaldicoado" ${ct === 'especial_amaldicoado' ? 'selected' : ''}>Itens Amaldiçoados</option>
             </select>
           </div>
-          <div class="catalog-list">
-            ${renderGroupedCatalog()}
-          </div>
+          <div class="catalog-list" id="cat-list-wrap"></div>
         </div>
       </div>
     `;
@@ -2577,20 +2925,93 @@
       await saveActiveChar(true);
       renderSheet();
     };
+    function renderCatList() {
+      const wrap = root.querySelector('#cat-list-wrap');
+      if (!wrap) return;
+      const cq2 = state.filters.catalogQuery.toLowerCase();
+      const ct2 = state.filters.catalogType;
+      const fc = D.ITEMS_CATALOG.filter((item) => {
+        const matchQ = !cq2 || item.name.toLowerCase().includes(cq2) || (item.desc || '').toLowerCase().includes(cq2);
+        let matchT = false;
+        if (ct2 === 'all') matchT = true;
+        else if (ct2 === 'arma_simples') matchT = item.type === 'arma' && item.prof === 'simples';
+        else if (ct2 === 'arma_tatica') matchT = item.type === 'arma' && item.prof === 'tatica';
+        else if (ct2 === 'arma_pesada') matchT = item.type === 'arma' && item.prof === 'pesada';
+        else matchT = item.type === ct2;
+        return matchQ && matchT;
+      });
+      if (ct2 === 'all' || ct2 === 'arma') {
+        const simples = fc.filter((i) => i.type === 'arma' && i.prof === 'simples');
+        const taticas = fc.filter((i) => i.type === 'arma' && i.prof === 'tatica');
+        const pesadas = fc.filter((i) => i.type === 'arma' && i.prof === 'pesada');
+        const others = fc.filter((i) => i.type !== 'arma');
+        let html = '';
+        if (simples.length) html += `<div class="catalog-section-title">Armas Simples (${simples.length})</div>` + simples.map(renderCatalogCard).join('');
+        if (taticas.length) html += `<div class="catalog-section-title">Armas Táticas (${taticas.length})</div>` + taticas.map(renderCatalogCard).join('');
+        if (pesadas.length) html += `<div class="catalog-section-title">Armas Pesadas (${pesadas.length})</div>` + pesadas.map(renderCatalogCard).join('');
+        if (others.length) html += `<div class="catalog-section-title">Outros Equipamentos (${others.length})</div>` + others.map(renderCatalogCard).join('');
+        wrap.innerHTML = html || `<p class="muted">Nenhum item encontrado.</p>`;
+      } else {
+        wrap.innerHTML = fc.length ? fc.map(renderCatalogCard).join('') : `<p class="muted">Nenhum item encontrado.</p>`;
+      }
+      wrap.querySelectorAll('[data-add-catalog]').forEach((btn) => {
+        btn.onclick = async () => {
+          const tpl = D.ITEMS_CATALOG.find((x) => x.id === btn.dataset.addCatalog);
+          if (!tpl) return;
+          if (!ch.inventory) ch.inventory = [];
+          const hasChuva = (ch.classPowers || []).includes('chuva_de_balas');
+          const baseAmmo = tpl.type === 'municao' ? (D.AMMO_DEFAULTS?.[tpl.id]?.max || 20) : 0;
+          const ammoBonus = tpl.type === 'municao' && hasChuva && (tpl.id === 'balas_curtas' || tpl.id === 'balas_longas') ? 10 : 0;
+          const ammoMax = baseAmmo ? baseAmmo + ammoBonus : 0;
+          ch.inventory.push({
+            uid: uid('inv'),
+            catalogId: tpl.id,
+            name: tpl.name,
+            type: tpl.type,
+            subtype: tpl.subtype || tpl.type,
+            prof: tpl.prof || '',
+            cat: tpl.cat || 0,
+            spaces: tpl.spaces || 0,
+            qty: 1,
+            equipped: tpl.type === 'protecao' || tpl.type === 'arma',
+            isFavorite: false,
+            dmg: tpl.dmg || '',
+            crit: tpl.crit || '',
+            range: tpl.range || '',
+            dmgType: tpl.dmgType || '',
+            agile: Boolean(tpl.agile),
+            ammoMax,
+            ammoCurrent: ammoMax,
+            mods: [],
+            maldicoes: []
+          });
+          await saveActiveChar(true);
+          toast(`${tpl.name} adicionado ao inventário.`);
+          renderSheet();
+        };
+      });
+    }
+
+    renderCatList();
+
     root.querySelector('#cat-search').oninput = (e) => {
       state.filters.catalogQuery = e.target.value;
-      renderInventoryTab(root, ch, d);
+      renderCatList();
     };
     root.querySelector('#cat-type-filter').onchange = (e) => {
       state.filters.catalogType = e.target.value;
-      renderInventoryTab(root, ch, d);
+      renderCatList();
     };
 
-    root.querySelectorAll('[data-add-catalog]').forEach((btn) => {
+    if (false) root.querySelectorAll('[data-add-catalog]').forEach((btn) => {
       btn.onclick = async () => {
         const tpl = D.ITEMS_CATALOG.find((x) => x.id === btn.dataset.addCatalog);
         if (!tpl) return;
         if (!ch.inventory) ch.inventory = [];
+        const hasChuva = (ch.classPowers || []).includes('chuva_de_balas');
+        const baseAmmo = tpl.type === 'municao' ? (D.AMMO_DEFAULTS?.[tpl.id]?.max || 20) : 0;
+        const ammoBonus = tpl.type === 'municao' && hasChuva && (tpl.id === 'balas_curtas' || tpl.id === 'balas_longas') ? 10 : 0;
+        const ammoMax = baseAmmo ? baseAmmo + ammoBonus : 0;
         ch.inventory.push({
           uid: uid('inv'),
           catalogId: tpl.id,
@@ -2608,6 +3029,8 @@
           range: tpl.range || '',
           dmgType: tpl.dmgType || '',
           agile: Boolean(tpl.agile),
+          ammoMax,
+          ammoCurrent: ammoMax,
           mods: [],
           maldicoes: []
         });
@@ -2636,6 +3059,33 @@
 
     root.querySelectorAll('[data-inv-workshop]').forEach((btn) => {
       btn.onclick = () => openWorkshopModal(btn.dataset.invWorkshop);
+    });
+
+    root.querySelectorAll('[data-ammo-delta]').forEach((btn) => {
+      btn.onclick = async () => {
+        const it = (ch.inventory || []).find((i) => i.uid === btn.dataset.ammoDelta);
+        if (!it) return;
+        const max = it.ammoMax || 20;
+        const cur = it.ammoCurrent ?? max;
+        it.ammoCurrent = Math.max(0, Math.min(max, cur + Number(btn.dataset.delta)));
+        await saveActiveChar(true);
+        renderInventoryTab(root, ch, d);
+      };
+    });
+
+    root.querySelectorAll('[data-ammo-reload]').forEach((btn) => {
+      btn.onclick = async () => {
+        const it = (ch.inventory || []).find((i) => i.uid === btn.dataset.ammoReload);
+        if (!it) return;
+        const hasChuva = (ch.classPowers || []).includes('chuva_de_balas');
+        const baseM = D.AMMO_DEFAULTS?.[it.catalogId]?.max || it.ammoMax || 20;
+        const bonus = hasChuva && (it.catalogId === 'balas_curtas' || it.catalogId === 'balas_longas') ? 10 : 0;
+        it.ammoMax = baseM + bonus;
+        it.ammoCurrent = it.ammoMax;
+        await saveActiveChar(true);
+        toast(`${it.name} recarregado (${it.ammoMax})!`);
+        renderInventoryTab(root, ch, d);
+      };
     });
   }
 
@@ -2667,7 +3117,8 @@
     const modal = document.getElementById('modal-workshop');
     const body = document.getElementById('modal-workshop-body');
 
-    const modPoolKey = item.type === 'arma' ? (item.subtype === 'arma_fogo' ? 'arma_fogo' : 'arma_cac') : item.type;
+    const isFirearm = item.subtype && (item.subtype.startsWith('arma_fogo') || item.subtype.startsWith('fogo_'));
+    const modPoolKey = item.type === 'arma' ? (isFirearm ? 'arma_fogo' : 'arma_cac') : item.type;
     const availableMods = D.MODIFICACOES[modPoolKey] || [];
     const maldPoolKey = item.type === 'arma' ? 'arma' : item.type === 'protecao' ? 'protecao' : item.type === 'acessorio' ? 'acessorio' : null;
     const availableMalds = maldPoolKey ? D.MALDICOES[maldPoolKey] || [] : [];
@@ -2851,72 +3302,105 @@
         </div>
       </div>
 
-      ${
-        filtered.length === 0
-          ? `<div class="panel" style="text-align:center;padding:30px;">
-               <p class="muted">${rv === 'mine' ? 'Você ainda não aprendeu rituais com estes filtros. Alterne para "Grimório Completo" para adicionar.' : 'Nenhum ritual encontrado.'}</p>
-             </div>`
-          : `<div class="rituals-grid">
-              ${filtered
-                .map((r) => {
-                  const effEl = getRitualElement(r, ch);
-                  const elObj = D.ELEMENTS[effEl] || { name: effEl === 'variavel' ? 'Elemento à Escolha' : effEl, color: 'var(--accent)' };
-                  const known = learnedIds.includes(r.id);
-                  const baseCost = r.circle === 1 ? 1 : r.circle === 2 ? 3 : r.circle === 3 ? 6 : 10;
-                  return `
-                    <article class="ritual-card" style="--el-color:${elObj.color}">
-                      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                        <div>
-                          <strong style="font-size:15px;">${esc(r.name)}</strong>
-                          <div class="mono" style="font-size:11px;color:${elObj.color};">
-                            ${r.circle}º Círculo · ${esc(elObj.name)} · ${baseCost} ${d.usePD ? 'PD' : 'PE'}
-                          </div>
-                        </div>
-                        <div style="display:flex;gap:5px;">
-                          <button class="btn btn-xs btn-accent-outline" data-cast-ritual="${esc(r.id)}">⚡ Conjurar</button>
-                          <button class="btn btn-xs ${known ? 'btn-danger' : 'btn-primary'}" data-toggle-ritual="${esc(r.id)}">
-                            ${known ? 'Remover' : '+ Aprender'}
-                          </button>
-                        </div>
-                      </div>
-                      ${
-                        r.element === 'variavel' && known
-                          ? `<div style="display:flex;align-items:center;gap:6px;">
-                               <span class="mono muted" style="font-size:11px;">Elemento:</span>
-                               <select data-ritual-el="${esc(r.id)}" style="width:auto;padding:3px 6px;font-size:11.5px;">
-                                 ${['conhecimento', 'energia', 'morte', 'sangue']
-                                   .map((el) => `<option value="${el}" ${effEl === el ? 'selected' : ''}>${esc(D.ELEMENTS[el].name)}</option>`)
-                                   .join('')}
-                               </select>
-                             </div>`
-                          : ''
-                      }
-                      <div class="ritual-meta">
-                        <span>Exec: ${esc(r.exec)}</span> ·
-                        <span>Alc: ${esc(r.range)}</span> ·
-                        <span>Dur: ${esc(r.duration)}</span>
-                        ${r.res ? ` · <span>Res: ${esc(r.res)}</span>` : ''}
-                      </div>
-                      <div style="font-size:12.5px;color:var(--text-secondary);">${esc(r.desc)}</div>
-                      ${
-                        r.discente || r.verdadeiro
-                          ? `<div class="ritual-forms">
-                              ${r.discente ? `<div><strong>Discente:</strong> ${esc(r.discente)}</div>` : ''}
-                              ${r.verdadeiro ? `<div><strong>Verdadeiro:</strong> ${esc(r.verdadeiro)}</div>` : ''}
-                            </div>`
-                          : ''
-                      }
-                    </article>
-                  `;
-                })
-                .join('')}
-            </div>`
-      }
+      <div id="rituals-list-wrap"></div>
     `;
+
+    function renderRitualsList() {
+      const wrap = root.querySelector('#rituals-list-wrap');
+      if (!wrap) return;
+      const rv2 = state.filters.ritualView;
+      const rc2 = state.filters.ritualCircle;
+      const re2 = state.filters.ritualElement;
+      const rq2 = state.filters.ritualQuery.toLowerCase();
+      const lIds = ch.rituals || [];
+      const pl = rv2 === 'mine' ? D.RITUAIS.filter((r) => lIds.includes(r.id)) : D.RITUAIS;
+      const fl = pl.filter((r) => {
+        const mC = rc2 === 'all' || String(r.circle) === String(rc2);
+        const effEl = getRitualElement(r, ch);
+        const mE = re2 === 'all' || effEl === re2 || (r.element === 'variavel' && rv2 === 'all');
+        const mQ = !rq2 || r.name.toLowerCase().includes(rq2) || (r.desc || '').toLowerCase().includes(rq2);
+        return mC && mE && mQ;
+      });
+      wrap.innerHTML = fl.length === 0
+        ? `<div class="panel" style="text-align:center;padding:30px;">
+             <p class="muted">${rv2 === 'mine' ? 'Você ainda não aprendeu rituais com estes filtros. Alterne para "Grimório Completo" para adicionar.' : 'Nenhum ritual encontrado.'}</p>
+           </div>`
+        : `<div class="rituals-grid">
+            ${fl.map((r) => {
+              const effEl = getRitualElement(r, ch);
+              const elObj = D.ELEMENTS[effEl] || { name: effEl === 'variavel' ? 'Elemento à Escolha' : effEl, color: 'var(--accent)' };
+              const known = lIds.includes(r.id);
+              const baseCost = r.circle === 1 ? 1 : r.circle === 2 ? 3 : r.circle === 3 ? 6 : 10;
+              return `
+                <article class="ritual-card" style="--el-color:${elObj.color}">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div>
+                      <strong style="font-size:15px;">${esc(r.name)}</strong>
+                      <div class="mono" style="font-size:11px;color:${elObj.color};">
+                        ${r.circle}º Círculo · ${esc(elObj.name)} · ${baseCost} ${d.usePD ? 'PD' : 'PE'}
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:5px;">
+                      <button class="btn btn-xs btn-accent-outline" data-cast-ritual="${esc(r.id)}">⚡ Conjurar</button>
+                      <button class="btn btn-xs ${known ? 'btn-danger' : 'btn-primary'}" data-toggle-ritual="${esc(r.id)}">
+                        ${known ? 'Remover' : '+ Aprender'}
+                      </button>
+                    </div>
+                  </div>
+                  ${r.element === 'variavel' && known
+                    ? `<div style="display:flex;align-items:center;gap:6px;">
+                         <span class="mono muted" style="font-size:11px;">Elemento:</span>
+                         <select data-ritual-el="${esc(r.id)}" style="width:auto;padding:3px 6px;font-size:11.5px;">
+                           ${['conhecimento', 'energia', 'morte', 'sangue'].map((el) => `<option value="${el}" ${effEl === el ? 'selected' : ''}>${esc(D.ELEMENTS[el].name)}</option>`).join('')}
+                         </select>
+                       </div>`
+                    : ''}
+                  <div class="ritual-meta">
+                    <span>Exec: ${esc(r.exec)}</span> ·
+                    <span>Alc: ${esc(r.range)}</span> ·
+                    <span>Dur: ${esc(r.duration)}</span>
+                    ${r.res ? ` · <span>Res: ${esc(r.res)}</span>` : ''}
+                  </div>
+                  <div style="font-size:12.5px;color:var(--text-secondary);">${esc(r.desc)}</div>
+                  ${r.discente || r.verdadeiro
+                    ? `<div class="ritual-forms">
+                        ${r.discente ? `<div><strong>Discente:</strong> ${esc(r.discente)}</div>` : ''}
+                        ${r.verdadeiro ? `<div><strong>Verdadeiro:</strong> ${esc(r.verdadeiro)}</div>` : ''}
+                      </div>`
+                    : ''}
+                </article>
+              `;
+            }).join('')}
+          </div>`;
+
+      wrap.querySelectorAll('[data-ritual-el]').forEach((sel) => {
+        sel.onchange = async () => {
+          if (!ch.ritualElements) ch.ritualElements = {};
+          ch.ritualElements[sel.dataset.ritualEl] = sel.value;
+          await saveActiveChar(true);
+          renderRitualsList();
+        };
+      });
+      wrap.querySelectorAll('[data-toggle-ritual]').forEach((b) => {
+        b.onclick = async () => {
+          const rid = b.dataset.toggleRitual;
+          if (!ch.rituals) ch.rituals = [];
+          if (ch.rituals.includes(rid)) ch.rituals = ch.rituals.filter((x) => x !== rid);
+          else ch.rituals.push(rid);
+          await saveActiveChar(true);
+          renderRitualsTab(root, ch, d);
+        };
+      });
+      wrap.querySelectorAll('[data-cast-ritual]').forEach((b) => {
+        b.onclick = () => openRitualCastModal(b.dataset.castRitual);
+      });
+    }
+
+    renderRitualsList();
 
     root.querySelector('#rit-search').oninput = (e) => {
       state.filters.ritualQuery = e.target.value;
-      renderRitualsTab(root, ch, d);
+      renderRitualsList();
     };
     root.querySelectorAll('[data-rv]').forEach((b) => {
       b.onclick = () => {
@@ -3186,7 +3670,7 @@
     body.innerHTML = `
       <div class="modal-header">
         <div>
-          <h2>⚡ Progressão NEX ${targetNex}% — Cards de Upgrade</h2>
+          <h2>⚡ Progressão ${d.separateLevelNex ? `Nível ${d.level} (${targetNex}% equiv.)` : `NEX ${targetNex}%`} — Cards de Upgrade</h2>
           <div class="mono muted" style="font-size:12px;">
             PV Máx: ${d.pvMax} · ${d.usePD ? `PD Máx: ${d.pdMax}` : `PE Máx: ${d.peMax} · SAN Máx: ${d.sanMax}`} · Limite/Turno: ${d.peLimit}
           </div>
@@ -3680,6 +4164,11 @@
     document.getElementById('btn-quick-roll').onclick = () => rollOrdemDice(1, 0, 'Rolagem Livre (1d20)');
     document.getElementById('btn-firebase-cfg').onclick = openFirebaseModal;
     document.getElementById('dice-drawer-toggle').onclick = () => document.getElementById('dice-drawer').classList.toggle('collapsed');
+    document.getElementById('dice-drawer-close').onclick = () => document.getElementById('dice-drawer').classList.add('collapsed');
+    document.getElementById('dice-drawer-clear').onclick = () => {
+      state.rollLog = [];
+      renderDiceDrawer(false);
+    };
 
     document.querySelectorAll('.modal-backdrop').forEach((bd) => {
       bd.addEventListener('click', (e) => {
