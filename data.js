@@ -1404,3 +1404,293 @@ window.OP_DATA = {
     { id: 'programada', name: 'Programada (AS#04)', effect: 'Detona por temporizador ou controle remoto até alcance longo.' }
   ];
 })();
+
+// ============================================================================
+// BESTIÁRIO COMPLETO (OPRPG + SAH + ARQUIVOS SECRETOS)
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D) return;
+
+  D.CREATURE_SOURCES = [
+    { id: 'basico', name: 'Livro Básico (OPRPG)' },
+    { id: 'sah', name: 'Sobrevivendo ao Horror' },
+    { id: 'as1', name: 'Arquivos Secretos #01' },
+    { id: 'as2', name: 'Arquivos Secretos #02' },
+    { id: 'as3', name: 'Arquivos Secretos #03' },
+    { id: 'as4', name: 'Arquivos Secretos #04' },
+    { id: 'as5', name: 'Arquivos Secretos #05' },
+    { id: 'custom', name: 'Ameaças Customizadas' }
+  ];
+
+  D.CREATURE_ELEMENTS = {
+    sangue: { id: 'sangue', name: 'Sangue', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.45)' },
+    morte: { id: 'morte', name: 'Morte', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.10)', border: 'rgba(148, 163, 184, 0.38)' },
+    conhecimento: { id: 'conhecimento', name: 'Conhecimento', color: '#eab308', bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.45)' },
+    energia: { id: 'energia', name: 'Energia', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.12)', border: 'rgba(168, 85, 247, 0.45)' },
+    medo: { id: 'medo', name: 'Medo', color: '#3b82f6', bg: 'rgba(30, 64, 175, 0.24)', border: 'rgba(30, 64, 175, 0.70)' },
+    realidade: { id: 'realidade', name: 'Realidade', color: '#f8fafc', bg: 'rgba(248, 250, 252, 0.10)', border: 'rgba(248, 250, 252, 0.55)' }
+  };
+
+  D.CREATURES = [
+    // --- LIVRO BÁSICO: SANGUE ---
+    { id: 'zumbi_sangue', name: 'Zumbi de Sangue', vd: 20, element: 'sangue', source: 'basico', size: 'Médio', pv: 45, def: 17, attacks: 'Garras +7 (1d6+5 corte)', abilities: 'Faro, Instinto Bestial (+2 ataque se machucado).', desc: 'Cadáver reanimado pela fúria do Sangue, movido por dor e sede.' },
+    { id: 'aberracao_carne', name: 'Aberração de Carne', vd: 40, element: 'sangue', source: 'basico', size: 'Grande', pv: 70, def: 19, attacks: 'Pancada +10 (1d10+8 impacto)', abilities: 'Agarrar Aprimorado, Absorver Carne (recupera 10 PV).', desc: 'Massa deformada de músculos e membros fundidos.' },
+    { id: 'zumbi_bestial', name: 'Zumbi de Sangue Bestial', vd: 100, element: 'sangue', source: 'basico', size: 'Grande', pv: 180, def: 24, attacks: 'Mordida +17 (2d10+12 perf.) e 2x Garras +17 (2d6+10)', abilities: 'Frenesi, RD 5, Salta 9m.', desc: 'Versão hiperdesenvolvida com mandíbula colossal e agilidade predatória.' },
+    { id: 'mulher_afogada', name: 'Mulher Afogada', vd: 140, element: 'sangue', source: 'basico', size: 'Médio', pv: 210, def: 28, attacks: 'Cabelos +21 (2d8+10 impacto)', abilities: 'Afogamento em Sangue (sufoca em alcance curto), Presença Perturbadora DT 23.', desc: 'Entidade afogada em fluido rubro que arrasta vítimas para o fundo.' },
+    { id: 'enpap_x', name: 'Enpap-X', vd: 180, element: 'sangue', source: 'basico', size: 'Grande', pv: 360, def: 31, attacks: '2x Pancadas +24 (3d8+16 impacto)', abilities: 'Correntes Ardentes, Fúria Crescente (+2 ataque/dano por golpe sofrido).', desc: 'Colosso acorrentado que transforma sofrimento em força bruta.' },
+    { id: 'minotauro', name: 'Minotauro', vd: 280, element: 'sangue', source: 'basico', size: 'Grande', pv: 580, def: 38, attacks: 'Machado +32 (4d12+22 corte) e Chifrada +30 (3d10+18)', abilities: 'Investida Imparável, RD 15, Labirinto de Ódio.', desc: 'Fera bovina blindada que caça intrusos sem trégua.' },
+    { id: 'carente', name: 'O Carente', vd: 300, element: 'sangue', source: 'basico', size: 'Grande', pv: 650, def: 40, attacks: 'Tentáculos +34 (4d10+20 perf.)', abilities: 'Abraço Materno (drena PV e SAN), Mimetizar Voz Infantil.', desc: 'Criatura grotesca que anseia por afeto mortal.' },
+    { id: 'tita_sangue', name: 'Titã de Sangue', vd: 320, element: 'sangue', source: 'basico', size: 'Enorme', pv: 750, def: 41, attacks: 'Esmagar +36 (5d12+25 impacto)', abilities: 'Regeneração 20, Onda de Choque Rubra.', desc: 'Gigante de carne viva capaz de devastar quarteirões.' },
+    { id: 'kerberos', name: 'Kerberos', vd: 340, element: 'sangue', source: 'basico', size: 'Enorme', pv: 820, def: 42, attacks: '3x Mordidas +38 (4d10+20 perf.)', abilities: 'Três Cabeças (3 reações), Baforada Ácida de Sangue.', desc: 'Cão tricéfalo infernal guardião das profundezas.' },
+    { id: 'o_diabo', name: 'O Diabo (Relíquia de Sangue)', vd: 400, element: 'sangue', source: 'basico', size: 'Médio', pv: 1300, def: 52, attacks: 'Tridente/Garras +45 (6d12+30)', abilities: 'Pacto de Sangue, Portador da Relíquia, Imunidade a Sangue, Enigma de Medo.', desc: 'Entidade suprema do Sangue, senhor dos pactos e da dor.' },
+
+    // --- LIVRO BÁSICO: MORTE ---
+    { id: 'esqueleto_lodo', name: 'Esqueleto de Lodo', vd: 20, element: 'morte', source: 'basico', size: 'Médio', pv: 40, def: 16, attacks: 'Ossos +6 (1d6+4 imp. + 1d4 Morte)', abilities: 'Remontar-se (se não destruído com Fogo/Energia).', desc: 'Ossada envolta em lodo preto que se reergue do tempo.' },
+    { id: 'enraizado', name: 'Enraizado', vd: 40, element: 'morte', source: 'basico', size: 'Médio', pv: 75, def: 18, attacks: 'Gavinhas +9 (1d8+5 + 1d6 Morte)', abilities: 'Enredar em Lodo (imobiliza), Drenar Tempo.', desc: 'Corpo tomado por raízes negras de lodo espesso.' },
+    { id: 'succ', name: 'Succ', vd: 40, element: 'morte', source: 'basico', size: 'Pequeno', pv: 60, def: 20, attacks: 'Sufocar +10 (2d6+4 Morte)', abilities: 'Furtivo, Suga Ar dos Pulmões.', desc: 'Parasita de lodo que asfixia vítimas desprevenidas.' },
+    { id: 'aracnasita', name: 'Aracnasita', vd: 80, element: 'morte', source: 'basico', size: 'Grande', pv: 140, def: 23, attacks: 'Presas +14 (2d8+8 + veneno de lodo)', abilities: 'Teia Temporal (deixa lento), Escalada.', desc: 'Aracnídeo de ossos e lodo que tece fios que envelhecem.' },
+    { id: 'escutado', name: 'Escutado', vd: 80, element: 'morte', source: 'basico', size: 'Médio', pv: 130, def: 22, attacks: 'Grito Temporal +13 (3d6 Morte)', abilities: 'Melodia Hipnótica, Percepção Auditiva Extrema.', desc: 'Ser sem olhos guiado por uma música fúnebre constante.' },
+    { id: 'mumia_xipofaga', name: 'Múmia Xipófaga', vd: 180, element: 'morte', source: 'basico', size: 'Médio', pv: 320, def: 30, attacks: '2x Faixas +23 (2d10+12 Morte)', abilities: 'Maldição da Decomposição, 2 Ações por Turno.', desc: 'Dois corpos mumificados ligados por lodo eterno.' },
+    { id: 'carnical_preto', name: 'Carniçal Preto da Morte', vd: 200, element: 'morte', source: 'basico', size: 'Médio', pv: 390, def: 34, attacks: '2x Garras +26 (3d8+14 Morte)', abilities: 'Hipnose do Lodo, Controle de Cadáveres, RD 10.', desc: 'Predador elegante e letal que reanima mortos com um olhar.' },
+    { id: 'marionete', name: 'Marionete', vd: 280, element: 'morte', source: 'basico', size: 'Grande', pv: 540, def: 37, attacks: 'Fios +31 (4d8+18 corte/Morte)', abilities: 'Controlar Corpo, Fios Invisíveis de Lodo.', desc: 'Boneco colossal que manipula vítimas como títeres.' },
+    { id: 'nidere', name: 'Nidere', vd: 320, element: 'morte', source: 'basico', size: 'Grande', pv: 720, def: 41, attacks: 'Garras Invertidas +35 (5d10+20 Morte)', abilities: 'Caçador Implacável, Distorção Temporal.', desc: 'Fera esquelética invertida que persegue sua presa até o fim.' },
+    { id: 'sempiterno', name: 'Sempiterno', vd: 360, element: 'morte', source: 'basico', size: 'Enorme', pv: 900, def: 44, attacks: 'Toque do Fim +40 (6d10+25 Morte)', abilities: 'Aura de Envelhecimento, Imunidade a Tempo.', desc: 'Manifestação pura do tempo parado e da espiral eterna.' },
+    { id: 'deus_da_morte', name: 'O Deus da Morte (Relíquia de Morte)', vd: 400, element: 'morte', source: 'basico', size: 'Grande', pv: 1400, def: 54, attacks: 'Lodo Primordial +46 (8d10+30 Morte)', abilities: 'Distorcer Tempo, Portador da Relíquia, Enigma de Medo.', desc: 'A própria entropia encarnada; todas as coisas precisam de um fim.' },
+
+    // --- LIVRO BÁSICO: CONHECIMENTO ---
+    { id: 'existido', name: 'Existido', vd: 20, element: 'conhecimento', source: 'basico', size: 'Médio', pv: 36, def: 16, attacks: 'Toque Mental +7 (1d8+4 Conhecimento)', abilities: 'Sussurros (dano mental em área), Memória Apagada.', desc: 'Pessoa que teve sua existência reescrita pelos Sigilos.' },
+    { id: 'vulto', name: 'Vulto', vd: 40, element: 'conhecimento', source: 'basico', size: 'Médio', pv: 65, def: 20, attacks: 'Garras Sombrias +10 (2d6+4 Conhecimento)', abilities: 'Invisibilidade em Sombras, Furtivo +15.', desc: 'Sombra silenciosa que observa e ataca pelos cantos dos olhos.' },
+    { id: 'lembrado', name: 'Lembrado', vd: 140, element: 'conhecimento', source: 'basico', size: 'Médio', pv: 200, def: 27, attacks: 'Sigilos +20 (3d8+10 Conhecimento)', abilities: 'Reescrever Lembrança, Conjura Rituais de 2º Círculo.', desc: 'Erudito consumido pela verdade absoluta do Outro Lado.' },
+    { id: 'rastejador_sombrio', name: 'Rastejador Sombrio', vd: 140, element: 'conhecimento', source: 'basico', size: 'Grande', pv: 220, def: 28, attacks: 'Mordida +21 (3d8+12)', abilities: 'Engolir para Escuridão, Camuflagem Total.', desc: 'Ser sinuoso feito de tinta e escuridão sólida.' },
+    { id: 'ocioso', name: 'Ocioso', vd: 260, element: 'conhecimento', source: 'basico', size: 'Grande', pv: 480, def: 36, attacks: 'Olhar Inquisidor +29 (5d8+15 mental)', abilities: 'Persegue apenas quem o percebe, Incorpóreo.', desc: 'Entidade alta que permanece imóvel até ser notada.' },
+    { id: 'bicho_papao', name: 'Bicho-Papão', vd: 300, element: 'conhecimento', source: 'basico', size: 'Médio', pv: 620, def: 40, attacks: 'Garras do Medo +33 (4d10+20)', abilities: 'Alimenta-se de Pavor, Teleporte por Armários/Sombras.', desc: 'Pesadelo infantil que se materializa através da crença.' },
+    { id: 'silhueta', name: 'Silhueta', vd: 300, element: 'conhecimento', source: 'basico', size: 'Médio', pv: 600, def: 41, attacks: 'Lâmina de Ouro +34 (5d8+18)', abilities: 'Apagar Existência (Inexistir), Aura Silenciosa.', desc: 'Figura elegante rodeada por sigilos dourados flutuantes.' },
+    { id: 'anjo', name: 'Anjo', vd: 360, element: 'conhecimento', source: 'basico', size: 'Enorme', pv: 920, def: 45, attacks: 'Asas de Sigilos +40 (6d12+25)', abilities: 'Julgamento Divino, Múltiplos Olhos (Imune a flanqueo).', desc: 'Ser incompreensível de asas e olhos dourados.' },
+    { id: 'estrangeiro', name: 'Estrangeiro', vd: 380, element: 'conhecimento', source: 'basico', size: 'Grande', pv: 1050, def: 47, attacks: 'Raio Psíquico +42 (8d8+20)', abilities: 'Apagar Memória em Massa, Telepatia Extrema.', desc: 'Visitante de além da compreensão humana.' },
+    { id: 'magistrada', name: 'A Magistrada (Relíquia de Conhecimento)', vd: 400, element: 'conhecimento', source: 'basico', size: 'Médio', pv: 1250, def: 53, attacks: 'Sigilo Supremo +46 (8d10+30)', abilities: 'Reescrever Realidade, Máscara do Equilíbrio, Enigma de Medo.', desc: 'Portadora da Relíquia de Conhecimento; saber tudo é perder tudo.' },
+
+    // --- LIVRO BÁSICO: ENERGIA ---
+    { id: 'anarquico', name: 'Anárquico', vd: 20, element: 'energia', source: 'basico', size: 'Médio', pv: 38, def: 17, attacks: 'Descarga +8 (1d8+4 Energia)', abilities: 'Comportamento Aleatório, Explode ao morrer (2d6 Energia).', desc: 'Corpo tomado por choques elétricos e risadas maníacas.' },
+    { id: 'perturbado_energia', name: 'Perturbado de Energia', vd: 40, element: 'energia', source: 'basico', size: 'Médio', pv: 68, def: 19, attacks: 'Choque +10 (2d6+6 Energia)', abilities: 'Teleporte Curto 6m, Interferência Eletrônica.', desc: 'Espectro vibrante de plasma roxo e estática.' },
+    { id: 'anarquico_descontrolado', name: 'Anárquico Descontrolado', vd: 120, element: 'energia', source: 'basico', size: 'Médio', pv: 185, def: 26, attacks: 'Arco Voltaico +18 (3d8+10 Energia)', abilities: 'Sobrecarga em Cadeia, Velocidade Caótica.', desc: 'Anárquico que atingiu ponto crítico de instabilidade.' },
+    { id: 'telopsia', name: 'Telopsia', vd: 140, element: 'energia', source: 'basico', size: 'Médio', pv: 215, def: 28, attacks: 'Estática +20 (3d10+8 Energia)', abilities: 'Viaja por Telas e Cabos, Cegar por Brilho.', desc: 'Entidade nascida de transmissões de TV e sinal distorcido.' },
+    { id: 'ciborgue', name: 'Ciborgue', vd: 180, element: 'energia', source: 'basico', size: 'Grande', pv: 340, def: 32, attacks: 'Canhão Plasma +24 (4d8+14) / Serra +24 (3d10+14)', abilities: 'Implantes Caóticos, RD 10, Mira Automática.', desc: 'Fusão grotesca de carne e sucata energizada pelo Paranormal.' },
+    { id: 'infecticidio', name: 'Infecticídio', vd: 280, element: 'energia', source: 'basico', size: 'Grande', pv: 560, def: 38, attacks: 'Toque Viral +31 (4d10+18 Energia)', abilities: 'Contágio Digital/Biológico, Mutações Aleatórias.', desc: 'Praga viva de energia pura que corrompe corpos e máquinas.' },
+    { id: 'tempestuoso', name: 'Tempestuoso', vd: 300, element: 'energia', source: 'basico', size: 'Enorme', pv: 640, def: 40, attacks: 'Relâmpago +34 (5d10+20 Energia)', abilities: 'Voo, Aura de Tempestade Elétrica.', desc: 'Vórtice vivo de raios, vento e caos puro.' },
+    { id: 'anfitriao', name: 'O Anfitrião (Relíquia de Energia)', vd: 400, element: 'energia', source: 'basico', size: 'Médio', pv: 1200, def: 52, attacks: 'Jogos Caóticos +45 (8d10+25)', abilities: 'Alterar Probabilidades, Múltiplas Personalidades, Enigma de Medo.', desc: 'Mestre do espetáculo e do caos inevitável.' },
+
+    // --- LIVRO BÁSICO: MEDO & REALIDADE ---
+    { id: 'espreitador', name: 'Espreitador', vd: 160, element: 'medo', source: 'basico', size: 'Médio', pv: 260, def: 30, attacks: 'Olhar Penetrante +22 (3d8+10 Medo)', abilities: 'Onipresença em Reflexos, Drena Sanidade passivamente.', desc: 'Entidade impossível que observa através de frestas e espelhos.' },
+    { id: 'degolificada', name: 'Degolificada', vd: 320, element: 'medo', source: 'basico', size: 'Médio', pv: 700, def: 42, attacks: 'Grito Impossível +36 (6d10 Medo/Sangue)', abilities: 'Enigma de Medo (somente derrotada resolvendo sua história).', desc: 'Espírito vingativo de Medo puro; imune até ter seu enigma resolvido.' },
+    { id: 'ceifador_espiral', name: 'Ceifador Espiral', vd: 380, element: 'medo', source: 'basico', size: 'Grande', pv: 1000, def: 46, attacks: 'Foice Espiral +42 (7d12+25)', abilities: 'Enigma de Medo, Fenda Temporal/Mortal.', desc: 'Arauto do Medo e da Morte com lâmina inevitável.' },
+    { id: 'capanga_basico', name: 'Bandido / Capanga', vd: 10, element: 'realidade', source: 'basico', size: 'Médio', pv: 18, def: 13, attacks: 'Revólver +4 (2d6 bal.) ou Faca +4 (1d4+2)', abilities: 'Ameaça humana comum.', desc: 'Criminoso armado ou segurança hostil.' },
+    { id: 'cultista_iniciado', name: 'Cultista Iniciado', vd: 20, element: 'realidade', source: 'basico', size: 'Médio', pv: 28, def: 15, attacks: 'Adaga +6 (1d4+2) / Ritual 1º Círculo', abilities: 'Conjura 2 rituais de 1º círculo.', desc: 'Fanático recém-iniciado nos segredos do Outro Lado.' },
+    { id: 'mercenario_basico', name: 'Mercenário / Agente Hostil', vd: 60, element: 'realidade', source: 'basico', size: 'Médio', pv: 85, def: 21, attacks: 'Fuzil de Assalto +12 (2d10 bal.)', abilities: 'Táticas de Cobertura, Granada.', desc: 'Combatente treinado e equipado com armamento tático.' },
+    { id: 'cultista_veterano', name: 'Cultista Veterano', vd: 80, element: 'realidade', source: 'basico', size: 'Médio', pv: 95, def: 22, attacks: 'Rituais 2º Círculo (DT 22)', abilities: 'Sacrifício Fanático, Rituais Aprimorados.', desc: 'Líder de célula ocultista com domínio ritualístico.' },
+    { id: 'ocultista_traidor', name: 'Ocultista Traidor', vd: 160, element: 'realidade', source: 'basico', size: 'Médio', pv: 190, def: 28, attacks: 'Rituais 3º Círculo (DT 27)', abilities: 'Catalisadores, Itens Amaldiçoados.', desc: 'Ex-agente ou mestre ocultista de alto nível.' },
+
+    // --- SOBREVIVENDO AO HORROR ---
+    { id: 'sanguessuga_sah', name: 'Sanguessuga Paranormal', vd: 40, element: 'sangue', source: 'sah', size: 'Minúsculo', pv: 55, def: 19, attacks: 'Sucção +9 (1d8+4 + sangramento)', abilities: 'Gruda na pele e drena 1d6 PV/turno.', desc: 'Parasita de Sangue que infesta ambientes úmidos e escuros.' },
+    { id: 'ogro_sah', name: 'Ogro de Sangue', vd: 140, element: 'sangue', source: 'sah', size: 'Grande', pv: 240, def: 26, attacks: 'Clava Óssea +20 (3d10+14)', abilities: 'Quebrar Cobertura, Faro Implacável.', desc: 'Brutamontes deformado que esmaga sobreviventes em fuga.' },
+    { id: 'lodo_vivo_sah', name: 'Lodo Vivo', vd: 60, element: 'morte', source: 'sah', size: 'Médio', pv: 95, def: 18, attacks: 'Pseudópode +11 (2d6+6 Morte)', abilities: 'Escorrega por frestas, Imune a acertos críticos.', desc: 'Poça consciente de lodo negro que devora matéria orgânica.' },
+    { id: 'devorador_memorias_sah', name: 'Devorador de Memórias', vd: 240, element: 'morte', source: 'sah', size: 'Grande', pv: 440, def: 35, attacks: 'Toque Vazio +28 (4d8+14 Morte)', abilities: 'Apaga perícias temporariamente ao acertar.', desc: 'Entidade silenciosa que consome lembranças recentes.' },
+    { id: 'sussurro_vivo_sah', name: 'Sussurro Vivo', vd: 80, element: 'conhecimento', source: 'sah', size: 'Médio', pv: 110, def: 23, attacks: 'Eco Mental +14 (2d8+6 mental)', abilities: 'Incorpóreo, Imita vozes de aliados desaparecidos.', desc: 'Voz incorpórea que atrai sobreviventes para emboscadas.' },
+    { id: 'glitch_vivo_sah', name: 'Glitch Vivo', vd: 140, element: 'energia', source: 'sah', size: 'Médio', pv: 195, def: 29, attacks: 'Pulso Caótico +21 (3d8+10 Energia)', abilities: 'Pisca no espaço (50% chance de erro), Queima lanternas.', desc: 'Anomalia cromática que distorce som e imagem ao redor.' },
+    { id: 'eco_medo_sah', name: 'Eco do Medo', vd: 120, element: 'medo', source: 'sah', size: 'Médio', pv: 180, def: 26, attacks: 'Toque Gélido +17 (3d6+8 Medo)', abilities: 'Imune a dano comum até que a fonte do trauma seja confrontada.', desc: 'Manifestação residual de pânico coletivo.' },
+    { id: 'pesadelo_encarnado_sah', name: 'Pesadelo Encarnado', vd: 280, element: 'medo', source: 'sah', size: 'Grande', pv: 560, def: 38, attacks: 'Garras Oníricas +32 (5d8+18 Medo)', abilities: 'Enigma de Medo, Aura de Terror (PD/SAN -2d6).', desc: 'Criatura de horror puro que se alimenta de desespero.' },
+    { id: 'sobrevivente_hostil_sah', name: 'Sobrevivente Hostil', vd: 10, element: 'realidade', source: 'sah', size: 'Médio', pv: 16, def: 13, attacks: 'Pé de Cabra +4 (1d6+2) ou Estilingue +4 (1d4)', abilities: 'Desesperado (foge se machucado).', desc: 'Civil em pânico disposto a tudo por recursos.' },
+
+    // --- ARQUIVOS SECRETOS #01 ---
+    { id: 'transtornado_as1', name: 'Transtornado', vd: 60, element: 'sangue', source: 'as1', size: 'Médio', pv: 105, def: 21, attacks: 'Marreta +12 (2d10+6 + 1d6 Sangue)', abilities: 'Fúria Masoquista (+2 dano se ferido).', desc: 'Cultista marcado por rituais de Sangue e dor extrema.' },
+    { id: 'devorador_maldicoes_as1', name: 'Devorador de Maldições', vd: 160, element: 'conhecimento', source: 'as1', size: 'Grande', pv: 270, def: 30, attacks: 'Mandíbula Rúnica +22 (3d10+12)', abilities: 'Drena cargas de itens amaldiçoados em alcance curto.', desc: 'Aberração atraída pela aura de objetos amaldiçoados.' },
+    { id: 'amalgama_maculada_as1', name: 'Amálgama Maculada', vd: 200, element: 'sangue', source: 'as1', size: 'Grande', pv: 380, def: 33, attacks: '2x Arpões +25 (3d8+14 Sangue)', abilities: 'Puxa alvos atingidos, Sangue Corrosivo.', desc: 'Fusão grotesca de vítimas feridas por rituais.' },
+    { id: 'cultista_maledictologo_as1', name: 'Cultista Maledictólogo', vd: 80, element: 'realidade', source: 'as1', size: 'Médio', pv: 92, def: 22, attacks: 'Adaga Amaldiçoada +12 (1d4+1d8)', abilities: 'Reproduz maldições em combate.', desc: 'Especialista oculto em corromper equipamentos.' },
+
+    // --- ARQUIVOS SECRETOS #02 ---
+    { id: 'fantasma_lodo_as2', name: 'Fantasma de Lodo', vd: 140, element: 'morte', source: 'as2', size: 'Médio', pv: 210, def: 28, attacks: 'Disparo de Lodo +20 (3d8+10 Morte)', abilities: 'Silencioso, Atravessa paredes finas.', desc: 'Atirador espectral envolto em névoa temporal.' },
+    { id: 'mutilador_noturno_as2', name: 'Mutilador Noturno', vd: 180, element: 'sangue', source: 'as2', size: 'Médio', pv: 330, def: 31, attacks: 'Machado do Mutilador +24 (3d8+16 Sangue)', abilities: 'Crítico 18/x3, Causa sangramento grave.', desc: 'Assassino incansável empunhando lâmina rubra.' },
+    { id: 'colosso_energia_as2', name: 'Colosso de Energia', vd: 260, element: 'energia', source: 'as2', size: 'Grande', pv: 510, def: 36, attacks: 'Manoplas Voltaicas +30 (4d10+18 Energia)', abilities: 'RD 15, Empurra 6m no impacto.', desc: 'Titã blindado alimentado por descargas caóticas.' },
+    { id: 'executor_intencao_as2', name: 'Executor da Intenção', vd: 220, element: 'medo', source: 'as2', size: 'Médio', pv: 410, def: 34, attacks: 'Lâmina da Vingança +27 (4d8+15)', abilities: 'Reage a gatilhos emocionais (Medo/Ódio).', desc: 'Figura mascarada que pune pactos quebrados.' },
+    { id: 'agente_renegado_as2', name: 'Agente Renegado', vd: 100, element: 'realidade', source: 'as2', size: 'Médio', pv: 135, def: 25, attacks: 'Fuzil +16 (2d10+4)', abilities: 'Sintonização Mental, Movimentação Tática.', desc: 'Ex-operador experiente atuando fora da Ordem.' },
+
+    // --- ARQUIVOS SECRETOS #03 (HEXATOMBE) ---
+    { id: 'psikolera_dissonante_as3', name: 'Psikolera Dissonante', vd: 140, element: 'energia', source: 'as3', size: 'Médio', pv: 205, def: 28, attacks: 'Guitarra Elétrica +20 (3d8+10 Energia)', abilities: 'Onda Sonora Atordoante, Mosh Pit.', desc: 'Músico possuído pelo caos elétrico dos palcos.' },
+    { id: 'harpia_correntes_as3', name: 'Harpia das Correntes', vd: 160, element: 'sangue', source: 'as3', size: 'Médio', pv: 255, def: 30, attacks: 'Garra Encadeada +23 (3d8+12 corte)', abilities: 'Alcance 4,5m, Voo curto, Puxa vítimas.', desc: 'Predadora alada armada com garras e correntes.' },
+    { id: 'corvo_sacrificio_as3', name: 'Corvo do Sacrifício', vd: 180, element: 'morte', source: 'as3', size: 'Médio', pv: 310, def: 31, attacks: 'Bico e Fumaça +24 (3d10+12 Morte)', abilities: 'Aprisiona ecos em gaiolas, Aura de Culpa.', desc: 'Ave fúnebre ligada aos ritos do Hexatombe.' },
+    { id: 'couraca_rubro_as3', name: 'Couraça Rubro', vd: 200, element: 'sangue', source: 'as3', size: 'Grande', pv: 400, def: 35, attacks: 'Dupla Obsessiva +26 (3d8+16 Sangue)', abilities: 'Armadura Viva (RD 10), Modo Frenesi.', desc: 'Guerreiro fundido a placas vivas de Sangue.' },
+    { id: 'arauto_hexatombe_as3', name: 'Arauto do Hexatombe', vd: 300, element: 'medo', source: 'as3', size: 'Grande', pv: 630, def: 40, attacks: 'Selo do Sacrifício +34 (5d10+18 Medo)', abilities: 'Enigma de Medo, Impõe Pecados (Orgulho/Obsessão).', desc: 'Entidade cerimonial que exige sacrifícios humanos.' },
+    { id: 'fanatico_sacrificio_as3', name: 'Fanático do Sacrifício', vd: 60, element: 'realidade', source: 'as3', size: 'Médio', pv: 78, def: 20, attacks: 'Adaga Ritual +11 (2d4+4)', abilities: 'Poder de Sacrifício menor.', desc: 'Seguidor devoto dos cultos do Hexatombe.' },
+
+    // --- ARQUIVOS SECRETOS #04 ---
+    { id: 'eco_digital_as4', name: 'Eco Digital', vd: 100, element: 'energia', source: 'as4', size: 'Médio', pv: 145, def: 25, attacks: 'Sobrecarga +16 (3d6+8 Energia)', abilities: 'Duplica-se 1x na cena (Ctrl+C Ctrl+V).', desc: 'Cópia anômala gerada por transmissões paranormais.' },
+    { id: 'nevoa_viva_as4', name: 'Névoa Viva', vd: 160, element: 'medo', source: 'as4', size: 'Grande', pv: 265, def: 29, attacks: 'Terror Oculto +22 (3d8+10 Medo)', abilities: 'Camuflagem Total, Reduz visibilidade a 1,5m.', desc: 'Banco de neblina densa que desperta terrores noturnos.' },
+    { id: 'cacador_recompensas_as4', name: 'Caçador de Recompensas Hostil', vd: 80, element: 'realidade', source: 'as4', size: 'Médio', pv: 105, def: 23, attacks: 'Escopeta +14 (4d6 bal.) + Granada', abilities: 'Granadas de Tinta e Gás Lacrimogêneo.', desc: 'Rastreador implacável contratado por sindicatos ocultos.' },
+
+    // --- ARQUIVOS SECRETOS #05 ---
+    { id: 'parasita_furia_as5', name: 'Parasita da Fúria', vd: 120, element: 'sangue', source: 'as5', size: 'Pequeno', pv: 175, def: 26, attacks: 'Mordida +18 (3d6+10 Sangue)', abilities: 'Hospedeiro entra em frenesi incontrolável.', desc: 'Larva rubra que se aloja na nuca de suas vítimas.' },
+    { id: 'vidente_cego_as5', name: 'Vidente Cego', vd: 180, element: 'morte', source: 'as5', size: 'Médio', pv: 315, def: 32, attacks: 'Toque Profético +24 (3d10+12 Morte)', abilities: 'Percepção às Cegas 18m, Prevê ataques (+4 Def).', desc: 'Oráculo vendado que enxerga apenas o fim de cada linha temporal.' },
+    { id: 'receptor_sino_as5', name: 'Receptor do Sino', vd: 200, element: 'conhecimento', source: 'as5', size: 'Médio', pv: 340, def: 33, attacks: 'Onda Telepática +25 (4d8+12 mental)', abilities: 'Conecta mentes à força, Conjura rituais à distância.', desc: 'Erudito transformado em antena viva de Transmissão.' },
+    { id: 'sinal_distorcido_as5', name: 'Sinal Distorcido', vd: 220, element: 'energia', source: 'as5', size: 'Grande', pv: 410, def: 34, attacks: 'Pulso de Rádio +27 (4d10+14 Energia)', abilities: 'Embaralha comunicações em alcance extremo.', desc: 'Entidade eletromagnética nascida de torres isoladas.' },
+    { id: 'viajante_estrada_as5', name: 'Viajante de Beira de Estrada', vd: 40, element: 'realidade', source: 'as5', size: 'Médio', pv: 52, def: 18, attacks: 'Pistola +9 (1d12 bal.)', abilities: 'Conhece atalhos e zonas isoladas.', desc: 'Figura misteriosa encontrada em rodovias desertas.' }
+  ];
+})();
+
+// ============================================================================
+// ENRIQUECIMENTO DE FICHAS DE CRIATURAS (MULTI-ELEMENTOS & HABILIDADES DETALHADAS)
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D || !Array.isArray(D.CREATURES)) return;
+
+  const MULTI_ELEMENTS = {
+    mulher_afogada: ['sangue', 'morte'],
+    ciborgue: ['energia', 'sangue'],
+    lembrado: ['conhecimento', 'morte'],
+    bicho_papao: ['conhecimento', 'medo'],
+    anjo: ['conhecimento', 'medo'],
+    estrangeiro: ['conhecimento', 'energia'],
+    tempestuoso: ['energia', 'morte'],
+    degolificada: ['medo', 'sangue'],
+    ceifador_espiral: ['medo', 'morte'],
+    espreitador: ['medo', 'conhecimento'],
+    pesadelo_encarnado_sah: ['medo', 'conhecimento'],
+    eco_medo_sah: ['medo', 'morte'],
+    amalgama_maculada_as1: ['sangue', 'conhecimento'],
+    executor_intencao_as2: ['medo', 'sangue'],
+    corvo_sacrificio_as3: ['morte', 'medo'],
+    arauto_hexatombe_as3: ['medo', 'sangue'],
+    nevoa_viva_as4: ['medo', 'energia'],
+    vidente_cego_as5: ['morte', 'conhecimento'],
+    receptor_sino_as5: ['conhecimento', 'energia']
+  };
+
+  const EXTRA_PROPS = {
+    zumbi_sangue: {
+      move: '9m', attrs: { agi: 2, for: 2, int: 0, pre: 1, vig: 2 },
+      presenca: 'DT 14 (2d6 mental)',
+      resistances: 'RD 5 Balístico/Corte/Perfuração · Vulnerável a Morte',
+      abilityDetails: [
+        { name: 'Faro', desc: 'Percebe seres vivos pelo cheiro em alcance curto, ignorando camuflagem e escuridão.' },
+        { name: 'Instinto Bestial', desc: 'Enquanto estiver machucado (PV <= metade), recebe +2 em testes de ataque e rolagens de dano.' }
+      ]
+    },
+    zumbi_bestial: {
+      move: '12m', attrs: { agi: 3, for: 4, int: 0, pre: 2, vig: 3 },
+      presenca: 'DT 20 (4d6 mental)',
+      resistances: 'RD 5 · Vulnerável a Morte',
+      abilityDetails: [
+        { name: 'Frenesi', desc: 'Quando acerta um ataque de mordida, pode gastar ação livre para desferir um ataque adicional com garras.' },
+        { name: 'Salto Predatório', desc: 'Salta até 9m em direção a uma presa como parte de uma investida.' }
+      ]
+    },
+    enpap_x: {
+      move: '9m', attrs: { agi: 2, for: 5, int: 1, pre: 2, vig: 4 },
+      presenca: 'DT 25 (5d6 mental)',
+      resistances: 'RD 10 · Imune a Sangue · Vulnerável a Morte',
+      abilityDetails: [
+        { name: 'Correntes Ardentes', desc: 'Ataca em alcance curto (4,5m) com correntes em brasa; alvos atingidos ficam agarrados (Atletismo DT 24).' },
+        { name: 'Fúria Crescente', desc: 'Cada vez que sofre dano de um ataque, acumula +2 em testes de ataque e dano até o fim da cena (máx. +10).' }
+      ]
+    },
+    o_diabo: {
+      move: '15m (Voo)', attrs: { agi: 5, for: 5, int: 5, pre: 6, vig: 5 },
+      presenca: 'DT 40 (8d8 mental)',
+      resistances: 'Imune a Sangue e condições mentais · RD 20',
+      abilityDetails: [
+        { name: 'Pacto de Sangue', desc: 'Pode oferecer desejos impossíveis a alvos em alcance médio em troca de subserviência eterna.' },
+        { name: 'Enigma de Medo', desc: 'Como Portador da Relíquia de Sangue, sua imortalidade só é quebrada ao confrontar seu Enigma de Medo ou usar a Relíquia opressora (Conhecimento).' }
+      ]
+    },
+    esqueleto_lodo: {
+      move: '9m', attrs: { agi: 2, for: 2, int: 0, pre: 1, vig: 2 },
+      presenca: 'DT 14 (2d6 mental)',
+      resistances: 'RD 5 Corte/Perfuração · Vulnerável a Energia/Fogo',
+      abilityDetails: [
+        { name: 'Remontar-se', desc: 'Ao ser reduzido a 0 PV, transforma-se em poça de lodo e se remonta com metade dos PV em 1d4 rodadas, a menos que sofra dano de Fogo ou Energia.' }
+      ]
+    },
+    carnical_preto: {
+      move: '12m', attrs: { agi: 4, for: 3, int: 3, pre: 4, vig: 3 },
+      presenca: 'DT 27 (5d6 mental)',
+      resistances: 'RD 10 · Imune a Morte · Vulnerável a Energia',
+      abilityDetails: [
+        { name: 'Hipnose do Lodo', desc: 'Ação padrão: força 1 ser em alcance médio a testar Vontade (DT 27) ou ficar paralisado admirando a espiral.' },
+        { name: 'Controle de Cadáveres', desc: 'Reanima corpos próximos em alcance médio como Esqueletos de Lodo sob seu comando.' }
+      ]
+    },
+    deus_da_morte: {
+      move: '15m', attrs: { agi: 6, for: 5, int: 5, pre: 6, vig: 6 },
+      presenca: 'DT 42 (10d6 mental)',
+      resistances: 'Imune a Morte e efeitos temporais · RD 25',
+      abilityDetails: [
+        { name: 'Distorcer Tempo', desc: 'Age duas vezes por rodada e pode acelerar ou congelar o fluxo temporal de alvos em alcance longo.' },
+        { name: 'Enigma de Medo', desc: 'Portador da Relíquia de Morte; exige resolução do Enigma de Medo ou uso de Energia extrema.' }
+      ]
+    },
+    degolificada: {
+      move: '12m (Voo)', attrs: { agi: 4, for: 4, int: 2, pre: 5, vig: 4 },
+      presenca: 'DT 35 (8d6 mental)',
+      resistances: 'Imune a todo dano enquanto Enigma de Medo estiver ativo',
+      abilityDetails: [
+        { name: 'Enigma de Medo', desc: 'Invulnerável a ataques convencionais até que os agentes descubram e confrontem a verdade sobre sua morte.' },
+        { name: 'Grito Impossível', desc: 'Cone de 12m: causa 6d10 de dano de Medo e deixa alvos atordoados (Vontade DT 32 reduz à metade).' }
+      ]
+    },
+    ceifador_espiral: {
+      move: '15m', attrs: { agi: 5, for: 5, int: 4, pre: 5, vig: 5 },
+      presenca: 'DT 38 (8d8 mental)',
+      resistances: 'Imune a Morte e Medo · RD 20',
+      abilityDetails: [
+        { name: 'Fenda Espiral', desc: 'A foice rasga o tempo ao atingir: o alvo envelhece e perde 1d4 PE/PD além do dano normal.' },
+        { name: 'Enigma de Medo', desc: 'Sua forma física só pode ser destruída após desvendar a origem da espiral no local.' }
+      ]
+    },
+    anfitriao: {
+      move: '15m (Teleporte)', attrs: { agi: 5, for: 3, int: 5, pre: 6, vig: 4 },
+      presenca: 'DT 40 (8d8 mental)',
+      resistances: 'Imune a Energia · RD 20',
+      abilityDetails: [
+        { name: 'Jogos Caóticos', desc: 'Altera regras da cena aleatoriamente (gravidade, trocas de posição, explosões de cor).' },
+        { name: 'Enigma de Medo', desc: 'Portador da Relíquia de Energia; exige confronto direto com seu Enigma ou uso da Magistrada.' }
+      ]
+    },
+    magistrada: {
+      move: '12m (Flutuar)', attrs: { agi: 4, for: 2, int: 6, pre: 6, vig: 4 },
+      presenca: 'DT 40 (8d8 mental)',
+      resistances: 'Imune a Conhecimento · RD 20',
+      abilityDetails: [
+        { name: 'Reescrever Realidade', desc: 'Pronuncia Sigilos que apagam ações, objetos ou memórias inteiras em alcance extremo.' },
+        { name: 'Enigma de Medo', desc: 'Portadora da Relíquia de Conhecimento; protegida pelo equilíbrio da Seita das Máscaras.' }
+      ]
+    }
+  };
+
+  for (const c of D.CREATURES) {
+    if (!c.elements) {
+      c.elements = MULTI_ELEMENTS[c.id] ? [...MULTI_ELEMENTS[c.id]] : [c.element];
+    }
+    const extra = EXTRA_PROPS[c.id];
+    if (extra) {
+      Object.assign(c, extra);
+    } else {
+      if (!c.move) c.move = c.vd >= 200 ? '12m' : '9m';
+      if (!c.attrs) {
+        const base = Math.max(1, Math.min(5, Math.floor(c.vd / 70) + 1));
+        c.attrs = { agi: base, for: base, int: c.element === 'conhecimento' ? base + 1 : Math.max(0, base - 1), pre: base, vig: base };
+      }
+      if (!c.presenca) {
+        c.presenca = c.element === 'realidade' ? 'Nenhuma (ameaça mundana)' : `DT ${12 + Math.floor(c.vd / 15)} (${Math.max(1, Math.floor(c.vd / 40) + 1)}d6 mental)`;
+      }
+      if (!c.resistances) {
+        c.resistances = c.vd >= 100 ? `RD ${Math.floor(c.vd / 20)} · Imune a ${D.CREATURE_ELEMENTS[c.element]?.name || c.element}` : 'Padrão do elemento';
+      }
+      if (!c.abilityDetails) {
+        const parts = String(c.abilities || '').split(',').map((s) => s.trim()).filter(Boolean);
+        c.abilityDetails = parts.length > 0
+          ? parts.map((p) => ({ name: p.split('(')[0].trim(), desc: `Efeito ativo de ${c.name}: ${p}.` }))
+          : [{ name: 'Comportamento Padrão', desc: c.desc || 'Ataca e reage conforme seu instinto.' }];
+      }
+    }
+  }
+})();
