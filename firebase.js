@@ -1,26 +1,19 @@
 /**
- * firebase.js — Adaptador de Persistência Firebase + Fallback Local
- *
- * Este arquivo foi isolado para que você possa reciclar facilmente a configuração
- * e as funções do seu projeto Firebase antigo. Basta preencher `FIREBASE_CONFIG`
- * abaixo (ou importar o SDK modular/compat no index.html) mantendo a interface
- * `window.OrdemFirebase`.
+ * firebase.js — Persistência Firebase (Login com Google + Firestore) + Fallback Local
  */
 
 (function () {
   'use strict';
 
   const STORAGE_KEY = 'ordem_paranormal_cris_agents_v1';
-  const CONFIG_KEY = 'ordem_paranormal_cris_firebase_cfg_v1';
 
-  // Cole aqui a configuração do seu projeto Firebase ou configure pela interface do app
-  const DEFAULT_FIREBASE_CONFIG = {
-    apiKey: 'AIzaSyCHqquSLjVFoZLND22LMGqT7a1sDMrDQB8',
-    authDomain: 'ordem-paranormal-dbb9b.firebaseapp.com',
-    projectId: 'ordem-paranormal-dbb9b',
-    storageBucket: 'ordem-paranormal-dbb9b.firebasestorage.app',
-    messagingSenderId: '495905905674',
-    appId: '1:495905905674:web:7f606c5acacb2b38ff53f3'
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCHqquSLjVFoZLND22LMGqT7a1sDMrDQB8",
+    authDomain: "ordem-paranormal-dbb9b.firebaseapp.com",
+    projectId: "ordem-paranormal-dbb9b",
+    storageBucket: "ordem-paranormal-dbb9b.firebasestorage.app",
+    messagingSenderId: "495905905674",
+    appId: "1:495905905674:web:7f606c5acacb2b38ff53f3"
   };
 
   function safeGetStorage(key) {
@@ -43,27 +36,12 @@
     return false;
   }
 
-  function loadSavedConfig() {
-    const raw = safeGetStorage(CONFIG_KEY);
-    if (!raw) return { ...DEFAULT_FIREBASE_CONFIG };
-    try {
-      const parsed = JSON.parse(raw);
-      return { ...DEFAULT_FIREBASE_CONFIG, ...parsed };
-    } catch (e) {
-      return { ...DEFAULT_FIREBASE_CONFIG };
-    }
-  }
-
-  let firebaseConfig = loadSavedConfig();
   let db = null;
   let auth = null;
   let currentUser = null;
   let mode = 'local'; // 'local' | 'firebase'
   let memoryFallback = [];
-
-  function isConfigValid(cfg) {
-    return Boolean(cfg && cfg.apiKey && cfg.projectId);
-  }
+  let authListeners = [];
 
   function readLocalList() {
     const raw = safeGetStorage(STORAGE_KEY);
@@ -81,16 +59,28 @@
     safeSetStorage(STORAGE_KEY, JSON.stringify(memoryFallback));
   }
 
-  async function init(customConfig) {
-    if (customConfig && typeof customConfig === 'object') {
-      firebaseConfig = { ...firebaseConfig, ...customConfig };
-      safeSetStorage(CONFIG_KEY, JSON.stringify(firebaseConfig));
-    }
+  function formatUser(u) {
+    if (!u) return null;
+    return {
+      uid: u.uid,
+      displayName: u.displayName || 'Agente',
+      email: u.email || '',
+      photoURL: u.photoURL || ''
+    };
+  }
 
-    if (isConfigValid(firebaseConfig) && typeof window.firebase !== 'undefined') {
+  function notifyAuthListeners() {
+    const u = formatUser(currentUser);
+    authListeners.forEach((cb) => {
+      try { cb(u); } catch (e) { /* ignore */ }
+    });
+  }
+
+  async function init() {
+    if (typeof window.firebase !== 'undefined') {
       try {
         if (!window.firebase.apps || window.firebase.apps.length === 0) {
-          window.firebase.initializeApp(firebaseConfig);
+          window.firebase.initializeApp(FIREBASE_CONFIG);
         }
         if (typeof window.firebase.firestore === 'function') {
           db = window.firebase.firestore();
@@ -98,10 +88,14 @@
         if (typeof window.firebase.auth === 'function') {
           auth = window.firebase.auth();
           currentUser = auth.currentUser || null;
+          auth.onAuthStateChanged((user) => {
+            currentUser = user || null;
+            notifyAuthListeners();
+          });
         }
         if (db) {
           mode = 'firebase';
-          return { mode, connected: true, user: currentUser };
+          return { mode, connected: true, user: formatUser(currentUser) };
         }
       } catch (err) {
         console.warn('[OrdemFirebase] Falha ao iniciar Firebase, usando armazenamento local:', err);
@@ -112,17 +106,47 @@
     return { mode, connected: false, user: null };
   }
 
+  async function signInWithGoogle() {
+    if (mode !== 'firebase' || !auth || typeof window.firebase === 'undefined') {
+      return { ok: false, reason: 'SDK do Firebase indisponível no momento (verifique sua conexão).' };
+    }
+    try {
+      const provider = new window.firebase.auth.GoogleAuthProvider();
+      const res = await auth.signInWithPopup(provider);
+      currentUser = res.user || auth.currentUser;
+      notifyAuthListeners();
+      return { ok: true, user: formatUser(currentUser) };
+    } catch (err) {
+      return { ok: false, reason: err && err.message ? err.message : 'Falha ao autenticar com o Google.' };
+    }
+  }
+
+  async function signOut() {
+    if (auth) {
+      try {
+        await auth.signOut();
+      } catch (e) { /* ignore */ }
+    }
+    currentUser = null;
+    notifyAuthListeners();
+    return { ok: true };
+  }
+
+  function onAuthChange(cb) {
+    if (typeof cb === 'function') authListeners.push(cb);
+  }
+
   function getCollectionRef() {
-    if (!db) return null;
-    const uid = currentUser && currentUser.uid ? currentUser.uid : 'public_agents';
-    return db.collection('ordem_agents').doc(uid).collection('sheets');
+    if (!db || !currentUser || !currentUser.uid) return null;
+    return db.collection('ordem_agents').doc(currentUser.uid).collection('sheets');
   }
 
   async function listCharacters() {
     const localList = readLocalList();
-    if (mode === 'firebase' && db) {
+    const col = getCollectionRef();
+    if (mode === 'firebase' && col) {
       try {
-        const snap = await getCollectionRef().orderBy('updatedAt', 'desc').get();
+        const snap = await col.orderBy('updatedAt', 'desc').get();
         const remote = [];
         snap.forEach((doc) => {
           remote.push({ id: doc.id, ...doc.data() });
@@ -155,9 +179,10 @@
     }
     writeLocalList(list);
 
-    if (mode === 'firebase' && db) {
+    const col = getCollectionRef();
+    if (mode === 'firebase' && col) {
       try {
-        await getCollectionRef().doc(record.id).set(record, { merge: true });
+        await col.doc(record.id).set(record, { merge: true });
         return { ok: true, mode: 'firebase', record };
       } catch (err) {
         console.warn('[OrdemFirebase] Erro ao salvar no Firestore (salvo localmente):', err);
@@ -172,9 +197,10 @@
     const list = readLocalList().filter((c) => c.id !== id);
     writeLocalList(list);
 
-    if (mode === 'firebase' && db) {
+    const col = getCollectionRef();
+    if (mode === 'firebase' && col) {
       try {
-        await getCollectionRef().doc(id).delete();
+        await col.doc(id).delete();
         return { ok: true, mode: 'firebase' };
       } catch (err) {
         console.warn('[OrdemFirebase] Erro ao excluir no Firestore:', err);
@@ -186,13 +212,14 @@
   }
 
   async function syncLocalToCloud() {
-    if (mode !== 'firebase' || !db) {
-      return { ok: false, reason: 'Firebase não configurado ou SDK ausente.' };
+    const col = getCollectionRef();
+    if (mode !== 'firebase' || !col) {
+      return { ok: false, reason: 'Entre com sua conta Google primeiro para sincronizar.' };
     }
     const list = readLocalList();
     let count = 0;
     for (const item of list) {
-      await getCollectionRef().doc(item.id).set(item, { merge: true });
+      await col.doc(item.id).set(item, { merge: true });
       count += 1;
     }
     return { ok: true, count };
@@ -201,14 +228,17 @@
   function getStatus() {
     return {
       mode,
-      hasConfig: isConfigValid(firebaseConfig),
+      hasConfig: true,
       hasSdk: typeof window.firebase !== 'undefined',
-      config: { ...firebaseConfig }
+      user: formatUser(currentUser)
     };
   }
 
   window.OrdemFirebase = {
     init,
+    signInWithGoogle,
+    signOut,
+    onAuthChange,
     listCharacters,
     saveCharacter,
     deleteCharacter,
