@@ -878,6 +878,8 @@ label.field-label {
 .skills-table-wrap {
   max-height: 620px;
   overflow-y: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
@@ -1373,4 +1375,166 @@ table.tactical-table tr:hover td {
   padding: 6px 2px 2px;
   border-bottom: 1px solid var(--border-subtle);
   margin-top: 6px;
+}
+
+
+/* ==========================================================================
+   RESPONSIVIDADE MOBILE (CELULARES <= 680px)
+   ========================================================================== */
+.overview-grid > *,
+.powers-layout > *,
+.inventory-layout > *,
+.creator-grid > *,
+.sheet-header > * {
+  min-width: 0;
+}
+
+.ability-card-head,
+.inv-item-top,
+.attack-card-head,
+.panel-header {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .brand-text span {
+    display: none;
+  }
+  .nav-pills {
+    width: 100%;
+    overflow-x: auto;
+    justify-content: space-between;
+  }
+  .nav-pill {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .main-content {
+    padding: 12px 10px 28px;
+  }
+  .panel,
+  .sheet-header {
+    padding: 12px;
+    border-radius: var(--radius-md);
+  }
+  .identity-name {
+    font-size: 20px;
+  }
+  .vital-row {
+    padding: 8px 10px;
+  }
+  .vital-numbers input {
+    width: 50px;
+    font-size: 13px;
+  }
+  .telemetry-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .creator-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .upgrade-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .patente-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  table.tactical-table th,
+  table.tactical-table td {
+    padding: 6px 5px;
+    font-size: 12px;
+  }
+  .modal-dialog {
+    width: calc(100vw - 16px);
+    max-height: 90vh;
+    padding: 14px;
+  }
+  .dice-drawer {
+    left: 8px;
+    right: 8px;
+    top: 60px;
+    width: auto;
+    max-width: none;
+  }
+  .toast-stack {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: none;
+  }
+}
+
+
+/* ==========================================================================
+   BESTIÁRIO DE CRIATURAS & CAMPANHAS / COMBATE
+   ========================================================================== */
+.creature-section {
+  border: 1px solid var(--sec-border, var(--border-subtle));
+  background: var(--sec-bg, var(--bg-panel));
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.creature-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--sec-border, var(--border-subtle));
+}
+
+.creature-section-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--sec-color, var(--accent));
+}
+
+.creature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  gap: 10px;
+}
+
+.creature-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--sec-color, var(--accent));
+  border-radius: var(--radius-md);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.combat-row {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.combat-row.active-turn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 14px var(--accent-glow);
 }
