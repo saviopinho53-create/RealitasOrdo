@@ -1168,9 +1168,10 @@
     const curSan = agent.currentSan ?? d.maxSan;
     const curPd = agent.currentPd ?? d.maxPd;
 
-    const canAdvance = isSurvivor ? Number(agent.stage || 1) < 5 : Number(agent.nex || 5) < 99;
+    const isStage5Survivor = isSurvivor && Number(agent.stage || 1) >= 5;
+    const canAdvance = isSurvivor ? true : Number(agent.nex || 5) < 99;
     const nextLabel = isSurvivor
-      ? `Avançar para Estágio ${Number(agent.stage || 1) + 1}`
+      ? (isStage5Survivor ? "Escolher Classe (Estágio 5)" : `Avançar para Estágio ${Number(agent.stage || 1) + 1}`)
       : `Avançar NEX (${getNextNex(agent.nex || 5)}%)`;
 
     container.innerHTML = `
@@ -1619,7 +1620,7 @@
     const weaponsCards = (agent.weapons || []).map((wEntry, idx) => {
       const nw = normalizeWeaponEntry(wEntry);
       const w = DATA.WEAPONS.find((x) => x.name === nw.name) || { name: nw.name, category: 0, damage: "—", crit: "20", range: "—", dmgType: "—", spaces: 1, desc: "" };
-      const effCat = Number(w.category || 0) + nw.mods.length + (nw.curses.length > 0 ? 1 + Math.max(0, nw.curses.length - 1) : 0);
+      let effCat = Number(w.category || 0) + nw.mods.length + (nw.curses.length > 0 ? 1 + Math.max(0, nw.curses.length - 1) : 0);
       let effSp = Number(w.spaces || 0);
       nw.mods.forEach((mName) => {
         const mObj = (DATA.WEAPON_MODS || []).find((m) => m.name === mName);
@@ -1815,6 +1816,89 @@
     `;
   }
 
+  function getSurvivorMigrationNex(stage) {
+    const st = Number(stage || 1);
+    if (st <= 1) return 5;
+    if (st === 2) return 10;
+    if (st === 3) return 15;
+    if (st === 4) return 20;
+    return 25;
+  }
+
+  async function migrateSurvivorToClass(agent, targetClassId, targetNex, chosenTrailId) {
+    const cls = DATA.CLASSES[targetClassId];
+    if (!cls || cls.isSurvivor) return;
+
+    const prevDerived = computeDerivedStats(agent);
+    agent.previousSurvivorClass = {
+      classId: agent.classId,
+      stage: agent.stage || 1,
+      trailId: agent.trailId || ""
+    };
+
+    agent.classId = targetClassId;
+    agent.nex = Number(targetNex || getSurvivorMigrationNex(agent.stage || 1));
+    agent.stage = undefined;
+    if (chosenTrailId) agent.trailId = chosenTrailId;
+
+    const locked = getLockedClassSkills(agent);
+    if (locked.length > 0) {
+      agent.trainedSkills = Array.from(new Set([...(agent.trainedSkills || []), ...locked]));
+      agent.skillDegrees = agent.skillDegrees || {};
+      locked.forEach((sk) => {
+        agent.skillDegrees[sk] = Math.max(1, Number(agent.skillDegrees[sk] || 0));
+      });
+    }
+
+    const nextDerived = computeDerivedStats(agent);
+    agent.currentPv = Math.min(nextDerived.maxPv, (agent.currentPv ?? prevDerived.maxPv) + Math.max(0, nextDerived.maxPv - prevDerived.maxPv));
+    agent.currentPe = Math.min(nextDerived.maxPe, (agent.currentPe ?? prevDerived.maxPe) + Math.max(0, nextDerived.maxPe - prevDerived.maxPe));
+    agent.currentSan = Math.min(nextDerived.maxSan, (agent.currentSan ?? prevDerived.maxSan) + Math.max(0, nextDerived.maxSan - prevDerived.maxSan));
+    agent.currentPd = Math.min(nextDerived.maxPd, (agent.currentPd ?? prevDerived.maxPd) + Math.max(0, nextDerived.maxPd - prevDerived.maxPd));
+
+    await persistAgentMutation(agent);
+    renderActiveSheet();
+  }
+
+  function renderSurvivorMigrationBox(agent) {
+    const isSurvivor = agent.classId === "sobrevivente" || DATA.CLASSES[agent.classId]?.isSurvivor;
+    if (!isSurvivor) return "";
+
+    const curStage = Number(agent.stage || 1);
+    const isStage5Mandatory = curStage >= 5;
+    const sugNex = getSurvivorMigrationNex(curStage);
+    return `
+      <div class="surface-box" style="border-color:${isStage5Mandatory ? "var(--warn)" : "var(--accent)"};">
+        <h3>${isStage5Mandatory ? "Estágio 5 — Migração de Classe Obrigatória" : "Migração de Sobrevivente (Disponível em Qualquer Estágio)"}</h3>
+        <p class="section-sub" style="margin-bottom:12px;">
+          ${isStage5Mandatory
+            ? "O personagem atingiu o <strong>Estágio 5</strong>: o próximo passo obrigatório é escolher sua classe operacional (<strong>Combatente</strong>, <strong>Especialista</strong> ou <strong>Ocultista</strong>)."
+            : `Você pode migrar do <strong>Estágio ${curStage}</strong> para <strong>Combatente</strong>, <strong>Especialista</strong> ou <strong>Ocultista</strong> a qualquer momento, preservando atributos, origem e inventário.`
+          }
+        </p>
+        <div class="dossier-lines">
+          <div class="line-field">
+            <label>Nova Classe</label>
+            <select class="line-select" id="migTargetClass">
+              <option value="combatente">Combatente</option>
+              <option value="especialista">Especialista</option>
+              <option value="ocultista">Ocultista</option>
+            </select>
+          </div>
+          <div class="line-field">
+            <label>NEX Inicial Após Migração</label>
+            <select class="line-select" id="migTargetNex">
+              ${DATA.NEX_LEVELS.map((n) => `<option value="${n}" ${n === sugNex ? "selected" : ""}>NEX ${n}%</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+          <button type="button" class="primary-action sm" id="btnConfirmSurvivorMigration">Confirmar Migração de Classe</button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderSheetTabContent(agent) {
     const wrap = document.getElementById("sheetTabContent");
     if (!wrap) return;
@@ -1946,6 +2030,8 @@
               ).join("") : "<p class='section-sub'>Nenhuma trilha selecionada ainda.</p>"}
             </div>
 
+            ${renderSurvivorMigrationBox(agent)}
+
             <div class="surface-box">
               <h3>Poderes Selecionados (${(agent.pickedPowers || []).length + (agent.pickedParanormalPowers || []).length})</h3>
               <p>${[...(agent.pickedPowers || []), ...(agent.pickedParanormalPowers || [])].map((p) => escapeHtml(p)).join(" · ") || "Nenhum poder adicional escolhido."}</p>
@@ -1964,6 +2050,12 @@
           </div>
         </div>
       `;
+
+      document.getElementById("btnConfirmSurvivorMigration")?.addEventListener("click", async () => {
+        const targetClass = document.getElementById("migTargetClass")?.value || "combatente";
+        const targetNex = Number(document.getElementById("migTargetNex")?.value || 5);
+        await migrateSurvivorToClass(agent, targetClass, targetNex, "");
+      });
 
       document.getElementById("sheetAddRitualBtn")?.addEventListener("click", async () => {
         const val = document.getElementById("sheetAddRitualSel").value;
@@ -2208,6 +2300,13 @@
   }
 
   function openLevelUpModal(agent) {
+    const isSurvStage5 = (agent.classId === "sobrevivente" || DATA.CLASSES[agent.classId]?.isSurvivor) && Number(agent.stage || 1) >= 5;
+    if (isSurvStage5) {
+      state.sheetTab = "abilities";
+      renderActiveSheet();
+      document.getElementById("migTargetClass")?.focus();
+      return;
+    }
     const cls = DATA.CLASSES[agent.classId] || DATA.CLASSES.combatente;
     const isSurvivor = cls.isSurvivor || agent.classId === "sobrevivente";
     const nextNex = isSurvivor ? null : getNextNex(agent.nex || 5);
