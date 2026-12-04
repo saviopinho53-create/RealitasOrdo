@@ -585,7 +585,9 @@
 
   function updateThemeForActive() {
     const ch = getActiveChar();
-    const affinity = state.view === 'sheet' && ch && ch.affinity ? ch.affinity : 'none';
+    const affinity = state.view === 'sheet' && ch && ch.nex >= 50 && ch.affinity && ch.affinity !== 'none'
+      ? ch.affinity
+      : 'none';
     document.body.setAttribute('data-affinity', affinity);
   }
 
@@ -593,9 +595,12 @@
     const st = FB.getStatus();
     const dot = document.getElementById('sync-dot');
     const lbl = document.getElementById('sync-label');
-    if (st.mode === 'firebase') {
+    if (st.mode === 'firebase' && st.user) {
       dot.classList.add('online');
-      lbl.textContent = 'Firebase Cloud';
+      lbl.textContent = `Google: ${st.user.displayName.split(' ')[0]}`;
+    } else if (st.mode === 'firebase') {
+      dot.classList.remove('online');
+      lbl.textContent = 'Entrar com Google';
     } else {
       dot.classList.remove('online');
       lbl.textContent = 'Local Storage';
@@ -3567,47 +3572,76 @@
     const modal = document.getElementById('modal-firebase');
     const body = document.getElementById('modal-firebase-body');
     const st = FB.getStatus();
-    const cfg = st.config || {};
+    const user = st.user;
 
     body.innerHTML = `
       <div class="modal-header">
-        <h2>🔥 Integração Firebase & Nuvem</h2>
+        <h2>☁️ Conta Google</h2>
         <button class="btn btn-sm" id="fb-close">✕</button>
       </div>
-      <p class="muted" style="font-size:12.5px;">
-        O app funciona automaticamente em <strong>Local Storage</strong> e já está preparado para o seu <code>firebase.js</code> antigo.
-      </p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-        <div><label class="field-label">apiKey</label><input type="text" id="fb-apikey" value="${esc(cfg.apiKey || '')}" /></div>
-        <div><label class="field-label">authDomain</label><input type="text" id="fb-authdomain" value="${esc(cfg.authDomain || '')}" /></div>
-        <div><label class="field-label">projectId</label><input type="text" id="fb-projectid" value="${esc(cfg.projectId || '')}" /></div>
-        <div><label class="field-label">appId</label><input type="text" id="fb-appid" value="${esc(cfg.appId || '')}" /></div>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span class="tag">Status: ${st.mode === 'firebase' ? 'Conectado ao Firestore' : 'Modo Local Ativo'}</span>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-sm" id="fb-sync-up" ${st.mode !== 'firebase' ? 'disabled' : ''}>Enviar Fichas Locais para Nuvem</button>
-          <button class="btn btn-primary btn-sm" id="fb-save-cfg">Salvar Configuração</button>
-        </div>
+      <div class="panel" style="padding:16px;">
+        ${user ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" style="width:40px;height:40px;border-radius:50%;border:1px solid var(--border);">` : ''}
+              <div>
+                <div style="font-weight:700;">${esc(user.displayName)}</div>
+                <div class="muted" style="font-size:12px;">${esc(user.email)}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="fb-sync-up">Enviar Fichas Locais para Nuvem</button>
+              <button class="btn btn-sm" id="fb-google-logout">Sair</button>
+            </div>
+          </div>
+        ` : `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:600;margin-bottom:4px;">Conectar com sua Conta Google</div>
+              <div class="muted" style="font-size:12.5px;">
+                Entre com o Google para salvar e sincronizar suas fichas na nuvem automaticamente.
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="fb-google-login">
+              Entrar com Google
+            </button>
+          </div>
+        `}
       </div>
     `;
     modal.classList.add('open');
-    body.querySelector('#fb-close').onclick = () => modal.classList.remove('open');
-    body.querySelector('#fb-save-cfg').onclick = async () => {
-      const nextCfg = {
-        apiKey: body.querySelector('#fb-apikey').value.trim(),
-        authDomain: body.querySelector('#fb-authdomain').value.trim(),
-        projectId: body.querySelector('#fb-projectid').value.trim(),
-        appId: body.querySelector('#fb-appid').value.trim()
+
+    document.getElementById('fb-close').onclick = () => modal.classList.remove('open');
+
+    const loginBtn = document.getElementById('fb-google-login');
+    if (loginBtn) {
+      loginBtn.onclick = async () => {
+        const res = await FB.signInWithGoogle();
+        if (res.ok) {
+          updateSyncBadge();
+          state.characters = await FB.listCharacters();
+          if (state.view === 'library') renderLibrary();
+          toast(`Conectado como ${res.user.displayName}!`);
+          openFirebaseModal();
+        } else {
+          toast(res.reason || 'Não foi possível entrar com o Google.');
+        }
       };
-      await FB.init(nextCfg);
-      updateSyncBadge();
-      toast('Configuração Firebase atualizada.');
-      modal.classList.remove('open');
-    };
-    const syncBtn = body.querySelector('#fb-sync-up');
-    if (syncBtn) {
-      syncBtn.onclick = async () => {
+    }
+
+    const logoutBtn = document.getElementById('fb-google-logout');
+    if (logoutBtn) {
+      logoutBtn.onclick = async () => {
+        await FB.signOut();
+        updateSyncBadge();
+        toast('Desconectado da conta Google.');
+        openFirebaseModal();
+      };
+    }
+
+    const syncUp = document.getElementById('fb-sync-up');
+    if (syncUp) {
+      syncUp.onclick = async () => {
         const res = await FB.syncLocalToCloud();
         if (res.ok) toast(`${res.count} ficha(s) sincronizada(s) com a nuvem.`);
         else toast(res.reason || 'Não foi possível sincronizar.');
@@ -3620,6 +3654,11 @@
   // =========================================================================
   async function bootstrap() {
     await FB.init();
+    FB.onAuthChange(async () => {
+      updateSyncBadge();
+      state.characters = await FB.listCharacters();
+      if (state.view === 'library') renderLibrary();
+    });
     updateSyncBadge();
 
     let list = await FB.listCharacters();
