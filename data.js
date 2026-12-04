@@ -1066,3 +1066,341 @@ window.OP_DATA = {
     { id: 'lente_revelacao', name: 'Lente de Revelação', effect: 'Para câmera de aura: vê invisíveis/incorpóreos e remove camuflagem/incorporeidade (1 PE, Von DT PRE).' }
   );
 })();
+
+// ============================================================================
+// ARQUIVOS SECRETOS #01 A #05 & CONTAGEM DE MUNIÇÃO (OPRPG + SAH)
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D) return;
+
+  // 0. Tabela de Contagem de Munição (OPRPG p. 62)
+  D.AMMO_DEFAULTS = {
+    balas_curtas: { max: 20, label: 'balas' },
+    balas_longas: { max: 15, label: 'balas' },
+    cartuchos: { max: 10, label: 'cartuchos' },
+    combustivel: { max: 20, label: 'usos' },
+    flechas: { max: 20, label: 'flechas' },
+    foguete: { max: 1, label: 'foguete' },
+    combustivel_de_sangue: { max: 20, label: 'usos' }
+  };
+
+  // 1. Novos Elementos (Intenção - AS#02 / Transmissão - AS#05)
+  D.ELEMENTS.intencao = {
+    id: 'intencao',
+    name: 'Intenção',
+    color: '#f472b6',
+    glow: 'rgba(244, 114, 182, 0.35)',
+    oppressor: null,
+    opposes: null,
+    motto: 'O desejo molda a realidade.'
+  };
+  D.ELEMENTS.transmissao = {
+    id: 'transmissao',
+    name: 'Transmissão',
+    color: '#2dd4bf',
+    glow: 'rgba(45, 212, 191, 0.35)',
+    oppressor: null,
+    opposes: null,
+    motto: 'O sinal conecta todas as mentes.'
+  };
+
+  // 2. Novas Origens (6)
+  D.ORIGENS.push(
+    {
+      id: 'ferido_por_ritual',
+      name: 'Ferido por Ritual (AS#01)',
+      skills: ['ocultismo', 'vontade'],
+      power: 'Mácula Ritualística',
+      desc: 'Ocultismo + resistência do elemento que o feriu (Fortitude=Sangue, Vontade=Morte/Conhecimento, Reflexos=Energia). Aprende 1 ritual de 1º círculo do elemento (1x/cena sem custo), mas sofre -1d20 em resistências contra esse elemento.'
+    },
+    {
+      id: 'transtornado_arrependido',
+      name: 'Transtornado Arrependido (AS#01)',
+      skills: ['luta', 'ocultismo'],
+      power: 'Sofrimento de Sangue',
+      desc: 'RD 2 a dano mental (+1 a cada 2 rituais/poderes de Sangue). Ao descansar, recupera PV e SAN como se o local fosse uma categoria pior.'
+    },
+    {
+      id: 'influencer_paranormal',
+      name: 'Influencer Paranormal (AS#04)',
+      skills: ['enganacao', 'tecnologia'],
+      power: 'Registrar o Paranormal',
+      desc: '1x/cena, ação padrão + 2 PE para registrar criatura/ritual: +5 contra Presença Perturbadora na cena e pode memorizar 1 ritual no interlúdio.'
+    },
+    {
+      id: 'cacador_recompensas',
+      name: 'Caçador de Recompensas (AS#04)',
+      skills: ['crime', 'investigacao'],
+      power: 'Quem Não Arrisca, Não Petisca',
+      desc: '+2 para resistir a condições mentais e de medo. Sempre que falhar em um teste de resistência contra esses efeitos, recebe +1d20 no próximo teste na mesma cena.'
+    },
+    {
+      id: 'ufologo',
+      name: 'Ufólogo (AS#05)',
+      skills: ['ciencias', 'ocultismo'],
+      power: 'Minha Teoria Absurda',
+      desc: 'Formula uma tese no início da missão; se confirmada ao final, recebe +3 PE máximos e atuais permanentemente (ou +2 em Ciências/Ocultismo).'
+    },
+    {
+      id: 'funcionario_beira_estrada',
+      name: 'Funcionário de Beira de Estrada (AS#05)',
+      skills: ['fortitude', 'intuicao'],
+      power: 'Turno Invertido',
+      desc: '1x/missão, recebe os benefícios da ação de interlúdio dormir sem precisar realizá-la e recebe +2 em testes contra inconsciente/fadiga.'
+    }
+  );
+
+  // 3. Novas Trilhas (Maledictólogo, Granadeiro Blaster, Criptologista do Oculto, Performático)
+  const performaticoAbilities = {
+    '10': { name: 'Ensaio', desc: 'Escolha uma perícia de PRE ou AGI ligada à performance: gaste 2 PE para +5 no teste e motivar aliados em alcance curto (+1d20 na próxima rolagem).' },
+    '40': { name: 'Frase de Efeito', desc: 'Ao acertar crítico ou eliminar ameaça, gaste 2 PE para conceder +2 em ataque e dano a aliados até o fim da cena.' },
+    '65': { name: 'Mosh Pit', desc: 'Gaste 4 PE para criar zona caótica em alcance curto: inimigos sofrem -1d20 em ataques e aliados recebem +3m de deslocamento.' },
+    '99': { name: 'Ritmo Contagiante', desc: '1x/cena, gaste 6 PE para conceder 1 ação padrão adicional a até PRE aliados em alcance médio.' }
+  };
+
+  D.CLASSES.combatente.tracks.push({
+    id: 'performatico_cb',
+    name: 'Performático (AS#03)',
+    abilities: performaticoAbilities
+  });
+
+  D.CLASSES.especialista.tracks.push(
+    {
+      id: 'granadeiro_blaster',
+      name: 'Granadeiro Blaster (AS#04)',
+      abilities: {
+        '10': { name: 'Meus Bebês', desc: 'Carrega +INT granadas com -1 espaço (mín. 0,5) e usa Pontaria para arremessar em alcance médio com +2 na DT.' },
+        '40': { name: 'Fogo Amigo', desc: 'Pode excluir até INT aliados da área de seus explosivos sem causar dano a eles.' },
+        '65': { name: 'O Calor do Momento', desc: 'Explosivos causam +2 dados de dano do mesmo tipo e deixam alvos em chamas ou atordoados por 1 rodada.' },
+        '99': { name: 'Memória Muscular', desc: 'Arremessa até 2 granadas com uma única ação padrão pagando 4 PE.' }
+      }
+    },
+    {
+      id: 'performatico_es',
+      name: 'Performático (AS#03)',
+      abilities: performaticoAbilities
+    }
+  );
+
+  D.CLASSES.ocultista.tracks.push(
+    {
+      id: 'maledictologo',
+      name: 'Maledictólogo (AS#01)',
+      abilities: {
+        '10': { name: 'Identificação Macabra', desc: 'Usa Ocultismo com ação livre para identificar maldições e recebe +5 em testes para resistir a efeitos de itens amaldiçoados.' },
+        '40': { name: 'Compreensão de Maldições', desc: 'Reduz em 1 o preço em SAN de maldições (mín. 1) e pode transferir 1 maldição entre itens em interlúdio.' },
+        '65': { name: 'Reproduzir Maldição', desc: 'Gaste 4 PE para imbuir temporariamente uma arma ou proteção aliada com uma maldição conhecida por 1 cena.' },
+        '99': { name: 'Maldição Suprema', desc: 'Pode portar itens com maldições de elementos opressores sem penalidade e soma +1 dado elemental em armas amaldiçoadas.' }
+      }
+    },
+    {
+      id: 'criptologista_oculto',
+      name: 'Criptologista do Oculto (AS#05)',
+      abilities: {
+        '10': { name: 'Método Intuitivo', desc: 'Usa Ocultismo no lugar de Tecnologia/Investigação para decifrar códigos, selos e enigmas paranormais (+2 no teste).' },
+        '40': { name: 'Caligrafia Eficiente', desc: 'Pode inscrever rituais como selos rápidos com metade do tempo e custo reduzido em -1 PE.' },
+        '65': { name: 'Decifrar à Distância', desc: 'Conjura rituais de toque ou curtos através de símbolos escritos em alcance médio.' },
+        '99': { name: 'Selo Supremo', desc: '1x/cena, ativa um selo preparado como ação livre sem pagar PE adicionais e com DT +5.' }
+      }
+    },
+    {
+      id: 'performatico_oc',
+      name: 'Performático (AS#03)',
+      abilities: performaticoAbilities
+    }
+  );
+
+  // 4. Novos Poderes de Classe (Combatente, Especialista, Ocultista)
+  D.CLASSES.combatente.powers.push(
+    { id: 'predador_perfeito', name: 'Predador Perfeito (AS#02)', req: 'Luta ou Pontaria 10', desc: 'Ignora camuflagem leve e recebe +2 em ataque contra alvos machucados ou flanqueados.' },
+    { id: 'golpes_de_arena', name: 'Golpes de Arena (AS#02)', req: null, desc: 'Manobras de combate (derrubar, empurrar, desarmar) recebem +5 e causam 1d6 de dano de impacto.' },
+    { id: 'marteladas', name: 'Marteladas (AS#02)', req: 'FOR 3', desc: 'Com armas de impacto de duas mãos, gaste 2 PE para ignorar metade da RD do alvo no ataque.' },
+    { id: 'guardiao_da_tropa', name: 'Guardião da Tropa (AS#03)', req: null, desc: 'Ao usar Proteger Aliado ou bloquear por aliado adjacente, reduz o dano em +5 e ganha +2 Defesa.' },
+    { id: 'vitalidade_sofrida', name: 'Vitalidade Sofrida (AS#03)', req: 'VIG 2', desc: 'Altera seus PV iniciais para 24+VIG (+6+VIG por nível/NEX) e sua SAN inicial para 11 (+2 por nível/NEX).' },
+    { id: 'chuva_de_balas', name: 'Chuva de Balas (AS#04)', req: 'Pontaria', desc: 'Gaste 2 PE para fazer ataque adicional com arma automática (-1d20). Na regra de Contagem de Munição, cada pacote ganha +10 balas.' },
+    { id: 'combatente_esforcado', name: 'Combatente Esforçado (AS#04)', req: null, desc: 'Recebe +1 PE (ou PD) adicional por cada 5% de NEX (ou nível).' },
+    { id: 'treinamento_militarizado', name: 'Treinamento Militarizado (AS#04)', req: null, desc: 'Recebe proficiência com armas pesadas ou +2 em Tática e Iniciativa.' },
+    { id: 'aura_de_confianca', name: 'Aura de Confiança (AS#05)', req: 'PRE 2', desc: 'Aliados em alcance curto recebem +2 em testes de resistência contra medo e condições mentais.' },
+    { id: 'folego_de_emergencia', name: 'Fôlego de Emergência (AS#05)', req: 'VIG 2', desc: '1x/cena quando ficar machucado, recupera 2d8+VIG PV temporários como reação.' },
+    { id: 'parede_de_carne', name: 'Parede de Carne (AS#05)', req: 'FOR 3, VIG 3', desc: 'Conta como cobertura leve para aliados atrás de você e recebe RD 2 a dano físico.' }
+  );
+
+  D.CLASSES.especialista.powers.push(
+    { id: 'assassinato_furtivo', name: 'Assassinato Furtivo (AS#02)', req: 'Furtividade', desc: 'Contra alvos desprevenidos, seus acertos críticos causam +2 dados de dano.' },
+    { id: 'especialista_em_matar', name: 'Especialista em Matar (AS#02)', req: 'NEX 30%', desc: 'Pode gastar 2 PE para aplicar Perito em rolagens de dano com armas táticas ou de fogo.' },
+    { id: 'analise_conturbada', name: 'Análise Conturbada (AS#04)', req: 'Investigação', desc: 'Mesmo sob condições mentais, pode usar Investigação e Tática gastando 1 PE para ignorar penalidades.' },
+    { id: 'profissao_perigo', name: 'Profissão Perigo (AS#04)', req: null, desc: 'Recebe +2 em Reflexos e Acrobacia; ao falhar em teste de armadilha ou explosão, sofre apenas metade do dano.' },
+    { id: 'quase_novo', name: 'Quase Novo (AS#04)', req: 'Profissão ou Tecnologia', desc: 'Em interlúdio, repara equipamentos quebrados ou recarrega itens consumíveis improvisados sem custo extra.' },
+    { id: 'adepto_do_escuro', name: 'Adepto do Escuro (AS#05)', req: 'Furtividade', desc: 'Reduz penalidades de escuridão em 1 passo e recebe +2 em Furtividade e Percepção no escuro.' },
+    { id: 'saudosista_hitech', name: 'Saudosista Hi-Tech (AS#05)', req: 'Tecnologia', desc: 'Equipamentos analógicos e antigos em suas mãos concedem +2 nos testes sem depender de energia elétrica.' },
+    { id: 'treinado_nas_telas', name: 'Treinado nas Telas (AS#05)', req: 'Tecnologia', desc: 'Usa Tecnologia no lugar de Investigação para pesquisar arquivos digitais, câmeras e redes.' }
+  );
+
+  D.CLASSES.ocultista.powers.push(
+    { id: 'acostumado_maldicao', name: 'Acostumado a Maldição (AS#01)', req: 'Ocultismo', desc: 'Escolha um elemento: reduz pela metade a perda de SAN causada pelo preço da maldição de itens desse elemento.' },
+    { id: 'reter_ritual_combate', name: 'Reter Ritual de Combate (AS#01)', req: null, desc: 'Mantém 1 ritual sustentado sem gastar ação de movimento na primeira rodada.' },
+    { id: 'ritual_intenso', name: 'Ritual Intenso (AS#01)', req: 'PRE 3', desc: 'Ao conjurar ritual de dano, gaste +2 PE para rerrolar resultados 1 nos dados de dano.' },
+    { id: 'saude_sobrenatural', name: 'Saúde Sobrenatural (AS#01)', req: null, desc: 'Pode gastar PE no lugar de PV para resistir a doenças, venenos e fadiga.' },
+    { id: 'dominar_habilidade_ritualistica', name: 'Dominar Habilidade Ritualística (AS#02)', req: 'NEX 30%', desc: 'Reduz em -1 PE o custo de aprimoramentos Discente de rituais do seu elemento favorito.' },
+    { id: 'liturgia_fortalecimento_ritualistico', name: 'Liturgia de Fortalecimento Ritualístico (AS#02)', req: null, desc: 'Com 1 ação completa extra antes de conjurar, aumenta a DT do ritual em +2.' },
+    { id: 'flagelo_bem_aproveitado', name: 'Flagelo Bem Aproveitado (AS#03)', req: null, desc: 'Ao sofrer dano para conjurar ou manter ritual, ganha +2 na DT ou +1 dado de dano.' },
+    { id: 'recuperacao_flagelante', name: 'Recuperação Flagelante (AS#03)', req: null, desc: 'Ao recuperar PV por descanso ou cura, recupera também 1d4 PE.' },
+    { id: 'explorador_da_nevoa', name: 'Explorador da Névoa (AS#04)', req: null, desc: 'Enxerga normalmente através de névoas paranormais e recebe +2 em Sobrevivência em zonas de Membrana fraca.' },
+    { id: 'sinestesia_paranormal', name: 'Sinestesia Paranormal (AS#04)', req: 'Percepção', desc: 'Percebe auras de rituais e objetos amaldiçoados pelo cheiro, som ou cor sem precisar de Ocultismo.' },
+    { id: 'terrores_noturnos', name: 'Terrores Noturnos (AS#04)', req: null, desc: 'Durante o sono, recebe presságios do Outro Lado (+2 em Iniciativa na próxima cena de ação).' },
+    { id: 'catalogo_criaturas_ambulante', name: 'Catálogo de Criaturas Ambulante (AS#05)', req: 'Ocultismo', desc: '+5 em Ocultismo para identificar criaturas e vulnerabilidades elementais.' },
+    { id: 'meditacao_ocultista', name: 'Meditação Ocultista (AS#05)', req: null, desc: 'Em interlúdio, pode meditar para recuperar +INT PE adicionais além do descanso.' },
+    { id: 'ruido_de_comunicacao', name: 'Ruído de Comunicação (AS#05)', req: null, desc: 'Gaste 2 PE para embaralhar transmissões e sentidos de criaturas em alcance curto por 1 rodada.' }
+  );
+
+  // 5. Novos Poderes Gerais (AS#01 - AS#05)
+  D.GENERAL_POWERS.push(
+    { id: 'habilidade_aprimorada', name: '<Habilidade> Aprimorada (AS#01)', req: null, desc: 'Escolha uma habilidade de Origem ou Classe que custe PE: reduz o custo dela em -1 PE (mín. 1).' },
+    { id: 'cicatrizes_expostas', name: 'Cicatrizes Expostas (AS#01)', req: null, desc: 'Recebe +2 em Intimidação e RD 1 a dano físico pelo calejamento.' },
+    { id: 'curiosidade_oculta', name: 'Curiosidade Oculta (AS#01)', req: 'INT 2', desc: 'Treinado em Ocultismo (ou +2 se já for treinado) e +2 para decifrar textos antigos.' },
+    { id: 'especialista_exoterico', name: 'Especialista Exotérico (AS#01)', req: 'Ocultismo', desc: 'Catalisadores e componentes ritualísticos em suas mãos têm efeito ampliado (+1 DT ou +1 dado).' },
+    { id: 'instintos_urbanos', name: 'Instintos Urbanos (AS#01)', req: null, desc: 'Treinado em Crime (ou +2 se já for treinado) e +2 em Iniciativa em ambientes urbanos.' },
+    { id: 'revidar_violento', name: 'Revidar Violento (AS#02)', req: 'FOR 2', desc: 'Quando sofre ataque corpo a corpo que erra ou é bloqueado, gaste 2 PE para contra-atacar como reação.' },
+    { id: 'corpo_fechado', name: 'Corpo Fechado (AS#02)', req: 'VIG 2', desc: '+2 em Fortitude e resistência +5 contra venenos e doenças.' },
+    { id: 'esquiva_tatica', name: 'Esquiva Tática (AS#02)', req: 'AGI 2', desc: 'Ao usar Esquiva, pode se mover 1,5m sem provocar ataques de oportunidade.' },
+    { id: 'palpite_confiante', name: 'Palpite Confiante (AS#02)', req: 'INT 2', desc: '1x/cena, gaste 2 PE para substituir um teste de Atualidades ou Investigação por Intuição.' },
+    { id: 'estagio_terminal', name: 'Estágio Terminal (AS#02)', req: null, desc: 'Quando está Morrendo, ainda pode realizar 1 ação de movimento ou padrão por turno antes de perder a consciência.' },
+    { id: 'kian_vai_nos_salvar', name: 'Kian Vai Nos Salvar (AS#02)', req: null, desc: '1x/sessão, ao falhar em teste de resistência contra o Paranormal, rola novamente com +2.' },
+    { id: 'tratamento_de_emergencia', name: 'Tratamento de Emergência (AS#02)', req: 'Medicina', desc: 'Usa Medicina para estabilizar morrendo como ação de movimento e cura +1d6 PV.' },
+    { id: 'arte_musica_macabra', name: 'Arte da Música Macabra (AS#02)', req: 'Artes', desc: 'Usa Artes para acalmar ou perturbar mentes usando instrumentos musicais.' },
+    { id: 'sintonizacao_arma', name: 'Sintonização Mental com Arma (AS#02)', req: 'Ocultismo', desc: 'Sintoniza 1 arma favorita: saca como ação livre e ignora penalidade de alcance curto.' },
+    { id: 'sintonizacao_protecao', name: 'Sintonização Mental com Proteção (AS#02)', req: 'Ocultismo', desc: 'Veste sua proteção em metade do tempo e reduz a penalidade de carga dela em 1.' },
+    { id: 'movimentacao_tatica', name: 'Movimentação Tática (AS#02)', req: 'AGI 2', desc: 'Ignora terreno difícil ao realizar ações de corrida ou flanqueamento.' },
+    { id: 'sentido_tatico', name: 'Sentido Tático (AS#02)', req: 'INT 2', desc: 'Soma INT na Iniciativa e não fica surpreendido na primeira rodada.' },
+    { id: 'especialista_correntes_seg', name: 'Especialista em Correntes — Segurança (AS#02)', req: null, desc: '+5 em testes para prender, amarrar ou evitar fuga usando correntes e algemas.' },
+    { id: 'especialista_correntes_cmb', name: 'Especialista em Correntes — Combate (AS#02)', req: 'Luta', desc: 'Correntes contam como armas ágeis com alcance 3m e +2 em manobras de desarmar/derrubar.' },
+    { id: 'pratica_materiais_ritualisticos', name: 'Prática com Materiais Ritualísticos (AS#02)', req: null, desc: 'Catalisadores e componentes ocupam metade do espaço e não se quebram em quedas.' },
+    { id: 'ambidestria', name: 'Ambidestria (AS#03)', req: 'AGI 2', desc: 'Reduz para 0 a penalidade de lutar com duas armas leves/ágeis.' },
+    { id: 'entrada_triunfal', name: 'Entrada Triunfal (AS#03)', req: 'PRE 2', desc: 'Na primeira rodada em que entra em cena chamativa, recebe +5 em Intimidação ou Diplomacia.' },
+    { id: 'papinho_sedutor', name: 'Papinho Sedutor (AS#03)', req: 'PRE 2', desc: '+2 em Diplomacia e Enganação em interações sociais prolongadas.' },
+    { id: 'gororoba', name: 'Gororoba (AS#04)', req: null, desc: 'Consegue preparar refeições nutritivas em interlúdio mesmo sem cozinha ou ingredientes ideais.' },
+    { id: 'ruido_branco', name: 'Ruído Branco (AS#04)', req: null, desc: '+2 em Vontade contra efeitos auditivos e sussurros paranormais.' },
+    { id: 'uma_ultima_olhada', name: 'Uma Última Olhada (AS#04)', req: 'Percepção', desc: 'Ao sair de um cômodo ou cena de investigação, faz um teste gratuito de Percepção/Investigação.' },
+    { id: 'apaixonado_por_veiculos', name: 'Apaixonado por Veículos (AS#05)', req: null, desc: 'Treinado em Pilotagem (ou +2 se já for treinado) e reduz em 1 a categoria de modificações veiculares.' },
+    { id: 'desafiar_o_ego', name: 'Desafiar o Ego (AS#05)', req: 'PRE 2', desc: 'Gaste 2 PE para provocar um inimigo (Vontade DT PRE); se falhar, ele foca os ataques em você.' },
+    { id: 'direcao_defensiva', name: 'Direção Defensiva (AS#05)', req: 'AGI 2', desc: 'Treinado em Pilotagem (ou +2 se já for treinado) e concede +2 Defesa aos passageiros dentro de veículos.' }
+  );
+
+  // 6. Poderes de Sacrifício (Hexatombe - AS#03)
+  D.SACRIFICE_POWERS = [
+    { id: 'arrogancia_diabolica', name: 'Arrogância Diabólica (Orgulho)', req: 'Sacrifício', desc: 'Quando passa em um teste difícil, recupera 1d4 PE, mas sofre -2 em testes para aceitar ajuda.' },
+    { id: 'causar_culpa', name: 'Causar Culpa (Culpa)', req: 'Sacrifício', desc: 'Gaste 2 PE para impor -1d20 em um alvo que tenha falhado recentemente em proteger alguém (Von DT PRE).' },
+    { id: 'despertar_obsessao', name: 'Despertar Obsessão (Obsessão)', req: 'Sacrifício', desc: 'Marca um alvo: recebe +2 em todos os testes contra ele, mas sofre -2 contra outros alvos.' },
+    { id: 'estimular_hedonismo', name: 'Estimular Hedonismo (Prazer)', req: 'Sacrifício', desc: 'Em interlúdio, dobra recuperação de SAN em lazer/alimentar-se, mas fica vulnerável a tentações.' },
+    { id: 'fruto_da_ambicao', name: 'Fruto da Ambição (Desejo)', req: 'Sacrifício', desc: 'Recebe +1 item de Categoria I extra na missão, mas deve pagar 2 PE ao recusar uma oferta valiosa.' },
+    { id: 'odio_suprimido', name: 'Ódio Suprimido (Rancor)', req: 'Sacrifício', desc: 'Acumula marcadores ao sofrer dano; gaste para somar +1d6 de dano em ataque corpo a corpo.' }
+  ];
+
+  // 7. Novos Poderes Paranormais (Sangue, Conhecimento, Energia, Morte + Intenção & Transmissão)
+  D.PARANORMAL_POWERS.push(
+    // Sangue (AS#01 & AS#02)
+    { id: 'ferro_maculado', name: 'Ferro Maculado (AS#01)', element: 'sangue', req: null, repeatable: false, desc: 'Suas armas corpo a corpo causam +1d4 de Sangue ao custo de 2 PV.', affinity: 'Dano adicional aumenta para +1d8 de Sangue.' },
+    { id: 'placas_sanguinolentas', name: 'Placas Sanguinolentas (AS#01)', element: 'sangue', req: 'VIG 2', repeatable: false, desc: 'Ao ficar machucado, placas endurecidas concedem +2 Defesa e RD 2 física.', affinity: 'Bônus aumenta para +4 Defesa e RD 5 física.' },
+    { id: 'sangue_corrosivo', name: 'Sangue Corrosivo (AS#01)', element: 'sangue', req: null, repeatable: false, desc: 'Sempre que sofre dano cortante/perfurante, o atacante adjacente sofre 1d6 de dano de Sangue/ácido.', affinity: 'Dano reativo aumenta para 2d6 e pode corroer armas.' },
+    { id: 'sangue_prazeroso', name: 'Sangue Prazeroso (AS#01)', element: 'sangue', req: null, repeatable: false, desc: 'Ao causar acerto crítico em corpo a corpo, recupera 1d6 PV.', affinity: 'Recupera 2d6 PV e +1 PE.' },
+    { id: 'predador_de_sangue', name: 'Predador de Sangue (AS#02)', element: 'sangue', req: null, repeatable: false, desc: 'Recebe +2 em ataque e dano contra alvos sangrando ou machucados.', affinity: 'Alvos sangrando sofrem o dobro do dano de sangramento.' },
+    { id: 'engolir_sangue', name: 'Engolir Sangue (AS#02)', element: 'sangue', req: null, repeatable: false, desc: 'Ação padrão para consumir sangue fresco e recuperar 1d8 PV (1x/cena).', affinity: 'Recupera 2d8 PV e remove fadiga.' },
+    // Conhecimento (AS#02, AS#03, AS#05)
+    { id: 'zona_dos_sussurros', name: 'Zona dos Sussurros (AS#02)', element: 'conhecimento', req: null, repeatable: false, desc: 'Gaste 2 PE para criar área de 6m onde apenas você e aliados escolhidos ouvem sussurros telepáticos.', affinity: 'Alcance aumenta para 18m e concede +2 em Percepção.' },
+    { id: 'conhecimento_direcao_precognitiva', name: 'Conhecimento de Direção Precognitiva (AS#03)', element: 'conhecimento', req: null, repeatable: false, desc: 'Nunca se perde e recebe +2 em Reflexos contra perigos ambientais.', affinity: 'Recebe +5 em Iniciativa e evita surpresa.' },
+    { id: 'dead_man_switch', name: 'Dead Man Switch (AS#05)', element: 'conhecimento', req: 'Conhecimento 1', repeatable: false, desc: 'Programa 1 ritual ou mensagem mental para disparar automaticamente se você cair inconsciente.', affinity: 'Pode programar até 2 gatilhos simultâneos.' },
+    { id: 'paralinguistica_ampliada', name: 'Paralinguística Ampliada (AS#05)', element: 'conhecimento', req: null, repeatable: false, desc: 'Compreende e se faz entender por gestos, códigos e sinais com +2 em Diplomacia/Intuição.', affinity: 'Funciona mesmo com seres que não falam seu idioma.' },
+    // Energia (AS#02, AS#03, AS#04, AS#05)
+    { id: 'pressao_atmosferica', name: 'Pressão Atmosférica (AS#02)', element: 'energia', req: null, repeatable: false, desc: 'Gaste 2 PE para alterar pressão em alcance curto, impondo -1d20 em testes físicos de voo ou arremesso.', affinity: 'Alvos na área ficam lentos (Fortitude anula).' },
+    { id: 'instrumento_eletrico_combate', name: 'Instrumento Elétrico de Combate (AS#03)', element: 'energia', req: null, repeatable: false, desc: 'Eletriza uma arma ou instrumento musical: causa +1d6 de Energia por 1 cena (2 PE).', affinity: 'Dano adicional aumenta para +2d6 de Energia.' },
+    { id: 'foco_gravitacional', name: 'Foco Gravitacional (AS#04)', element: 'energia', req: null, repeatable: false, desc: 'Gaste 2 PE para dobrar ou reduzir à metade o peso de um objeto Médio por 1 cena.', affinity: 'Afeta objetos Grandes ou projéteis (+2 Defesa contra tiros).' },
+    { id: 'sobrepor_imprevisivel', name: 'Sobrepor Imprevisível (AS#04)', element: 'energia', req: null, repeatable: false, desc: '1x/cena, substitui o resultado de um d20 por outra rolagem aleatória (+1d4 bônus ou penalidade).', affinity: 'Pode usar 2x/cena.' },
+    { id: 'traco_de_inconsistencia', name: 'Traço de Inconsistência (AS#04)', element: 'energia', req: null, repeatable: false, desc: '1x/cena, teletransporta 3m como reação ao sofrer um ataque para ganhar +5 Defesa.', affinity: 'Alcance do salto sobe para 6m.' },
+    { id: 'acido_corrosivo', name: 'Ácido Corrosivo (AS#05)', element: 'energia', req: null, repeatable: false, desc: 'Suas mãos ou armas expelem ácido elétrico (+1d6 dano ácido/Energia, 2 PE).', affinity: 'Ignora 5 pontos de RD de objetos e proteções.' },
+    // Morte (AS#02)
+    { id: 'disparo_da_morte', name: 'Disparo da Morte (AS#02)', element: 'morte', req: null, repeatable: false, desc: 'Ao atirar, gaste 2 PE para somar +1d6 de Morte e reduzir o deslocamento do alvo em 3m.', affinity: 'Dano sobe para +2d6 de Morte.' },
+    // Intenção (AS#02, p. 94-95)
+    { id: 'desejo_diabolico', name: 'Desejo Diabólico (Intenção)', element: 'intencao', req: 'Gatilho: Ambição', repeatable: false, desc: 'Gatilho: aceitar pacto ou oferta tentadora. Efeito: recebe +5 em um teste decisivo ou +2 dados de dano.', affinity: 'Custo em SAN por ativar o gatilho é reduzido à metade.' },
+    { id: 'filho_da_dor', name: 'Filho da Dor (Intenção)', element: 'intencao', req: 'Gatilho: Sofrer Crítico', repeatable: false, desc: 'Gatilho: sofrer dano massivo/crítico. Efeito: converte metade da dor em +4 ataque e dano até o fim da cena.', affinity: 'Concede também 10 PV temporários.' },
+    { id: 'sabor_do_silencio', name: 'Sabor do Silêncio (Intenção)', element: 'intencao', req: 'Gatilho: Furtividade', repeatable: false, desc: 'Gatilho: eliminar alvo sem alertar ninguém. Efeito: recupera 2 PE e permanece oculto.', affinity: 'Aumenta para 4 PE recuperados.' },
+    { id: 'novo_caminho', name: 'Novo Caminho (Intenção)', element: 'intencao', req: 'Gatilho: Abandonar Aliado/Plano', repeatable: false, desc: 'Gatilho: mudar drasticamente de estratégia. Efeito: ganha 1 ação de movimento extra e +5 em Acrobacia/Atletismo.', affinity: 'Concede 1 ação padrão extra 1x/cena.' },
+    { id: 'sede_de_vinganca', name: 'Sede de Vingança (Intenção)', element: 'intencao', req: 'Gatilho: Aliado Caído', repeatable: false, desc: 'Gatilho: ver aliado cair a 0 PV. Efeito: +1d20 em ataques contra o causador até o fim da cena.', affinity: 'Acertos críticos contra o causador ampliam margem em +2.' },
+    // Transmissão (AS#05, p. 62-63)
+    { id: 'conexao_comunicativa', name: 'Conexão Comunicativa (Transmissão)', element: 'transmissao', req: 'Sino de Transmissão', repeatable: false, desc: 'Comunica-se telepaticamente a qualquer distância com outros seres conectados ao mesmo Sino.', affinity: 'Permite compartilhar sentidos visuais por 1 rodada (2 PE).' },
+    { id: 'sincronia_conectiva', name: 'Sincronia Conectiva (Transmissão)', element: 'transmissao', req: 'Conexão Comunicativa', repeatable: false, desc: 'Quando você e um aliado conectado agem em sequência, ambos recebem +2 em ataque e testes.', affinity: 'Bônus sobe para +5.' },
+    { id: 'transmissao_de_pericia', name: 'Transmissão de Perícia (Transmissão)', element: 'transmissao', req: 'Sino de Transmissão', repeatable: false, desc: 'Gaste 2 PE para emprestar seu grau de treinamento em 1 perícia para um aliado conectado por 1 cena.', affinity: 'Custo cai para 1 PE.' },
+    { id: 'transmissao_de_poder', name: 'Transmissão de Poder (Transmissão)', element: 'transmissao', req: 'Transmissão 1', repeatable: false, desc: 'Gaste 4 PE para permitir que um aliado conectado use 1 poder geral ou de classe seu por 1 rodada.', affinity: 'Dura 1 cena inteira.' },
+    { id: 'transmissao_de_ritual', name: 'Transmissão de Ritual (Transmissão)', element: 'transmissao', req: 'Transmissão 2', repeatable: false, desc: 'Conjura um ritual conhecido usando a posição de um aliado conectado como ponto de origem.', affinity: 'Aumenta a DT do ritual transmitido em +2.' }
+  );
+
+  // 8. Novos Rituais (7)
+  D.RITUAIS.push(
+    { id: 'passagem_de_conhecimento', name: 'Passagem de Conhecimento (AS#01)', circle: 2, element: 'sangue', exec: 'Completa', range: 'Toque', target: '1 ser ou cadáver', duration: 'Instantânea', res: 'Vontade anula', desc: 'Sangue + Conhecimento: transfere memórias recentes ou 1 perícia treinada do alvo para você até o fim da cena.', discente: '+3 PE: dura até o fim da missão.', verdadeiro: null },
+    { id: 'passagem_de_conhecimento_expandido', name: 'Passagem de Conhecimento Expandido (AS#01)', circle: 4, element: 'sangue', exec: 'Completa', range: 'Toque', target: '1 ser', duration: 'Cena', res: 'Vontade anula', desc: 'Sangue + Conhecimento: absorve temporariamente 1 poder de classe/geral e até 3 perícias do alvo.', discente: null, verdadeiro: '+10 PE: afeta até 2 alvos e concede +2 nos atributos mentais.' },
+    { id: 'mapa_sanguineo', name: 'Mapa Sanguíneo (AS#02)', circle: 2, element: 'sangue', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Cena', res: 'Nenhuma', desc: 'Sente a pulsação e localização exata de qualquer criatura viva em alcance longo através de paredes.', discente: '+3 PE: distingue ferimentos e PV aproximados.', verdadeiro: '+7 PE: alcance extremo e ignora barreiras paranormais.' },
+    { id: 'capturar_momento', name: 'Capturar Momento (AS#02)', circle: 2, element: 'morte', exec: 'Padrão', range: 'Curto', target: '1 cena/local', duration: 'Instantânea', res: 'Nenhuma', desc: 'Conjela em lodo uma imagem perfeita do passado recente (até 24h) da área observada.', discente: '+3 PE: retrocede até 1 semana.', verdadeiro: '+7 PE: reproduz áudio e movimento completo da cena.' },
+    { id: 'labirinto_mental', name: 'Labirinto Mental (AS#02)', circle: 2, element: 'conhecimento', exec: 'Padrão', range: 'Médio', target: '1 ser', duration: 'Sustentada', res: 'Vontade anula', desc: 'Prende a mente do alvo em um labirinto ilusório; ele fica pasmo/confuso e sofre 3d6 de dano mental/rodada.', discente: '+3 PE: 4d6 dano mental.', verdadeiro: '+7 PE: afeta até 5 seres.' },
+    { id: 'rajada_caotica', name: 'Rajada Caótica (AS#02)', circle: 2, element: 'energia', exec: 'Padrão', range: 'Médio', target: 'Linha 12m', duration: 'Instantânea', res: 'Reflexos reduz à metade', desc: 'Dispara feixes imprevisíveis causando 5d8 de dano de Energia e aplicando efeito aleatório (empurrão, ofuscado ou choque).', discente: '+3 PE: 7d8 de dano.', verdadeiro: '+7 PE: 10d8 e afeta cone de 12m.' },
+    { id: 'backup', name: 'Backup (AS#04)', circle: 2, element: 'energia', exec: 'Completa', range: 'Toque', target: '1 dispositivo ou mente', duration: 'Cena', res: 'Nenhuma', desc: 'Salva dados digitais ou uma cópia de memória recente; se apagados ou corrompidos, restaura automaticamente.', discente: '+3 PE: dura 1 semana.', verdadeiro: '+7 PE: protege contra falhas críticas em Tecnologia/Investigação.' }
+  );
+
+  // 9. Novos Itens (AS#01 - AS#05)
+  D.ITEMS_CATALOG.push(
+    // AS#01
+    { id: 'agrupador_ritualistico', name: 'Agrupador Ritualístico (AS#01)', type: 'paranormal', cat: 2, spaces: 1, desc: 'Permite armazenar e combinar 2 componentes ou catalisadores em 1 único espaço.' },
+    { id: 'amuleto_sinalizador', name: 'Amuleto Sinalizador de Elemento (AS#01)', type: 'paranormal', cat: 2, spaces: 1, desc: 'Vibra e brilha quando criaturas ou rituais do elemento escolhido estão em alcance médio.' },
+    { id: 'rubra', name: 'Rubra (AS#01)', type: 'paranormal', cat: 2, spaces: 1, desc: 'Substância de Sangue: ação padrão concede +2 FOR/AGI por 1 cena, mas causa -2 em Vontade.' },
+    { id: 'arpao_do_pescador', name: 'Arpão do Pescador (AS#01)', type: 'arma', subtype: 'arma_disparo', prof: 'simples', cat: 3, spaces: 1, dmg: '1d8+1d12 Sangue', crit: '20/x3', range: 'Curto', dmgType: 'Perfuração/Sangue', desc: 'Arma amaldiçoada (Sangue). Puxa alvos atingidos em até 4,5m (Força anula).' },
+    { id: 'combustivel_de_sangue', name: 'Combustível de Sangue (AS#01)', type: 'municao', subtype: 'municao', cat: 3, spaces: 1, desc: 'Munição amaldiçoada (Sangue) para lança-chamas: converte dano para Sangue e causa sangramento.' },
+    { id: 'marreta_transtornada', name: 'Marreta Transtornada (AS#01)', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 4, spaces: 2, dmg: '2d10+2d12 Sangue', crit: '20/x4', range: 'Corpo a corpo', dmgType: 'Impacto/Sangue', desc: 'Arma amaldiçoada (Sangue). Em acertos críticos, derruba e atordoa o alvo por 1 rodada.' },
+    // AS#02 Recursos & Amaldiçoados
+    { id: 'bandagem', name: 'Bandagem (AS#02)', type: 'operacional', cat: 1, spaces: 0.5, desc: 'Estanca sangramento automaticamente e recupera 1d4+1 PV.' },
+    { id: 'bussola', name: 'Bússola (AS#02)', type: 'acessorio', cat: 1, spaces: 1, desc: 'Utensílio: +2 em Sobrevivência para se orientar.' },
+    { id: 'caixa_de_ferramentas', name: 'Caixa de Ferramentas (AS#02)', type: 'acessorio', cat: 1, spaces: 2, desc: 'Utensílio: +2 em Profissão e Tecnologia para reparos mecânicos.' },
+    { id: 'dose_de_alcool', name: 'Dose de Álcool (AS#02)', type: 'operacional', cat: 1, spaces: 0.5, desc: 'Desinfeta ferimentos (+2 Medicina) ou acalma nervos (+1 contra medo, -1 AGI).' },
+    { id: 'incenso', name: 'Incenso (AS#02)', type: 'operacional', cat: 1, spaces: 0.5, desc: 'Em interlúdio, concede +2 na recuperação de SAN ao relaxar.' },
+    { id: 'kit_de_escalada', name: 'Kit de Escalada (AS#02)', type: 'acessorio', cat: 1, spaces: 2, desc: 'Utensílio: +5 em Atletismo para escalar superfícies.' },
+    { id: 'pedra_de_amolar', name: 'Pedra de Amolar (AS#02)', type: 'operacional', cat: 1, spaces: 0.5, desc: 'Gaste 1 ação de interlúdio para conceder +2 dano na próxima cena a uma arma cortante.' },
+    { id: 'machado_do_mutilador', name: 'Machado do Mutilador (AS#02)', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 4, spaces: 1, dmg: '1d8+1d8 Sangue', crit: '20/x3', range: 'Corpo a corpo', dmgType: 'Corte/Sangue', desc: 'Sangue. Acertos críticos decepam ou deixam o alvo sangrando gravemente.' },
+    { id: 'elmo_do_colosso', name: 'Elmo do Colosso (AS#02)', type: 'protecao', subtype: 'protecao', cat: 3, spaces: 2, desc: 'Vestimenta/Proteção de Energia. Concede RD 5 física e imunidade a atordoamento por impacto.' },
+    { id: 'manoplas_do_colosso', name: 'Manoplas do Colosso (AS#02)', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 4, spaces: 2, dmg: '1d6+1d10 Energia', crit: '20/x2', range: 'Corpo a corpo', dmgType: 'Impacto/Energia', desc: 'Energia. Ataques desarmados e manobras ganham +2 e empurram 3m.' },
+    { id: 'punhal_x', name: 'Punhal X (AS#02)', type: 'arma', subtype: 'arma_cac', prof: 'simples', cat: 4, spaces: 1, dmg: '1d4+1d6 Conhecimento', crit: '19/x2', range: 'Corpo a corpo', dmgType: 'Perfuração/Conhecimento', agile: true, desc: 'Conhecimento. Ignora RD física e revela alvos invisíveis atingidos.' },
+    { id: 'sniper_fantasma', name: 'Sniper Fantasma (AS#02)', type: 'arma', subtype: 'arma_fogo', prof: 'tatica', cat: 4, spaces: 2, dmg: '2d10+2d4 Morte', crit: '19/x3', range: 'Longo', dmgType: 'Balístico/Morte', desc: 'Morte. Disparos silenciosos sem revelar posição em Furtividade.' },
+    { id: 'a_antena', name: 'A Antena (AS#02)', type: 'arma', subtype: 'arma_cac', prof: 'simples', cat: 4, spaces: 2, dmg: '1d6', crit: '20/x2', range: 'Corpo a corpo', dmgType: 'Impacto', desc: 'Medo. Aumenta a DT de todos os seus rituais em +3.' },
+    { id: 'catalisador_sofisticado', name: 'Catalisador Sofisticado e Horrorizado (AS#02)', type: 'paranormal', cat: 3, spaces: 1, desc: 'Aplica simultaneamente dois efeitos de catalisador ao conjurar um ritual.' },
+    // AS#03
+    { id: 'garra_do_harpia', name: 'Garra do Harpia (AS#03)', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 2, spaces: 2, dmg: '2d8', crit: '19/x2', range: 'Curto', dmgType: 'Corte', agile: true, desc: 'Arma tática ágil e encadeada; permite ataques com alcance de 3m.' },
+    { id: 'bloody_mary_batizada', name: 'Bloody Mary Batizada (AS#03)', type: 'operacional', cat: 2, spaces: 1, desc: 'Consumível: recupera 1d6 PE, mas impõe -1d20 em Percepção por 1 cena.' },
+    { id: 'pacoca', name: 'Paçoca (AS#03)', type: 'operacional', cat: 0, spaces: 0.5, desc: 'Consumível: recupera 1d4 PV e concede +1 de moral na próxima cena.' },
+    { id: 'cranio_dominador', name: 'Crânio Dominador (AS#03)', type: 'paranormal', cat: 3, spaces: 1, desc: 'Item amaldiçoado: 3 PE impõe comando mental breve a um alvo (Von DT PRE).' },
+    { id: 'gaiola_do_corvo', name: 'Gaiola do Corvo (AS#03)', type: 'paranormal', cat: 3, spaces: 2, desc: 'Item amaldiçoado: aprisiona ecos ou espíritos menores em alcance curto.' },
+    { id: 'camiseta_psikolera', name: 'Camiseta Psikolera (AS#03)', type: 'acessorio', cat: 2, spaces: 1, desc: 'Vestimenta de Sangue: +2 em Artes e Intimidação em performances.' },
+    { id: 'dupla_obsessiva', name: 'Dupla Obsessiva (AS#03)', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 3, spaces: 2, dmg: '2d4+1d6 Sangue', crit: '20/x3', range: 'Corpo a corpo', dmgType: 'Perfuração/Sangue', agile: true, desc: 'Par de lâminas de Sangue (1d6+2d4 Sangue, 18/x2 no modo frenesi).' },
+    { id: 'armadura_couracas', name: 'Armaduras dos Couraças (AS#03)', type: 'protecao', subtype: 'protecao', cat: 3, spaces: 0, desc: 'Proteção Pesada de Sangue (+10 Defesa, ou +20 com 2+ itens de Sangue; RD 5/10 Sangue).' },
+    // AS#04
+    { id: 'granada_ctrl_cv', name: 'Granada Ctrl+C Ctrl+V (AS#04)', type: 'explosivo', cat: 2, spaces: 1, desc: 'Explosivo amaldiçoado (Energia): duplica-se após detonar na primeira vez (3d6 Energia).' },
+    { id: 'granada_gas_lacrimogeneo', name: 'Granada de Gás Lacrimogêneo (AS#04)', type: 'explosivo', cat: 1, spaces: 1, desc: 'Raio 6m: alvos ficam ofuscados e enjoados (Fortitude DT Agi reduz).' },
+    { id: 'granada_de_tinta', name: 'Granada de Tinta (AS#04)', type: 'explosivo', cat: 0, spaces: 1, desc: 'Raio 3m: revela seres invisíveis e marca alvos para +2 em Pontaria.' },
+    { id: 'lancador_de_granadas', name: 'Lançador de Granadas (AS#04)', type: 'arma', subtype: 'arma_fogo', prof: 'pesada', cat: 2, spaces: 2, dmg: 'Conforme granada', crit: '20/x2', range: 'Longo', dmgType: 'Explosão', desc: 'Comporta 6 granadas 40mm; dispara em alcance longo com +2 na DT.' },
+    // AS#05
+    { id: 'camera_filmadora', name: 'Câmera Filmadora (AS#05)', type: 'acessorio', cat: 0, spaces: 1, desc: 'Utensílio: +2 em Investigação e Percepção ao revisar gravações.' },
+    { id: 'faixas_da_videncia', name: 'Faixas da Vidência (AS#05)', type: 'acessorio', cat: 3, spaces: 1, desc: 'Vestimenta de Morte: cobre os olhos e concede percepção às cegas em 9m.' },
+    { id: 'joias_da_mente', name: 'Joias da Mente (AS#05)', type: 'acessorio', cat: 3, spaces: 1, desc: 'Vestimenta de Conhecimento: +2 em Diplomacia e RD Mental 10.' },
+    { id: 'larva_da_furia', name: 'Larva da Fúria (AS#05)', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Sangue. Concede +2 em ataque e dano CaC, mas exige Vontade para não atacar alvos próximos.' },
+    { id: 'skate_caotico', name: 'Skate Caótico (AS#05)', type: 'especial_amaldicoado', cat: 2, spaces: 2, desc: 'Energia. Dobra deslocamento em linha reta e ignora terreno difícil (+2 Acrobacia).' },
+    { id: 'tenis_lepidos', name: 'Tênis Lépidos (AS#05)', type: 'acessorio', cat: 3, spaces: 1, desc: 'Vestimenta de Energia: +12 em Atletismo (ou +5 em saltos) e +3m de deslocamento.' }
+  );
+
+  // 10. Modificações Novas (AS#02 & AS#04)
+  D.MODIFICACOES.arma_cac.push({
+    id: 'acoplavel',
+    name: 'Acoplável (AS#02)',
+    effect: 'Pode ser acoplada sob o cano de uma arma longa ou escudo.'
+  });
+  D.MODIFICACOES.explosivo = [
+    { id: 'adesiva', name: 'Adesiva (AS#04)', effect: 'Gruda em superfícies ou alvos atingidos antes da detonação.' },
+    { id: 'dupla', name: 'Dupla (AS#04)', effect: 'Aumenta o dano ou duração do efeito explosivo em +50%.' },
+    { id: 'programada', name: 'Programada (AS#04)', effect: 'Detona por temporizador ou controle remoto até alcance longo.' }
+  ];
+})();
