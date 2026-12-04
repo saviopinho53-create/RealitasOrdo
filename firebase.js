@@ -234,6 +234,245 @@
     };
   }
 
+
+  const CREATURES_KEY = 'ordem_paranormal_cris_custom_creatures_v1';
+  const CAMPAIGNS_KEY = 'ordem_paranormal_cris_campaigns_v1';
+
+  function readLocalJson(key) {
+    const raw = safeGetStorage(key);
+    if (!raw) return [];
+    try {
+      const p = JSON.parse(raw);
+      return Array.isArray(p) ? p : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeLocalJson(key, list) {
+    safeSetStorage(key, JSON.stringify(Array.isArray(list) ? list : []));
+  }
+
+  function getActor() {
+    if (currentUser && currentUser.uid) {
+      return { uid: currentUser.uid, name: currentUser.displayName || currentUser.email || 'Agente' };
+    }
+    let localUid = safeGetStorage('ordem_local_uid');
+    if (!localUid) {
+      localUid = 'local_' + Math.random().toString(36).slice(2, 10);
+      safeSetStorage('ordem_local_uid', localUid);
+    }
+    return { uid: localUid, name: 'Agente Local' };
+  }
+
+  // --- Custom Creatures ---
+  async function listCustomCreatures() {
+    const local = readLocalJson(CREATURES_KEY);
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        const snap = await db.collection('ordem_creatures').doc(currentUser.uid).collection('items').get();
+        const remote = [];
+        snap.forEach((doc) => remote.push({ id: doc.id, ...doc.data() }));
+        if (remote.length > 0) {
+          writeLocalJson(CREATURES_KEY, remote);
+          return remote;
+        }
+      } catch (e) { /* fallback */ }
+    }
+    return local;
+  }
+
+  async function saveCustomCreature(creature) {
+    const rec = { ...creature, source: 'custom', updatedAt: Date.now() };
+    const list = readLocalJson(CREATURES_KEY);
+    const idx = list.findIndex((x) => x.id === rec.id);
+    if (idx >= 0) list[idx] = rec;
+    else list.unshift(rec);
+    writeLocalJson(CREATURES_KEY, list);
+
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        await db.collection('ordem_creatures').doc(currentUser.uid).collection('items').doc(rec.id).set(rec, { merge: true });
+      } catch (e) { /* ignore */ }
+    }
+    return rec;
+  }
+
+  async function deleteCustomCreature(id) {
+    writeLocalJson(CREATURES_KEY, readLocalJson(CREATURES_KEY).filter((x) => x.id !== id));
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        await db.collection('ordem_creatures').doc(currentUser.uid).collection('items').doc(id).delete();
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  // --- Campaigns & Real-Time Sync ---
+  async function listCampaigns() {
+    const actor = getActor();
+    const local = readLocalJson(CAMPAIGNS_KEY);
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        const snap = await db.collection('ordem_campaigns').where('memberUids', 'array-contains', currentUser.uid).get();
+        const remote = [];
+        snap.forEach((doc) => remote.push({ id: doc.id, ...doc.data() }));
+        if (remote.length > 0) {
+          const merged = [...remote];
+          for (const l of local) {
+            if (!merged.some((r) => r.id === l.id) && (l.memberUids || []).includes(actor.uid)) merged.push(l);
+          }
+          writeLocalJson(CAMPAIGNS_KEY, merged);
+          return merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        }
+      } catch (e) {
+        console.warn('[OrdemFirebase] listCampaigns fallback:', e);
+      }
+    }
+    return local.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  }
+
+  async function createCampaign({ name, desc }) {
+    const actor = getActor();
+    const code = 'ORD-' + Math.random().toString(36).slice(2, 6).toUpperCase() + Math.floor(10 + Math.random() * 89);
+    const id = 'camp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const camp = {
+      id,
+      code,
+      name: name || 'Nova Campanha',
+      desc: desc || '',
+      gmUid: actor.uid,
+      gmName: actor.name,
+      memberUids: [actor.uid],
+      members: [{ uid: actor.uid, name: actor.name, role: 'mestre' }],
+      agents: [],
+      combat: { round: 1, turnIdx: 0, combatants: [] },
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    const list = readLocalJson(CAMPAIGNS_KEY);
+    list.unshift(camp);
+    writeLocalJson(CAMPAIGNS_KEY, list);
+
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        await db.collection('ordem_campaigns').doc(camp.id).set(camp);
+      } catch (e) {
+        console.warn('[OrdemFirebase] createCampaign local fallback:', e);
+      }
+    }
+    return camp;
+  }
+
+  async function joinCampaignByCode(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return { ok: false, reason: 'Informe um código de campanha válido.' };
+    const actor = getActor();
+
+    let found = null;
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        const snap = await db.collection('ordem_campaigns').where('code', '==', code).limit(1).get();
+        if (!snap.empty) {
+          const doc = snap.docs[0];
+          found = { id: doc.id, ...doc.data() };
+        }
+      } catch (e) {
+        console.warn('[OrdemFirebase] joinCampaignByCode firestore err:', e);
+      }
+    }
+
+    const local = readLocalJson(CAMPAIGNS_KEY);
+    if (!found) {
+      found = local.find((c) => (c.code || '').toUpperCase() === code) || null;
+    }
+    if (!found) {
+      return { ok: false, reason: 'Campanha não encontrada com este código (verifique o código ou o login Google).' };
+    }
+
+    if (!(found.memberUids || []).includes(actor.uid)) {
+      found.memberUids = [...(found.memberUids || []), actor.uid];
+      found.members = [...(found.members || []), { uid: actor.uid, name: actor.name, role: 'jogador' }];
+      found.updatedAt = Date.now();
+    }
+
+    const idx = local.findIndex((c) => c.id === found.id);
+    if (idx >= 0) local[idx] = found;
+    else local.unshift(found);
+    writeLocalJson(CAMPAIGNS_KEY, local);
+
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        await db.collection('ordem_campaigns').doc(found.id).set({
+          memberUids: found.memberUids,
+          members: found.members,
+          updatedAt: found.updatedAt
+        }, { merge: true });
+      } catch (e) { /* ignore */ }
+    }
+    return { ok: true, campaign: found };
+  }
+
+  async function updateCampaign(campaignId, patch) {
+    const now = Date.now();
+    const local = readLocalJson(CAMPAIGNS_KEY);
+    const idx = local.findIndex((c) => c.id === campaignId);
+    if (idx >= 0) {
+      local[idx] = { ...local[idx], ...patch, updatedAt: now };
+      writeLocalJson(CAMPAIGNS_KEY, local);
+    }
+
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        await db.collection('ordem_campaigns').doc(campaignId).set({ ...patch, updatedAt: now }, { merge: true });
+      } catch (e) {
+        console.warn('[OrdemFirebase] updateCampaign err:', e);
+      }
+    }
+    return idx >= 0 ? local[idx] : null;
+  }
+
+  async function deleteCampaign(campaignId) {
+    writeLocalJson(CAMPAIGNS_KEY, readLocalJson(CAMPAIGNS_KEY).filter((c) => c.id !== campaignId));
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        await db.collection('ordem_campaigns').doc(campaignId).delete();
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function subscribeCampaign(campaignId, onUpdate) {
+    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+      try {
+        return db.collection('ordem_campaigns').doc(campaignId).onSnapshot((doc) => {
+          if (doc.exists) {
+            const data = { id: doc.id, ...doc.data() };
+            const local = readLocalJson(CAMPAIGNS_KEY);
+            const idx = local.findIndex((c) => c.id === data.id);
+            if (idx >= 0) local[idx] = data;
+            else local.unshift(data);
+            writeLocalJson(CAMPAIGNS_KEY, local);
+            onUpdate(data);
+          }
+        });
+      } catch (e) { /* fallback */ }
+    }
+    return () => {};
+  }
+
+  async function syncAgentToCampaigns(character) {
+    if (!character || !character.id) return;
+    const camps = readLocalJson(CAMPAIGNS_KEY);
+    for (const camp of camps) {
+      const agents = camp.agents || [];
+      const idx = agents.findIndex((a) => a.id === character.id);
+      if (idx >= 0) {
+        const nextAgents = [...agents];
+        nextAgents[idx] = { ...nextAgents[idx], ...character, syncedAt: Date.now() };
+        await updateCampaign(camp.id, { agents: nextAgents });
+      }
+    }
+  }
+
   window.OrdemFirebase = {
     init,
     signInWithGoogle,
@@ -243,6 +482,17 @@
     saveCharacter,
     deleteCharacter,
     syncLocalToCloud,
-    getStatus
+    getStatus,
+    getActor,
+    listCustomCreatures,
+    saveCustomCreature,
+    deleteCustomCreature,
+    listCampaigns,
+    createCampaign,
+    joinCampaignByCode,
+    updateCampaign,
+    deleteCampaign,
+    subscribeCampaign,
+    syncAgentToCampaigns
   };
 })();
