@@ -2606,13 +2606,13 @@
         onConfirm: async (val) => { ch.customChoices.flashback = val; await saveActiveChar(true); onDone(); }
       });
     } else if (id === 'perito_base') {
-      const maxP = Math.max(1, 2 + Math.max(0, ch.attrs.int || 0));
+      const maxP = 2;
       openChoiceModal({
         title: 'Perito — Escolher Perícias',
-        subtitle: `Escolha até ${maxP} perícias (exceto Luta e Pontaria) para usar Perito:`,
+        subtitle: 'Escolha 2 perícias (exceto Luta e Pontaria) para usar Perito:',
         options: D.PERICIAS.filter((p) => p.id !== 'luta' && p.id !== 'pontaria').map((p) => ({ value: p.id, label: p.name, tag: p.attr })),
         maxSelect: maxP,
-        initial: ch.customChoices.perito || [],
+        initial: (ch.customChoices.perito || []).slice(0, 2),
         onConfirm: async (vals) => { ch.customChoices.perito = vals; await saveActiveChar(true); onDone(); }
       });
     } else if (id === 'treinamento_pericia') {
