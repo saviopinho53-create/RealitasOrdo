@@ -28,7 +28,8 @@
       </nav>
 
       <div class="topbar-actions">
-        <button class="btn btn-sm" id="btn-quick-roll" title="Rolar dado livre (1d20)">🎲 Rolagem Rápida</button>
+        <button class="btn btn-sm" id="btn-quick-roll" title="Rolar dado livre (1d20)">🎲 Rolar 1d20</button>
+        <button class="btn btn-sm" id="dice-drawer-toggle" title="Abrir/Fechar Histórico de Rolagens">📜 Rolagens (<span id="dice-drawer-count">0</span>)</button>
         <button class="sync-badge" id="btn-firebase-cfg" title="Configurar Firebase / Sincronização">
           <span class="sync-dot" id="sync-dot"></span>
           <span id="sync-label">Local</span>
@@ -74,11 +75,14 @@
     <div class="modal-dialog" style="max-width:440px" id="modal-confirm-body"></div>
   </div>
 
-  <!-- TERMINAL DE ROLAGENS -->
+  <!-- TERMINAL DE ROLAGENS (POPOVER NO TOPO DIREITO) -->
   <aside class="dice-drawer collapsed" id="dice-drawer">
-    <div class="dice-drawer-head" id="dice-drawer-toggle">
-      <strong class="mono" style="font-size:12px;">🎲 TERMINAL DE ROLAGENS</strong>
-      <span class="mono muted" style="font-size:11px;" id="dice-drawer-count">0 registros</span>
+    <div class="dice-drawer-head">
+      <strong class="mono" style="font-size:12px;">🎲 HISTÓRICO DE ROLAGENS</strong>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-xs" id="dice-drawer-clear" title="Limpar histórico">Limpar</button>
+        <button class="btn btn-xs" id="dice-drawer-close" title="Fechar">✕</button>
+      </div>
     </div>
     <div class="dice-drawer-body" id="dice-drawer-body">
       <div class="muted" style="font-size:12px;">Clique em qualquer atributo, perícia ou ataque para rolar os dados.</div>
