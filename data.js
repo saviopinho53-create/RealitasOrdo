@@ -1,1143 +1,1068 @@
-(function () {
-  "use strict";
+// ============================================================================
+// ORDEM PARANORMAL RPG (v1.3) — BASE DE DADOS COMPLETA
+// ============================================================================
 
-  const NEX_LEVELS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99];
-
-  const ATTRIBUTES = [
-    {
-      key: "agi",
-      name: "Agilidade",
-      abbr: "AGI",
-      desc: "Coordenação motora, velocidade de reação e destreza manual. Base de Acrobacia, Furtividade, Iniciativa, Crime, Pilotagem, Pontaria e Reflexos."
-    },
-    {
-      key: "for",
-      name: "Força",
-      abbr: "FOR",
-      desc: "Potência muscular e habilidades atléticas. Base de Atletismo e Luta; somada ao dano corpo a corpo e armas de arremesso."
-    },
-    {
-      key: "int",
-      name: "Intelecto",
-      abbr: "INT",
-      desc: "Raciocínio, memória e educação geral. Base de Atualidades, Ciências, Investigação, Medicina, Ocultismo, Profissão, Sobrevivência, Tática e Tecnologia. Concede perícias treinadas adicionais e afeta rituais."
-    },
-    {
-      key: "pre",
-      name: "Presença",
-      abbr: "PRE",
-      desc: "Sentidos, força de vontade e habilidades sociais. Base de Diplomacia, Enganação, Intimidação, Intuição, Percepção, Religião e Vontade. Concede PE/PD adicionais por NEX/Estágio."
-    },
-    {
-      key: "vig",
-      name: "Vigor",
-      abbr: "VIG",
-      desc: "Saúde e resistência física. Base de Fortitude e concede PV adicionais por NEX/Estágio."
-    }
-  ];
-
-  const ELEMENTS = [
-    {
-      id: "Sangue",
-      name: "Sangue",
-      oppressorOf: "Conhecimento",
-      oppressedBy: "Morte",
-      accent: "#e11d48",
-      motto: "A entidade dos sentimentos extremos: fome, dor, amor, ódio, paixão e obsessão.",
-      manifestation: "Líquido vermelho espesso e pegajoso; criaturas cegas com percepção tátil aguda e dor."
-    },
-    {
-      id: "Morte",
-      name: "Morte",
-      oppressorOf: "Sangue",
-      oppressedBy: "Energia",
-      accent: "#a1a1aa",
-      motto: "A entidade da espiral do tempo, da entropia e da degradação.",
-      manifestation: "Lodo preto, gelatinoso e espesso; distorção temporal e anacronismo."
-    },
-    {
-      id: "Conhecimento",
+window.OP_DATA = {
+  ELEMENTS: {
+    conhecimento: {
+      id: "conhecimento",
       name: "Conhecimento",
-      oppressorOf: "Energia",
-      oppressedBy: "Sangue",
-      accent: "#eab308",
-      motto: "A entidade da consciência, dos segredos, regras e percepção.",
-      manifestation: "Sigilos do Outro Lado; criaturas lógicas e racionais ligadas à mente e informação."
+      color: "#eab308",
+      glow: "rgba(234, 179, 8, 0.35)",
+      oppressor: "sangue",
+      opposes: "energia",
+      motto: "Saber tudo é perder tudo."
     },
-    {
-      id: "Energia",
+    energia: {
+      id: "energia",
       name: "Energia",
-      oppressorOf: "Morte",
-      oppressedBy: "Conhecimento",
-      accent: "#c026d3",
-      motto: "A entidade do caos, da anarquia, da transformação e do inesperado.",
-      manifestation: "Matéria plasmática translúcida em constante mutação, luz, calor, frio e eletricidade."
+      color: "#a855f7",
+      glow: "rgba(168, 85, 247, 0.35)",
+      oppressor: "conhecimento",
+      opposes: "morte",
+      motto: "O caos é inevitável."
     },
-    {
-      id: "Medo",
+    morte: {
+      id: "morte",
+      name: "Morte",
+      color: "#94a3b8",
+      glow: "rgba(148, 163, 184, 0.3)",
+      oppressor: "energia",
+      opposes: "sangue",
+      motto: "Todas as coisas precisam de um fim."
+    },
+    sangue: {
+      id: "sangue",
+      name: "Sangue",
+      color: "#ef4444",
+      glow: "rgba(239, 68, 68, 0.35)",
+      oppressor: "morte",
+      opposes: "conhecimento",
+      motto: "Tudo começa pelo Sangue."
+    },
+    medo: {
+      id: "medo",
       name: "Medo",
-      oppressorOf: null,
-      oppressedBy: null,
-      accent: "#e2e8f0",
-      motto: "O elemento mais misterioso e impossível; combustível para manifestações e Enigmas de Medo.",
-      manifestation: "Névoa ilógica, distorção irreal e manifestações ligadas aos Marcados."
+      color: "#e2e8f0",
+      glow: "rgba(226, 232, 240, 0.35)",
+      oppressor: null,
+      opposes: null,
+      motto: "O Medo é impossível."
     }
-  ];
+  },
 
-  const MEMBRANE_STATES = [
-    {
-      id: "Intacta",
-      name: "Intacta",
-      summary: "Nenhuma manifestação paranormal ocorre (sem rituais, criaturas ou poderes paranormais ativos)."
+  NEX_STEPS: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99],
+
+  PATENTES: [
+    { id: "recruta", name: "Recruta", minPP: 0, credit: "Baixo", limits: { I: 2, II: 0, III: 0, IV: 0 }, cursedAllowed: false },
+    { id: "operador", name: "Operador", minPP: 20, credit: "Médio", limits: { I: 3, II: 1, III: 0, IV: 0 }, cursedAllowed: false },
+    { id: "agente_especial", name: "Agente Especial", minPP: 50, credit: "Médio", limits: { I: 3, II: 2, III: 1, IV: 0 }, cursedAllowed: true },
+    { id: "oficial_operacoes", name: "Oficial de Operações", minPP: 100, credit: "Alto", limits: { I: 3, II: 3, III: 2, IV: 1 }, cursedAllowed: true },
+    { id: "agente_elite", name: "Agente de Elite", minPP: 200, credit: "Ilimitado", limits: { I: 3, II: 3, III: 3, IV: 2 }, cursedAllowed: true }
+  ],
+
+  PERICIAS: [
+    { id: "acrobacia", name: "Acrobacia", attr: "AGI", onlyTrained: false, carga: true, kit: false },
+    { id: "adestramento", name: "Adestramento", attr: "PRE", onlyTrained: true, carga: false, kit: false },
+    { id: "artes", name: "Artes", attr: "PRE", onlyTrained: true, carga: false, kit: false },
+    { id: "atletismo", name: "Atletismo", attr: "FOR", onlyTrained: false, carga: false, kit: false },
+    { id: "atualidades", name: "Atualidades", attr: "INT", onlyTrained: false, carga: false, kit: false },
+    { id: "ciencias", name: "Ciências", attr: "INT", onlyTrained: true, carga: false, kit: false },
+    { id: "crime", name: "Crime", attr: "AGI", onlyTrained: true, carga: true, kit: true },
+    { id: "diplomacia", name: "Diplomacia", attr: "PRE", onlyTrained: false, carga: false, kit: false },
+    { id: "enganacao", name: "Enganação", attr: "PRE", onlyTrained: false, carga: false, kit: true },
+    { id: "fortitude", name: "Fortitude", attr: "VIG", onlyTrained: false, carga: false, kit: false },
+    { id: "furtividade", name: "Furtividade", attr: "AGI", onlyTrained: false, carga: true, kit: false },
+    { id: "iniciativa", name: "Iniciativa", attr: "AGI", onlyTrained: false, carga: false, kit: false },
+    { id: "intimidacao", name: "Intimidação", attr: "PRE", onlyTrained: false, carga: false, kit: false },
+    { id: "intuicao", name: "Intuição", attr: "PRE", onlyTrained: false, carga: false, kit: false },
+    { id: "investigacao", name: "Investigação", attr: "INT", onlyTrained: false, carga: false, kit: false },
+    { id: "luta", name: "Luta", attr: "FOR", onlyTrained: false, carga: false, kit: false },
+    { id: "medicina", name: "Medicina", attr: "INT", onlyTrained: false, carga: false, kit: true },
+    { id: "ocultismo", name: "Ocultismo", attr: "INT", onlyTrained: true, carga: false, kit: false },
+    { id: "percepcao", name: "Percepção", attr: "PRE", onlyTrained: false, carga: false, kit: false },
+    { id: "pilotagem", name: "Pilotagem", attr: "AGI", onlyTrained: true, carga: false, kit: false },
+    { id: "pontaria", name: "Pontaria", attr: "AGI", onlyTrained: false, carga: false, kit: false },
+    { id: "profissao", name: "Profissão", attr: "INT", onlyTrained: true, carga: false, kit: false },
+    { id: "reflexos", name: "Reflexos", attr: "AGI", onlyTrained: false, carga: false, kit: false },
+    { id: "religiao", name: "Religião", attr: "PRE", onlyTrained: true, carga: false, kit: false },
+    { id: "sobrevivencia", name: "Sobrevivência", attr: "INT", onlyTrained: false, carga: false, kit: false },
+    { id: "tatica", name: "Tática", attr: "INT", onlyTrained: true, carga: false, kit: false },
+    { id: "tecnologia", name: "Tecnologia", attr: "INT", onlyTrained: true, carga: false, kit: true },
+    { id: "vontade", name: "Vontade", attr: "PRE", onlyTrained: false, carga: false, kit: false }
+  ],
+
+  ORIGENS: [
+    { id: "academico", name: "Acadêmico", skills: ["ciencias", "investigacao"], power: "Saber é Poder", desc: "Quando faz um teste usando Intelecto, pode gastar 2 PE para receber +5 nesse teste." },
+    { id: "agente_saude", name: "Agente de Saúde", skills: ["intuicao", "medicina"], power: "Técnica Medicinal", desc: "Sempre que cura um personagem, adiciona seu Intelecto no total de PV curados." },
+    { id: "amnesico", name: "Amnésico", skills: [], power: "Vislumbres do Passado", desc: "Duas perícias à escolha do mestre. 1x/sessão, teste de Intelecto (DT 10) para reconhecer algo; se passar, recebe 1d4 PE temporários." },
+    { id: "artista", name: "Artista", skills: ["artes", "enganacao"], power: "Magnum Opus", desc: "1x/missão, pode determinar que uma pessoa em cena de interação o reconheça (+5 em testes de PRE contra ela)." },
+    { id: "atleta", name: "Atleta", skills: ["acrobacia", "atletismo"], power: "110%", desc: "Quando faz um teste de perícia usando Força ou Agilidade (exceto Luta e Pontaria), pode gastar 2 PE para receber +5." },
+    { id: "chef", name: "Chef", skills: ["fortitude", "profissao"], power: "Ingrediente Secreto", desc: "Em cenas de interlúdio, ao cozinhar na ação alimentar-se, você e aliados recebem o benefício de dois pratos." },
+    { id: "criminoso", name: "Criminoso", skills: ["crime", "furtividade"], power: "O Crime Compensa", desc: "No final de uma missão, escolha um item encontrado; na próxima missão pode incluí-lo fora do limite de patente." },
+    { id: "cultista_arrependido", name: "Cultista Arrependido", skills: ["ocultismo", "religiao"], power: "Traços do Outro Lado", desc: "Possui um poder paranormal à sua escolha, mas começa o jogo com metade da Sanidade normal para sua classe." },
+    { id: "desgarrado", name: "Desgarrado", skills: ["fortitude", "sobrevivencia"], power: "Calejado", desc: "Você recebe +1 PV para cada 5% de NEX." },
+    { id: "engenheiro", name: "Engenheiro", skills: ["profissao", "tecnologia"], power: "Ferramenta Favorita", desc: "Um item à sua escolha (exceto armas) conta como uma categoria abaixo." },
+    { id: "executivo", name: "Executivo", skills: ["diplomacia", "profissao"], power: "Processo Otimizado", desc: "Em testes estendidos ou para revisar documentos, pode pagar 2 PE para receber +5 no teste." },
+    { id: "investigador", name: "Investigador", skills: ["investigacao", "percepcao"], power: "Faro para Pistas", desc: "1x/cena, ao procurar pistas, pode gastar 1 PE para receber +5 nesse teste." },
+    { id: "lutador", name: "Lutador", skills: ["luta", "reflexos"], power: "Mão Pesada", desc: "Você recebe +2 em rolagens de dano com ataques corpo a corpo." },
+    { id: "magnata", name: "Magnata", skills: ["diplomacia", "pilotagem"], power: "Patrocinador da Ordem", desc: "Seu limite de crédito é sempre considerado um acima do atual." },
+    { id: "mercenario", name: "Mercenário", skills: ["iniciativa", "intimidacao"], power: "Posição de Combate", desc: "No primeiro turno de cada cena de ação, pode gastar 2 PE para receber uma ação de movimento adicional." },
+    { id: "militar", name: "Militar", skills: ["pontaria", "tatica"], power: "Para Bellum", desc: "Você recebe +2 em rolagens de dano com armas de fogo." },
+    { id: "operario", name: "Operário", skills: ["fortitude", "profissao"], power: "Ferramenta de Trabalho", desc: "Escolha uma arma simples ou tática ligada à profissão; sabe usá-la e recebe +1 em ataque, dano e margem de ameaça." },
+    { id: "policial", name: "Policial", skills: ["percepcao", "pontaria"], power: "Patrulha", desc: "Você recebe +2 em Defesa." },
+    { id: "religioso", name: "Religioso", skills: ["religiao", "vontade"], power: "Acalentar", desc: "Recebe +5 em Religião para acalmar. Ao acalmar, o alvo recupera 1d6 + PRE de Sanidade." },
+    { id: "servidor_publico", name: "Servidor Público", skills: ["intuicao", "vontade"], power: "Espírito Cívico", desc: "Sempre que faz um teste para ajudar, pode gastar 1 PE para aumentar o bônus concedido em +2." },
+    { id: "teorico", name: "Teórico da Conspiração", skills: ["investigacao", "ocultismo"], power: "Eu Já Sabia", desc: "Você recebe resistência a dano mental igual ao seu Intelecto." },
+    { id: "ti", name: "T.I.", skills: ["investigacao", "tecnologia"], power: "Motor de Busca", desc: "Com acesso à internet, pode gastar 2 PE para substituir qualquer teste de perícia por Tecnologia." },
+    { id: "trabalhador_rural", name: "Trabalhador Rural", skills: ["adestramento", "sobrevivencia"], power: "Desbravador", desc: "Gasta 2 PE para +5 em Adestramento/Sobrevivência e ignora penalidade de deslocamento por terreno difícil." },
+    { id: "trambiqueiro", name: "Trambiqueiro", skills: ["crime", "enganacao"], power: "Impostor", desc: "1x/cena, pode gastar 2 PE para substituir um teste de perícia qualquer por Enganação." },
+    { id: "universitario", name: "Universitário", skills: ["atualidades", "investigacao"], power: "Dedicação", desc: "Recebe +1 PE e +1 PE adicional a cada NEX ímpar (15%, 25%...). Limite de PE por turno aumenta em +1." },
+    { id: "vitima", name: "Vítima", skills: ["reflexos", "vontade"], power: "Cicatrizes Psicológicas", desc: "Você recebe +1 de Sanidade para cada 5% de NEX." }
+  ],
+
+  CLASSES: {
+    mundano: {
+      id: "mundano",
+      name: "Mundano (NEX 0%)",
+      pvBase: 8, pvPerNex: 0,
+      peBase: 1, pePerNex: 0,
+      sanBase: 8, sanPerNex: 0,
+      baseSkillsCount: 1,
+      fixedSkillChoices: [],
+      proficiencies: ["Armas simples"],
+      grauTreinamentoBase: 0,
+      baseAbility: { name: "Empenho", desc: "Quando faz um teste de perícia, você pode gastar 1 PE para receber +2 nesse teste." },
+      powers: [],
+      tracks: []
     },
-    {
-      id: "Estável",
-      name: "Estável",
-      summary: "Sem manifestação de criaturas; apenas rituais de 1º círculo (sem aprimoramentos Discente/Verdadeiro e sem rituais de Medo)."
-    },
-    {
-      id: "Danificada",
-      name: "Danificada",
-      summary: "Estado padrão das missões; todas as regras normais se aplicam e criaturas até VD 300 podem se manifestar."
-    },
-    {
-      id: "Arruinada",
-      name: "Arruinada",
-      summary: "Rituais saem na forma Verdadeira sem custo extra; criaturas ganham +10 ataque, +2 dados de dano e RD 10; 1d6 dano mental no início da cena."
-    },
-    {
-      id: "Rompida",
-      name: "Rompida",
-      summary: "Estado hipotético de ausência de regras da Realidade."
-    }
-  ];
-
-  const SKILLS = [
-    { name: "Acrobacia", attr: "agi", trainedOnly: false, loadPenalty: true, kit: false, desc: "Proezas acrobáticas, amortecer queda (Veterano, DT 15), equilíbrio, escapar, levantar-se rapidamente (Treinado, DT 20), espaço apertado (Treinado, DT 25) e passar por inimigo." },
-    { name: "Adestramento", attr: "pre", trainedOnly: true, loadPenalty: false, kit: false, desc: "Lidar com animais: acalmar animal (DT 25), cavalgar e manejar animal (DT 15)." },
-    { name: "Artes", attr: "pre", trainedOnly: true, loadPenalty: false, kit: false, desc: "Expressão artística (música, dança, escrita, pintura, atuação) e impressionar (oposto a Vontade)." },
-    { name: "Atletismo", attr: "for", trainedOnly: false, loadPenalty: false, kit: false, desc: "Corrida, escalar, natação (com fôlego de Vig rodadas) e saltar." },
-    { name: "Atualidades", attr: "int", trainedOnly: false, loadPenalty: false, kit: false, desc: "Assuntos gerais, política, esporte, entretenimento e notícias (DT 15 comum, 20 específica, 25 obscura)." },
-    { name: "Ciências", attr: "int", trainedOnly: true, loadPenalty: false, kit: false, desc: "Matemática, física, química, biologia e campos científicos (DT 20 complexa, 30 experimental)." },
-    { name: "Crime", attr: "agi", trainedOnly: true, loadPenalty: true, kit: true, desc: "Atividades ilícitas: arrombar (DT 20/25/30), furto (DT 20), ocultar e sabotar (Veterano, DT 20/30)." },
-    { name: "Diplomacia", attr: "pre", trainedOnly: false, loadPenalty: false, kit: false, desc: "Lábia e argumentação: acalmar enlouquecendo (Treinado, DT 20), mudar atitude e persuasão (DT 20)." },
-    { name: "Enganação", attr: "pre", trainedOnly: false, loadPenalty: false, kit: true, desc: "Blefes e trapaças: disfarce (Treinado), falsificação (Veterano), fintar (Treinado), insinuação (DT 20), intriga (DT 20/30) e mentir." },
-    { name: "Fortitude", attr: "vig", trainedOnly: false, loadPenalty: false, kit: false, desc: "Testes de resistência contra efeitos físicos, doenças, venenos, fôlego e dano massivo." },
-    { name: "Furtividade", attr: "agi", trainedOnly: false, loadPenalty: true, kit: false, desc: "Ser discreto e sorrateiro: esconder-se e seguir." },
-    { name: "Iniciativa", attr: "agi", trainedOnly: false, loadPenalty: false, kit: false, desc: "Velocidade de reação no início de cenas de ação." },
-    { name: "Intimidação", attr: "pre", trainedOnly: false, loadPenalty: false, kit: false, desc: "Assustar (Treinado) e coagir (efeitos de medo)." },
-    { name: "Intuição", attr: "pre", trainedOnly: false, loadPenalty: false, kit: false, desc: "Empatia e sexto sentido: perceber mentira e pressentimento (Treinado, DT 20)." },
-    { name: "Investigação", attr: "int", trainedOnly: false, loadPenalty: false, kit: false, desc: "Descobrir pistas e informações: interrogar (DT 20/30) e procurar (DT 15/20/30)." },
-    { name: "Luta", attr: "for", trainedOnly: false, loadPenalty: false, kit: false, desc: "Ataques corpo a corpo e manobras de combate contra a Defesa do alvo." },
-    { name: "Medicina", attr: "int", trainedOnly: false, loadPenalty: false, kit: true, desc: "Primeiros socorros (DT 20), cuidados prolongados (Veterano, DT 20), necropsia (Treinado, DT 20) e tratamento (Treinado)." },
-    { name: "Ocultismo", attr: "int", trainedOnly: true, loadPenalty: false, kit: false, desc: "Identificar criatura, identificar item amaldiçoado (DT 20), identificar ritual (DT 10+5/círculo) e informação paranormal." },
-    { name: "Percepção", attr: "pre", trainedOnly: false, loadPenalty: false, kit: false, desc: "Observar (DT 15–30) e ouvir (DT 0 casual, DT 15 sussurro)." },
-    { name: "Pilotagem", attr: "agi", trainedOnly: true, loadPenalty: false, kit: false, desc: "Operar veículos terrestres e aquáticos (Veterano permite aéreos)." },
-    { name: "Pontaria", attr: "agi", trainedOnly: false, loadPenalty: false, kit: false, desc: "Ataques à distância (armas de fogo, disparo e arremesso)." },
-    { name: "Profissão", attr: "int", trainedOnly: true, loadPenalty: false, kit: false, desc: "Exercer ofício específico (ex.: cozinheiro, engenheiro, psicólogo, armeiro, químico) e item adicional por missão conforme grau." },
-    { name: "Reflexos", attr: "agi", trainedOnly: false, loadPenalty: false, kit: false, desc: "Testes de resistência contra armadilhas, explosões e efeitos de reação rápida." },
-    { name: "Religião", attr: "pre", trainedOnly: true, loadPenalty: false, kit: false, desc: "Teologia, acalmar (DT 20), informação religiosa (DT 10/20/30) e rito (Veterano, DT 20)." },
-    { name: "Sobrevivência", attr: "int", trainedOnly: false, loadPenalty: false, kit: false, desc: "Guiar-se em ermos: acampamento (Treinado), identificar animal (Treinado, DT 20), orientar-se e rastrear (Treinado)." },
-    { name: "Tática", attr: "int", trainedOnly: true, loadPenalty: false, kit: false, desc: "Educação militar: analisar terreno (DT 20) e plano de ação (Veterano, DT 20)." },
-    { name: "Tecnologia", attr: "int", trainedOnly: true, loadPenalty: false, kit: true, desc: "Eletrônica e informática: falsificação digital (Veterano), hackear (DT 15/20/25), localizar arquivo e operar dispositivo (DT 15/20/25)." },
-    { name: "Vontade", attr: "pre", trainedOnly: false, loadPenalty: false, kit: false, desc: "Testes de resistência contra intimidação, rituais mentais e conjuração em condições adversas." }
-  ];
-
-  const ORIGINS = [
-    // Livro Base (v1.3)
-    { id: "academico", name: "Acadêmico", source: "Livro Base", skills: ["Ciências", "Investigação"], power: { name: "Saber é Poder", desc: "Quando faz um teste usando Intelecto, você pode gastar 2 PE/PD para receber +5 nesse teste." } },
-    { id: "agente_saude", name: "Agente de Saúde", source: "Livro Base", skills: ["Intuição", "Medicina"], power: { name: "Técnica Medicinal", desc: "Sempre que cura um personagem, você adiciona seu Intelecto no total de PV curados." } },
-    { id: "amnesico", name: "Amnésico", source: "Livro Base", skills: [], customSkillChoice: 2, power: { name: "Vislumbres do Passado", desc: "Uma vez por sessão, pode fazer um teste de Intelecto (DT 10) para reconhecer pessoas ou lugares familiares; se passar, recebe 1d4 PE/PD temporários e informação útil." } },
-    { id: "artista", name: "Artista", source: "Livro Base", skills: ["Artes", "Enganação"], power: { name: "Magnum Opus", desc: "Uma vez por missão, pode determinar que uma pessoa em cena de interação o reconheça, recebendo +5 em testes de Presença e perícias baseadas em Presença contra ela." } },
-    { id: "atleta", name: "Atleta", source: "Livro Base", skills: ["Acrobacia", "Atletismo"], power: { name: "110%", desc: "Quando faz um teste de perícia usando Força ou Agilidade (exceto Luta e Pontaria), pode gastar 2 PE/PD para receber +5 nesse teste." } },
-    { id: "chef", name: "Chef", source: "Livro Base", skills: ["Fortitude", "Profissão"], professionPreset: "Cozinheiro", power: { name: "Ingrediente Secreto", desc: "Em interlúdios, na ação alimentar-se, você e todos os aliados que também se alimentarem recebem o benefício de dois pratos (acumuláveis)." } },
-    { id: "criminoso", name: "Criminoso", source: "Livro Base", skills: ["Crime", "Furtividade"], power: { name: "O Crime Compensa", desc: "No final de uma missão, escolha um item encontrado nela para incluir na próxima missão sem contar no limite de itens por patente." } },
-    { id: "cultista_arrependido", name: "Cultista Arrependido", source: "Livro Base", skills: ["Ocultismo", "Religião"], power: { name: "Traços do Outro Lado", desc: "Possui um poder paranormal à sua escolha, mas começa com metade da Sanidade normal da classe (ou -2 PD iniciais se jogando sem Sanidade)." } },
-    { id: "desgarrado", name: "Desgarrado", source: "Livro Base", skills: ["Fortitude", "Sobrevivência"], power: { name: "Calejado", desc: "Recebe +1 PV para cada 5% de NEX (ou por nível/estágio conforme a regra ativa)." } },
-    { id: "engenheiro", name: "Engenheiro", source: "Livro Base", skills: ["Profissão", "Tecnologia"], professionPreset: "Engenheiro", power: { name: "Ferramenta Favorita", desc: "Um item à sua escolha (exceto armas) conta como uma categoria abaixo para você." } },
-    { id: "executivo", name: "Executivo", source: "Livro Base", skills: ["Diplomacia", "Profissão"], power: { name: "Processo Otimizado", desc: "Em testes estendidos ou ações para revisar documentos, pode gastar 2 PE/PD para receber +5 no teste." } },
-    { id: "investigador", name: "Investigador", source: "Livro Base", skills: ["Investigação", "Percepção"], power: { name: "Faro para Pistas", desc: "Uma vez por cena, ao procurar pistas, pode gastar 1 PE/PD para receber +5 no teste." } },
-    { id: "lutador", name: "Lutador", source: "Livro Base", skills: ["Luta", "Reflexos"], power: { name: "Mão Pesada", desc: "Recebe +2 em rolagens de dano com ataques corpo a corpo." } },
-    { id: "magnata", name: "Magnata", source: "Livro Base", skills: ["Diplomacia", "Pilotagem"], power: { name: "Patrocinador da Ordem", desc: "Seu limite de crédito é sempre considerado um nível acima do atual." } },
-    { id: "mercenario", name: "Mercenário", source: "Livro Base", skills: ["Iniciativa", "Intimidação"], power: { name: "Posição de Combate", desc: "No primeiro turno de cada cena de ação, pode gastar 2 PE/PD para receber uma ação de movimento adicional." } },
-    { id: "militar", name: "Militar", source: "Livro Base", skills: ["Pontaria", "Tática"], power: { name: "Para Bellum", desc: "Recebe +2 em rolagens de dano com armas de fogo." } },
-    { id: "operario", name: "Operário", source: "Livro Base", skills: ["Fortitude", "Profissão"], power: { name: "Ferramenta de Trabalho", desc: "Escolha uma arma simples ou tática usada como ferramenta de ofício: você é proficiente nela e recebe +1 em ataque, dano e margem de ameaça." } },
-    { id: "policial", name: "Policial", source: "Livro Base", skills: ["Percepção", "Pontaria"], power: { name: "Patrulha", desc: "Recebe +2 em Defesa." } },
-    { id: "religioso", name: "Religioso", source: "Livro Base", skills: ["Religião", "Vontade"], power: { name: "Acalentar", desc: "Recebe +5 em Religião para acalmar e, ao acalmar alguém, restaura 1d6 + Presença de Sanidade (ou PD sem Sanidade)." } },
-    { id: "servidor_publico", name: "Servidor Público", source: "Livro Base", skills: ["Intuição", "Vontade"], power: { name: "Espírito Cívico", desc: "Ao fazer um teste para ajudar, pode gastar 1 PE/PD para aumentar o bônus concedido em +2." } },
-    { id: "teorico_conspiracao", name: "Teórico da Conspiração", source: "Livro Base", skills: ["Investigação", "Ocultismo"], power: { name: "Eu Já Sabia", desc: "Recebe resistência a dano mental igual ao seu Intelecto." } },
-    { id: "ti", name: "T.I.", source: "Livro Base", skills: ["Investigação", "Tecnologia"], power: { name: "Motor de Busca", desc: "Com acesso à internet, pode gastar 2 PE/PD para substituir um teste de perícia qualquer por Tecnologia." } },
-    { id: "trabalhador_rural", name: "Trabalhador Rural", source: "Livro Base", skills: ["Adestramento", "Sobrevivência"], power: { name: "Desbravador", desc: "Ao testar Adestramento ou Sobrevivência, gaste 2 PE/PD para +5; não sofre penalidade de deslocamento em terreno difícil." } },
-    { id: "trambiqueiro", name: "Trambiqueiro", source: "Livro Base", skills: ["Crime", "Enganação"], power: { name: "Impostor", desc: "Uma vez por cena, pode gastar 2 PE/PD para substituir um teste de perícia qualquer por Enganação." } },
-    { id: "universitario", name: "Universitário", source: "Livro Base", skills: ["Atualidades", "Investigação"], power: { name: "Dedicação", desc: "Recebe +1 PE/PD, mais +1 a cada NEX ímpar (15%, 25%...), e seu limite de PE/PD por turno aumenta em +1." } },
-    { id: "vitima", name: "Vítima", source: "Livro Base", skills: ["Reflexos", "Vontade"], power: { name: "Cicatrizes Psicológicas", desc: "Recebe +1 de Sanidade para cada 5% de NEX (ou +1d20 em testes de Vontade contra efeitos de medo na regra Sem Sanidade)." } },
-
-    // Sobrevivendo ao Horror (Novas Origens e Comunidade)
-    { id: "amigo_animais", name: "Amigo dos Animais", source: "Sobrevivendo ao Horror", skills: ["Adestramento", "Percepção"], power: { name: "Companheiro Animal", desc: "Possui um companheiro animal aliado (+2 em perícia escolhida; em NEX 35% ganha bônus de tipo de aliado; em NEX 70% ganha habilidade do aliado; perda custa -10 SAN permanente)." } },
-    { id: "astronauta", name: "Astronauta", source: "Sobrevivendo ao Horror", skills: ["Ciências", "Fortitude"], power: { name: "Acostumado ao Extremo", desc: "Ao sofrer dano de fogo, frio ou mental, gaste 1 PE/PD para reduzir o dano em 5 (+1 PE/PD a cada uso na mesma cena)." } },
-    { id: "chef_outro_lado", name: "Chef do Outro Lado", source: "Sobrevivendo ao Horror", skills: ["Ocultismo", "Profissão"], professionPreset: "Cozinheiro", power: { name: "Fome do Outro Lado", desc: "Prepara pratos com partes de criaturas (Profissão DT 15+8): sucesso dá RD 10 ao elemento, falha dá vulnerabilidade; cada refeição custa -1 SAN permanente." } },
-    { id: "colegial", name: "Colegial", source: "Sobrevivendo ao Horror", skills: ["Atualidades", "Tecnologia"], power: { name: "Poder da Amizade", desc: "Escolha um melhor amigo: em alcance médio com contato visual, recebe +2 em testes de perícia (se ele morrer, perde -1 PE/PD por 5% NEX até o fim da missão)." } },
-    { id: "cosplayer", name: "Cosplayer", source: "Sobrevivendo ao Horror", skills: ["Artes", "Vontade"], power: { name: "Não é Fantasia, é Cosplay!", desc: "Usa Artes no lugar de Enganação para disfarce e recebe +2 em perícias relacionadas ao cosplay vestido." } },
-    { id: "diplomata", name: "Diplomata", source: "Sobrevivendo ao Horror", skills: ["Atualidades", "Diplomacia"], power: { name: "Conexões", desc: "Recebe +2 em Diplomacia e pode gastar 10 min e 2 PE/PD com um contato para usar Diplomacia no lugar de perícia relacionada até o fim da cena." } },
-    { id: "explorador", name: "Explorador", source: "Sobrevivendo ao Horror", skills: ["Fortitude", "Sobrevivência"], power: { name: "Manual do Sobrevivente", desc: "Gaste 2 PE/PD para +5 contra armadilhas, clima, doenças, fome, sede, fumaça, sono, sufocamento ou veneno; sono precário conta como normal." } },
-    { id: "experimento", name: "Experimento", source: "Sobrevivendo ao Horror", skills: ["Atletismo", "Fortitude"], power: { name: "Mutação", desc: "Recebe RD 2 e +2 em uma perícia de FOR, AGI ou VIG, mas sofre penalidade em Diplomacia por estigma." } },
-    { id: "fanatico_criaturas", name: "Fanático por Criaturas", source: "Sobrevivendo ao Horror", skills: ["Investigação", "Ocultismo"], power: { name: "Conhecimento Oculto", desc: "Identifica criaturas por indícios/imagens/rastros e recebe +2 em testes contra a criatura identificada até o fim da missão." } },
-    { id: "fotografo", name: "Fotógrafo", source: "Sobrevivendo ao Horror", skills: ["Artes", "Percepção"], power: { name: "Através da Lente", desc: "Gaste 2 PE/PD para +5 em Investigação ou Percepção olhando através de câmera ou analisando fotos." } },
-    { id: "inventor_paranormal", name: "Inventor Paranormal", source: "Sobrevivendo ao Horror", skills: ["Profissão", "Vontade"], professionPreset: "Engenheiro", power: { name: "Invenção Paranormal", desc: "Possui invento paranormal (Cat. I, 1 espaço) com ritual de 1º círculo ativado por Profissão (Engenheiro) DT 15+5/uso sem custo de PE." } },
-    { id: "jovem_mistico", name: "Jovem Místico", source: "Sobrevivendo ao Horror", skills: ["Ocultismo", "Religião"], power: { name: "A Culpa é das Estrelas", desc: "Escolha número da sorte (1–6); no início da cena gaste 1 PE/PD e role 1d6 para +2 em perícias até o fim da cena (acumula números até acertar)." } },
-    { id: "legista_noite", name: "Legista do Turno da Noite", source: "Sobrevivendo ao Horror", skills: ["Ciências", "Medicina"], power: { name: "Luto Habitual", desc: "Sofre metade do dano mental de rotina de legista e gasta 2 PE/PD para +5 em Medicina para primeiros socorros ou necropsia." } },
-    { id: "mateiro", name: "Mateiro", source: "Sobrevivendo ao Horror", skills: ["Percepção", "Sobrevivência"], power: { name: "Mapa Celeste", desc: "Sabe direções cardeais sob o céu, gasta 2 PE/PD para rolar novamente Sobrevivência e trata sono precário como normal." } },
-    { id: "mergulhador", name: "Mergulhador", source: "Sobrevivendo ao Horror", skills: ["Atletismo", "Fortitude"], power: { name: "Fôlego de Nadador", desc: "Recebe +5 PV, prende respiração por 2x Vigor rodadas e avança deslocamento normal ao passar em natação." } },
-    { id: "motorista", name: "Motorista", source: "Sobrevivendo ao Horror", skills: ["Pilotagem", "Reflexos"], power: { name: "Mãos no Volante", desc: "Sem penalidade de ataque em veículo em movimento; gaste 2 PE/PD ao pilotar para +5 em Pilotagem ou resistência." } },
-    { id: "nerd_entusiasta", name: "Nerd Entusiasta", source: "Sobrevivendo ao Horror", skills: ["Ciências", "Tecnologia"], power: { name: "O Inteligentão", desc: "Aumenta o bônus da ação de interlúdio ler em +1 dado (de +1d6 para +2d6)." } },
-    { id: "psicologo", name: "Psicólogo", source: "Sobrevivendo ao Horror", skills: ["Intuição", "Profissão"], professionPreset: "Psicólogo", power: { name: "Terapia", desc: "Usa Profissão (Psicólogo) como Diplomacia e pode gastar 2 PE/PD (1x/rodada) para substituir resistência mental falha por teste de Profissão (Psicólogo)." } },
-    { id: "profetizado", name: "Profetizado", source: "Sobrevivendo ao Horror", skills: ["Vontade"], customSkillChoice: 1, power: { name: "Luta ou Fuga", desc: "Recebe +2 em Vontade; diante de referência à premonição da morte, ganha +2 PE/PD temporários até o fim da cena." } },
-    { id: "reporter_investigativo", name: "Repórter Investigativo", source: "Sobrevivendo ao Horror", skills: ["Atualidades", "Investigação"], power: { name: "Encontrar a Verdade", desc: "Usa Investigação no lugar de Diplomacia para persuadir/mudar atitude e pode gastar 2 PE/PD para +5 em Investigação." } }
-  ];
-
-  const GENERAL_POWERS = [
-    { name: "Acrobático", source: "Sobrevivendo ao Horror", req: "Agi 2", desc: "Treinado em Acrobacia (+2 se já treinado); terreno difícil não reduz deslocamento nem impede investidas." },
-    { name: "Ás do Volante", source: "Sobrevivendo ao Horror", req: "Agi 2", desc: "Treinado em Pilotagem (+2 se já treinado); 1x/rodada teste de Pilotagem pode evitar dano em veículo pilotado." },
-    { name: "Artista Marcial", source: "Livro Base / Geral", req: "—", desc: "Ataques desarmados causam 1d6, dano letal e tornam-se ágeis (1d8 em NEX 35%, 1d10 em NEX 70%)." },
-    { name: "Atlético", source: "Sobrevivendo ao Horror", req: "For 2", desc: "Treinado em Atletismo (+2 se já treinado) e +3m de deslocamento." },
-    { name: "Atraente", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "+5 em Artes, Diplomacia, Enganação e Intimidação contra pessoas fisicamente atraídas por você." },
-    { name: "Combater com Duas Armas", source: "Livro Base / Geral", req: "Agi 3, treinado em Luta ou Pontaria", desc: "Com duas armas (ao menos uma leve) e ação agredir, faz um ataque com cada arma sofrendo penalidade nos ataques." },
-    { name: "Dedos Ágeis", source: "Sobrevivendo ao Horror", req: "Agi 2", desc: "Treinado em Crime (+2 se já treinado); arrombar (ação padrão), furtar (ação livre 1x/rodada) e sabotar (ação completa)." },
-    { name: "Detector de Mentiras", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Intuição (+2 se já treinado); alvos sofrem -10 em Enganação para mentir a você." },
-    { name: "Especialista em Emergências", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Medicina (+2 se já treinado); aplica cicatrizantes/medicamentos como ação de movimento e saca 1x/rodada como ação livre." },
-    { name: "Estigmado", source: "Sobrevivendo ao Horror", req: "—", desc: "Converte dano mental de efeitos de medo em perda de PV de mesmo valor." },
-    { name: "Foco em Perícia", source: "Sobrevivendo ao Horror", req: "Treinado na perícia", desc: "Escolha uma perícia (exceto Luta e Pontaria): rola +1d20 adicional nela (repetível para outras perícias)." },
-    { name: "Informado", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Atualidades (+2 se já treinado) e pode usar Atualidades em testes de informação aprovados pelo mestre." },
-    { name: "Interrogador", source: "Sobrevivendo ao Horror", req: "For 2", desc: "Treinado em Intimidação (+2 se já treinado); coagir como ação padrão 1x/cena por alvo." },
-    { name: "Inventário Organizado", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Soma Intelecto à capacidade de carga; itens de 0,5 espaço passam a ocupar 0,25 espaço para você." },
-    { name: "Mentiroso Nato", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Enganação (+2 se já treinado); reduz penalidade de mentiras muito implausíveis." },
-    { name: "Observador", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Investigação (+2 se já treinado) e soma Intelecto em Intuição." },
-    { name: "Pai de Pet", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Adestramento (+2 se já treinado); possui pet aliado que dá +2 em duas perícias (exceto Luta/Pontaria)." },
-    { name: "Palavras de Devoção", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Religião (+2 se já treinado); oração (ação completa, 3 PE/PD, 1x/cena) dá RD mental 5 até 2x Presença alvos na cena." },
-    { name: "Parceiro", source: "Sobrevivendo ao Horror", req: "Treinado em Diplomacia, NEX 30%", desc: "Possui um parceiro aliado de tipo à sua escolha." },
-    { name: "Pensamento Tático", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Tática (+2 se já treinado); passar em analisar terreno dá ação de movimento extra na 1ª rodada a você e aliados em alcance médio." },
-    { name: "Personalidade Esotérica", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "+3 PE/PD e treinado em Ocultismo (+2 se já treinado)." },
-    { name: "Persuasivo", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Diplomacia (+2 se já treinado) e reduz penalidade de persuasão custosa/perigosa em -5." },
-    { name: "Pesquisador Científico", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Ciências (+2 se já treinado); usa Ciências no lugar de Ocultismo e Sobrevivência para identificar criaturas e animais." },
-    { name: "Proativo", source: "Sobrevivendo ao Horror", req: "Agi 2", desc: "Treinado em Iniciativa (+2 se já treinado); rolar 19 ou 20 em Iniciativa dá ação padrão extra no 1º turno." },
-    { name: "Provisões de Emergência", source: "Sobrevivendo ao Horror", req: "—", desc: "1x/missão em interlúdio, acessa esconderijo com equipamentos equivalentes à sua patente." },
-    { name: "Racionalidade Inflexível", source: "Sobrevivendo ao Horror", req: "Int 3", desc: "Usa Intelecto no lugar de Presença para Vontade e para calcular PE/PD." },
-    { name: "Rato de Computador", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Tecnologia (+2 se já treinado); hackear/localizar/operar como ação completa e procurar pistas extra com PC 1x/cena." },
-    { name: "Resposta Rápida", source: "Sobrevivendo ao Horror", req: "Agi 2", desc: "Treinado em Reflexos (+2 se já treinado); ao falhar em Percepção para evitar desprevenido, gaste 2 PE/PD para rolar Reflexos." },
-    { name: "Saque Rápido", source: "Livro Base / Geral", req: "Treinado em Iniciativa", desc: "Saca/guarda itens como ação livre; 1x/rodada recarrega arma de disparo como ação livre (na regra de munição)." },
-    { name: "Sentidos Aguçados", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Percepção (+2 se já treinado); não fica desprevenido contra invisíveis e repete d10 de camuflagem." },
-    { name: "Sobrevivencialista", source: "Sobrevivendo ao Horror", req: "Int 2", desc: "Treinado em Sobrevivência (+2 se já treinado); +2 contra clima e terreno difícil natural não reduz deslocamento nem impede investida." },
-    { name: "Sorrateiro", source: "Sobrevivendo ao Horror", req: "Agi 2", desc: "Treinado em Furtividade (+2 se já treinado); sem penalidade por mover normal furtivo ou seguir em área aberta." },
-    { name: "Talentoso", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Artes (+2 se já treinado); impressionar aumenta bônus em +1 a cada 5 pontos acima da DT." },
-    { name: "Teimosia Obstinada", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "Treinado em Vontade (+2 se já treinado); gaste 2 PE/PD para +5 em Vontade contra condição mental ou mudança de atitude." },
-    { name: "Tenacidade", source: "Sobrevivendo ao Horror", req: "Vig 2", desc: "Treinado em Fortitude (+2 se já treinado); morrendo mas consciente pode testar Fortitude (DT 20+10/uso) como ação livre para encerrar morrendo." },
-    { name: "Tiro Certeiro", source: "Livro Base / Geral", req: "Treinado em Pontaria", desc: "Soma Agilidade no dano de armas de disparo e ignora penalidade contra alvos em combate corpo a corpo." },
-    { name: "Vitalidade Reforçada", source: "Sobrevivendo ao Horror", req: "Vig 2", desc: "+1 PV por 5% NEX (ou nível/estágio) e +2 em Fortitude." },
-    { name: "Vontade Inabalável", source: "Sobrevivendo ao Horror", req: "Pre 2", desc: "+1 PE/PD por 10% NEX (ou 2 níveis/estágios) e +2 em Vontade." }
-  ];
-
-  const PARANORMAL_POWERS = [
-    // Sangue
-    { name: "Arma de Sangue", element: "Sangue", source: "Livro Base", req: "—", desc: "Gaste 2 PE/PD para invocar arma de Sangue (1d6 corte/perfuração, crítico x3), somando-se aos ataques." },
-    { name: "Sangue de Ferro", element: "Sangue", source: "Livro Base", req: "—", desc: "+2 PV por 5% NEX e +2 em testes de ataque/dano com armas corpo a corpo (afinidade dobra bônus de ataque/dano)." },
-    { name: "Sangue Fervente", element: "Sangue", source: "Livro Base", req: "Sangue 1", desc: "Em fúria de Sangue, recebe +2 em FOR ou AGI e RD física (afinidade amplia efeitos)." },
-    { name: "Sangue Vivo", element: "Sangue", source: "Livro Base", req: "Sangue 2", desc: "Cura acelerada quando machucado (afinidade aumenta cura)." },
-    { name: "Anatomia Insana", element: "Sangue", source: "Livro Base", req: "Sangue 2", desc: "50% de chance de ignorar dano extra de crítico ou ataque furtivo." },
-    { name: "Espreitar da Besta", element: "Sangue", source: "Sobrevivendo ao Horror", req: "—", desc: "+5 em Furtividade (+10 com afinidade); usa Furtividade como caçador em perseguição e sem penalidade de ação discreta." },
-    { name: "Instintos Sanguinários", element: "Sangue", source: "Sobrevivendo ao Horror", req: "—", desc: "Visão no escuro e faro (com afinidade: imune a flanqueado/desprevenido e +5 contra armadilhas)." },
-
-    // Morte
-    { name: "Encarar a Morte", element: "Morte", source: "Livro Base", req: "—", desc: "Ao fazer teste de resistência, gaste 2 PE/PD para +5 ou rolar novamente." },
-    { name: "Escapar da Morte", element: "Morte", source: "Livro Base", req: "Morte 1", desc: "Quando morreria, gasta 3 PE/PD para ficar com 1 PV (1x/missão)." },
-    { name: "Potencial Reaproveitado", element: "Morte", source: "Livro Base", req: "Morte 1", desc: "Ao reduzir inimigo a 0 PV, ganha PE/PD temporários." },
-    { name: "Surto Temporal", element: "Morte", source: "Livro Base", req: "Morte 2", desc: "1x/cena, gaste 3 PE/PD para ação padrão adicional." },
-    { name: "Antecipar Vitalidade", element: "Morte", source: "Sobrevivendo ao Horror", req: "—", desc: "Acumula cargas de antecipação (+20 em teste até Vigor cargas); cada carga consome recuperação de PV no próximo dormir." },
-    { name: "Aura de Pavor", element: "Morte", source: "Sobrevivendo ao Horror", req: "—", desc: "Gaste 2 PE/PD e ação de movimento para deixar alvo em alcance médio apavorado (Vontade DT Pre reduz para abalado; 1x/dia por alvo)." },
-
-    // Conhecimento
-    { name: "Afortunado", element: "Conhecimento", source: "Livro Base", req: "—", desc: "1x/rolagem, gaste 3 PE/PD para rolar novamente um d20 recém-rolado." },
-    { name: "Campo Protetor", element: "Conhecimento", source: "Livro Base", req: "—", desc: "Gaste 2 PE/PD para +5 na Defesa contra um ataque." },
-    { name: "Percepção Paranormal", element: "Conhecimento", source: "Livro Base", req: "—", desc: "Gaste 2 PE/PD para +5 em testes para perceber o paranormal." },
-    { name: "Precognição", element: "Conhecimento", source: "Livro Base", req: "Conhecimento 1", desc: "+2 em Defesa e não fica desprevenido." },
-    { name: "Resistir a [Elemento]", element: "Conhecimento", source: "Livro Base", req: "Conhecimento 1", desc: "RD 10 contra Sangue, Morte, Conhecimento ou Energia." },
-    { name: "Visão do Oculto", element: "Conhecimento", source: "Livro Base", req: "Conhecimento 1", desc: "Enxerga na escuridão (inclusive mágica/paranormal) e seres invisíveis." },
-    { name: "Absorver Conhecimento", element: "Conhecimento", source: "Sobrevivendo ao Horror", req: "—", desc: "Gaste 1 PE/PD e ação completa em fonte escrita para obter resposta contida nela; melhora dado de ler em +1 passo." },
-    { name: "Apatia Herege", element: "Conhecimento", source: "Sobrevivendo ao Horror", req: "Conhecimento 1", desc: "Gaste 2 PE/PD para repetir teste contra condição de medo (aceita 2º resultado; com afinidade escolhe o melhor após ver)." },
-
-    // Energia
-    { name: "Causalidade Fortuita", element: "Energia", source: "Livro Base", req: "—", desc: "Encontra pistas ou itens simples com facilidade em cenas de investigação." },
-    { name: "Golpe de Sorte", element: "Energia", source: "Livro Base", req: "—", desc: "Margem de ameaça de ataques aumenta em +1 (+2 com afinidade)." },
-    { name: "Manipular Entropia", element: "Energia", source: "Livro Base", req: "Energia 1", desc: "Altera resultados de dados de dano de alvos." },
-    { name: "Afinidade com Energia / Caos", element: "Energia", source: "Livro Base", req: "Energia 2", desc: "Efeitos caóticos de Energia e redução de dano." },
-    { name: "Conexão Empática", element: "Energia", source: "Sobrevivendo ao Horror", req: "Energia 1", desc: "Ação completa e 2 PE/PD para conversar com dispositivo elétrico ligado até o fim da cena (+5 INT/PRE com afinidade)." },
-    { name: "Valer-se do Caos", element: "Energia", source: "Sobrevivendo ao Horror", req: "—", desc: "Adiciona +1d20 ao teste; se falhar ou o d20 extra rolar 1–5 (1–2 com afinidade), perde 1d4 SAN/PD." }
-  ];
-
-  const CLASSES = {
     combatente: {
       id: "combatente",
       name: "Combatente",
-      source: "Livro Base",
-      isSurvivor: false,
-      pvBase: 20,
-      pvPerStep: 4,
-      peBase: 2,
-      pePerStep: 2,
-      sanBase: 12,
-      sanPerStep: 3,
-      pdBase: 6,
-      pdPerStep: 3,
-      skillFormulaLabel: "Luta ou Pontaria + Fortitude ou Reflexos + (1 + INT) à escolha",
+      pvBase: 20, pvPerNex: 4,
+      peBase: 2, pePerNex: 2,
+      sanBase: 12, sanPerNex: 3,
+      baseSkillsCount: 1,
+      fixedSkillChoices: [
+        { label: "Combate", options: ["luta", "pontaria"] },
+        { label: "Resistência", options: ["fortitude", "reflexos"] }
+      ],
       proficiencies: ["Armas simples", "Armas táticas", "Proteções leves"],
-      baseAbilities: [
-        { nex: 5, name: "Ataque Especial", desc: "Gaste 2 PE/PD ao atacar para +5 no teste de ataque ou dano (escala com NEX: 3 PE/+10 em 25%, 4 PE/+15 em 55%, 5 PE/+20 em 85%)." }
-      ],
+      grauTreinamentoBase: 2,
+      baseAbility: {
+        name: "Ataque Especial",
+        desc: "Ao atacar, gaste 2 PE para +5 no ataque ou dano. Em NEX 25% (3 PE, +10), NEX 55% (4 PE, +15), NEX 85% (5 PE, +20), podendo dividir em bônus de +5."
+      },
       powers: [
-        { name: "Armamento Pesado", req: "For 2", desc: "Proficiência com armas pesadas." },
-        { name: "Artista Marcial", req: "—", desc: "Ataques desarmados causam 1d6 letal e ágil (1d8 em NEX 35%, 1d10 em NEX 70%)." },
-        { name: "Ataque de Oportunidade", req: "—", desc: "Reação e 1 PE/PD ao ver ser sair voluntariamente de espaço adjacente para atacar corpo a corpo." },
-        { name: "Combater com Duas Armas", req: "Agi 3, treinado em Luta ou Pontaria", desc: "Dois ataques (um por arma, ao menos uma leve) com penalidade nos ataques." },
-        { name: "Combate Defensivo", req: "Int 2", desc: "Ao agredir, pode sofrer penalidade no ataque para +5 na Defesa até o próximo turno." },
-        { name: "Golpe Demolidor", req: "For 2, treinado em Luta", desc: "Gaste 1 PE/PD em quebrar ou atacar objeto para +2 dados de dano do mesmo tipo." },
-        { name: "Golpe Pesado", req: "—", desc: "Arma corpo a corpo ganha +1 dado de dano do mesmo tipo." },
-        { name: "Incansável", req: "—", desc: "1x/cena, gaste 2 PE/PD para ação de investigação extra usando FOR ou AGI." },
-        { name: "Presteza Atlética", req: "—", desc: "Gaste 1 PE/PD em facilitar investigação usando FOR ou AGI; sucesso dá +1d20 ao próximo aliado." },
-        { name: "Proteção Pesada", req: "NEX 30%", desc: "Proficiência com Proteções Pesadas." },
-        { name: "Reflexos Defensivos", req: "Agi 2", desc: "+2 na Defesa e em testes de resistência." },
-        { name: "Saque Rápido", req: "Treinado em Iniciativa", desc: "Saca/guarda como ação livre e recarrega arma de disparo 1x/rodada como ação livre (na regra de munição)." },
-        { name: "Segurar o Gatilho", req: "NEX 60%", desc: "Após acertar tiro, faz novo ataque com mesma arma no mesmo alvo pagando 2 PE/PD por ataque já feito no turno." },
-        { name: "Sentido Tático", req: "Int 2, treinado em Percepção e Tática", desc: "Ação de movimento e 2 PE/PD para somar INT na Defesa e resistências até o fim da cena." },
-        { name: "Tanque de Guerra", req: "Proteção Pesada", desc: "Proteção pesada aumenta Defesa e RD em +2." },
-        { name: "Tiro Certeiro", req: "Treinado em Pontaria", desc: "Soma AGI no dano de disparo e ignora penalidade contra alvos em corpo a corpo." },
-        { name: "Tiro de Cobertura", req: "Treinado em Pontaria", desc: "Ação padrão e 1 PE/PD: dispara contra alvo (Pontaria vs. Vontade) para impedi-lo de mover e impor -5 em ataques." },
-        { name: "Transcender", req: "—", desc: "Recebe um poder paranormal, mas não ganha Sanidade neste aumento de NEX." },
-        { name: "Treinamento em Perícia", req: "—", desc: "Torna-se treinado em duas perícias (veterano a partir de NEX 35%; expert a partir de NEX 70%)." },
-        // Sobrevivendo ao Horror - Novos Poderes de Combatente
-        { name: "Apego Angustiado", req: "—", source: "Sobrevivendo ao Horror", desc: "Morrendo mas consciente (não cai inconsciente), perdendo 2 SAN ao fim de cada rodada nessa condição." },
-        { name: "Caminho para Forca", req: "—", source: "Sobrevivendo ao Horror", desc: "Em sacrifício (perseguição), gaste 1 PE/PD para +1d20 extra aos aliados; em chamar atenção (furtividade), reduz visibilidade de aliados em -2." },
-        { name: "Ciente das Cicatrizes", req: "Treinado em Luta ou Pontaria", source: "Sobrevivendo ao Horror", desc: "Usa Luta ou Pontaria para pistas de armas/ferimentos (necropsia, identificar arma amaldiçoada)." },
-        { name: "Correria Desesperada", req: "—", source: "Sobrevivendo ao Horror", desc: "+3m de deslocamento e +1d20 para fugir em perseguição." },
-        { name: "Engolir o Choro", req: "—", source: "Sobrevivendo ao Horror", desc: "Sem penalidades por condições para fugir ou em Furtividade." },
-        { name: "Instinto de Fuga", req: "Treinado em Intuição", source: "Sobrevivendo ao Horror", desc: "+2 em testes de perícia durante cenas de perseguição." },
-        { name: "Mochileiro", req: "Vig 2", source: "Sobrevivendo ao Horror", desc: "+5 espaços de carga e pode usar uma vestimenta adicional." },
-        { name: "Paranoia Defensiva", req: "—", source: "Sobrevivendo ao Horror", desc: "1x/cena, 1 rodada e 3 PE/PD: você e aliados escolhem +5 Defesa contra próximo ataque ou +5 em um teste até o fim da cena." },
-        { name: "Sacrificar os Joelhos", req: "Treinado em Atletismo", source: "Sobrevivendo ao Horror", desc: "1x/cena de perseguição, em esforço extra gaste 2 PE/PD para passar automaticamente." },
-        { name: "Sem Tempo, Irmão", req: "—", source: "Sobrevivendo ao Horror", desc: "1x/cena de investigação, facilitar investigação passa automaticamente, mas gera rolagem extra na tabela de eventos." },
-        { name: "Valentão", req: "—", source: "Sobrevivendo ao Horror", desc: "Usa FOR para Intimidação e pode gastar 1 PE/PD (1x/cena) para assustar como ação livre." }
+        { id: "armamento_pesado", name: "Armamento Pesado", req: "For 2", desc: "Você recebe proficiência com armas pesadas." },
+        { id: "artista_marcial", name: "Artista Marcial", req: null, desc: "Seus ataques desarmados causam 1d6 de dano (1d8 em NEX 35%, 1d10 em NEX 70%), podem causar dano letal e se tornam ágeis." },
+        { id: "ataque_oportunidade", name: "Ataque de Oportunidade", req: null, desc: "Quando um ser sai voluntariamente de um espaço adjacente, gaste reação e 1 PE para fazer um ataque corpo a corpo." },
+        { id: "combater_duas_armas", name: "Combater com Duas Armas", req: "Agi 3, Luta ou Pontaria", desc: "Empunhando duas armas (ao menos uma leve), pode fazer dois ataques na ação agredir sofrendo -1d20 nos ataques." },
+        { id: "combate_defensivo", name: "Combate Defensivo", req: "Int 2", desc: "Ao usar agredir, sofre -1d20 nos ataques e recebe +5 na Defesa até seu próximo turno." },
+        { id: "golpe_demolidor", name: "Golpe Demolidor", req: "For 2, Luta", desc: "Ao usar quebrar ou atacar um objeto, gaste 1 PE para causar +2 dados de dano do mesmo tipo." },
+        { id: "golpe_pesado", name: "Golpe Pesado", req: null, desc: "Enquanto empunhar uma arma corpo a corpo, o dano dela aumenta em mais um dado do mesmo tipo." },
+        { id: "incansavel", name: "Incansável", req: null, desc: "1x/cena, gaste 2 PE para fazer uma ação de investigação adicional usando Força ou Agilidade." },
+        { id: "presteza_atletica", name: "Presteza Atlética", req: null, desc: "Ao facilitar investigação, gaste 1 PE para usar Força ou Agilidade; se passar, próximo aliado ganha +1d20." },
+        { id: "protecao_pesada", name: "Proteção Pesada", req: "NEX 30%", desc: "Você recebe proficiência com Proteções Pesadas." },
+        { id: "reflexos_defensivos", name: "Reflexos Defensivos", req: "Agi 2", desc: "Você recebe +2 em Defesa e em testes de resistência." },
+        { id: "saque_rapido", name: "Saque Rápido", req: "Iniciativa", desc: "Saca ou guarda itens como ação livre. Com contagem de munição, recarrega 1x/rodada como ação livre." },
+        { id: "segurar_gatilho", name: "Segurar o Gatilho", req: "NEX 60%", desc: "Ao acertar com arma de fogo, pode fazer outro ataque pagando 2 PE por cada ataque já feito no turno." },
+        { id: "sentido_tatico", name: "Sentido Tático", req: "Int 2, Percepção, Tática", desc: "Gaste ação de movimento e 2 PE para ganhar bônus igual ao Intelecto em Defesa e resistências até o fim da cena." },
+        { id: "tanque_guerra", name: "Tanque de Guerra", req: "Proteção Pesada", desc: "Usando proteção pesada, a Defesa e a resistência a dano que ela fornece aumentam em +2." },
+        { id: "tiro_certeiro", name: "Tiro Certeiro", req: "Pontaria", desc: "Com arma de disparo, soma Agilidade no dano e ignora penalidade contra alvos em combate corpo a corpo." },
+        { id: "tiro_cobertura", name: "Tiro de Cobertura", req: null, desc: "Ação padrão e 1 PE: Pontaria vs Vontade; alvo não sai do lugar e sofre -5 em ataques." },
+        { id: "transcender", name: "Transcender", req: null, isTranscend: true, desc: "Escolha um poder paranormal. Você recebe o poder escolhido, mas não ganha Sanidade neste aumento de NEX." },
+        { id: "treinamento_pericia", name: "Treinamento em Perícia", req: null, repeatable: true, desc: "Escolha duas perícias para se tornar treinado (veterano em NEX 35%+, expert em NEX 70%+)." }
       ],
-      trails: [
+      tracks: [
         {
-          id: "aniquilador",
-          name: "Aniquilador",
-          source: "Livro Base",
-          powers: {
-            10: { name: "A Favorita", desc: "Arma favorita tem categoria reduzida em I." },
-            40: { name: "Técnica Secreta", desc: "Categoria reduzida em II; gaste 2 PE/PD no ataque para Amplo ou Destruidor (+2 PE/PD por efeito extra)." },
-            65: { name: "Técnica Sublime", desc: "Adiciona Letal (+2 margem) e Perfurante (ignora até 5 RD) à Técnica Secreta." },
+          id: "aniquilador", name: "Aniquilador",
+          abilities: {
+            10: { name: "A Favorita", desc: "Escolha uma arma para ser sua favorita. A categoria da arma escolhida é reduzida em I." },
+            40: { name: "Técnica Secreta", desc: "Categoria reduzida em II. Ao atacar com ela, gaste 2 PE para Amplo (alvo adjacente) ou Destruidor (+1 multiplicador crítico)." },
+            65: { name: "Técnica Sublime", desc: "Adiciona Letal (+2 margem de ameaça, ou +5 se escolhido 2x) e Perfurante (ignora 5 RD) à Técnica Secreta." },
             99: { name: "Máquina de Matar", desc: "Categoria reduzida em III, +2 margem de ameaça e +1 dado de dano do mesmo tipo." }
           }
         },
         {
-          id: "comandante_campo",
-          name: "Comandante de Campo",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Inspirar Confiança", desc: "Reação e 2 PE/PD fazem aliado em alcance curto rolar novamente um teste recém-realizado." },
-            40: { name: "Estrategista", desc: "Ação padrão e 1 PE/PD por aliado (até INT) em alcance curto dá ação de movimento extra no próximo turno." },
-            65: { name: "Brecha na Guarda", desc: "1x/rodada, reação e 2 PE/PD quando aliado causa dano em alcance curto permite ataque extra; alcances viram médio." },
-            99: { name: "Oficial Comandante", desc: "Ação padrão e 5 PE/PD dá ação padrão extra no próximo turno a aliados visíveis em alcance médio." }
+          id: "comandante_campo", name: "Comandante de Campo",
+          abilities: {
+            10: { name: "Inspirar Confiança", desc: "Reação e 2 PE: aliado em alcance curto rola novamente um teste recém realizado." },
+            40: { name: "Estrategista", desc: "Ação padrão e 1 PE/aliado (até INT): aliados em alcance curto ganham ação de movimento adicional." },
+            65: { name: "Brecha na Guarda", desc: "1x/rodada, reação e 2 PE: aliado em alcance curto faz ataque adicional no mesmo inimigo. Alcance aumenta para médio." },
+            99: { name: "Oficial Comandante", desc: "Ação padrão e 5 PE: cada aliado visível em alcance médio recebe ação padrão adicional no próximo turno." }
           }
         },
         {
-          id: "guerreiro",
-          name: "Guerreiro",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Técnica Letal", desc: "+2 na margem de ameaça com ataques corpo a corpo." },
-            40: { name: "Revidar", desc: "Ao bloquear, reação e 2 PE/PD permitem ataque corpo a corpo contra o atacante." },
-            65: { name: "Força Opressora", desc: "Ao acertar corpo a corpo, 1 PE/PD faz derrubar ou empurrar como ação livre." },
-            99: { name: "Potência Máxima", desc: "Bônus numéricos de Ataque Especial em ataques corpo a corpo são dobrados." }
+          id: "guerreiro", name: "Guerreiro",
+          abilities: {
+            10: { name: "Técnica Letal", desc: "Você recebe +2 na margem de ameaça com todos os seus ataques corpo a corpo." },
+            40: { name: "Revidar", desc: "Sempre que bloquear um ataque, pode gastar reação e 2 PE para fazer um ataque corpo a corpo no atacante." },
+            65: { name: "Força Opressora", desc: "Ao acertar corpo a corpo, gaste 1 PE para derrubar ou empurrar como ação livre (+5 por 10 de dano ao empurrar; +1 PE ataque extra se derrubar)." },
+            99: { name: "Potência Máxima", desc: "Quando usa Ataque Especial com armas corpo a corpo, todos os bônus numéricos são dobrados." }
           }
         },
         {
-          id: "operacoes_especiais",
-          name: "Operações Especiais",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Iniciativa Aprimorada", desc: "+5 em Iniciativa e ação de movimento extra na 1ª rodada." },
-            40: { name: "Ataque Extra", desc: "1x/rodada ao atacar, gaste 2 PE/PD para fazer um ataque adicional." },
-            65: { name: "Surto de Adrenalina", desc: "1x/rodada, gaste 5 PE/PD para ação padrão ou de movimento adicional." },
-            99: { name: "Sempre Alerta", desc: "Recebe uma ação padrão adicional no início de cada cena de combate." }
+          id: "operacoes_especiais", name: "Operações Especiais",
+          abilities: {
+            10: { name: "Iniciativa Aprimorada", desc: "Você recebe +5 em Iniciativa e uma ação de movimento adicional na primeira rodada." },
+            40: { name: "Ataque Extra", desc: "1x/rodada, quando faz um ataque, pode gastar 2 PE para fazer um ataque adicional." },
+            65: { name: "Surto de Adrenalina", desc: "1x/rodada, pode gastar 5 PE para realizar uma ação padrão ou de movimento adicional." },
+            99: { name: "Sempre Alerta", desc: "Você recebe uma ação padrão adicional no início de cada cena de combate." }
           }
         },
         {
-          id: "tropa_choque",
-          name: "Tropa de Choque",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Casca Grossa", desc: "+1 PV por 5% NEX e soma VIG na RD ao bloquear." },
-            40: { name: "Cai Dentro", desc: "Reação e 1 PE/PD forçam oponente em alcance curto a testar Vontade (DT Vig) para atacar você em vez do aliado." },
-            65: { name: "Duro de Matar", desc: "Reação e 2 PE/PD reduzem dano não paranormal à metade (dano paranormal em NEX 85%)." },
-            99: { name: "Inquebrável", desc: "Machucado recebe +5 Defesa e RD 5; morrendo não fica indefeso e pode agir." }
-          }
-        },
-        {
-          id: "agente_secreto",
-          name: "Agente Secreto",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Carteirada", desc: "Treinado em Diplomacia ou Enganação (+2 se já treinado); recebe documentos de autoridade/porte sem ocupar espaço." },
-            40: { name: "O Sorriso", desc: "+2 em Diplomacia e Enganação; repete teste falho gastando 2 PE/PD; acalma a si mesmo 1x/cena com Diplomacia." },
-            65: { name: "Método Investigativo", desc: "Urgência de investigação aumenta em +1 rodada; gaste 2 PE/PD (+2/uso) para anular evento de investigação." },
-            99: { name: "Multifacetado", desc: "1x/cena, gaste 5 SAN para receber habilidades até NEX 65% de outra trilha de combatente ou especialista." }
-          }
-        },
-        {
-          id: "cacador",
-          name: "Caçador",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Rastrear o Paranormal", desc: "Treinado em Sobrevivência (+2 se treinado); usa Sobrevivência para identificar criaturas e rastros/pistas paranormais." },
-            40: { name: "Estudar Fraquezas", desc: "Ação de interlúdio com pista do ser revela fraqueza/hábito e dá +1 em testes contra ele por pista até o fim da missão." },
-            65: { name: "Atacar das Sombras", desc: "Sem penalidade de movimento furtivo; armas silenciosas reduzem penalidade de ataque furtivo; -1 visibilidade inicial." },
-            99: { name: "Estudar a Presa", desc: "Marca tipo de criatura/cultista como presa: +1d20 em testes, +1 margem e multiplicador crítico e RD 5 contra ele." }
-          }
-        },
-        {
-          id: "monstruoso",
-          name: "Monstruoso",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Ser Amaldiçoado", desc: "Treinado em Ocultismo (+2 se treinado); escolhe elemento e cumpre etapa ritualística diária para bônus e RD 5." },
-            40: { name: "Ser Macabro", desc: "RD da etapa aumenta para 10 (penalidade -1d20 em perícias) e libera efeito adicional do elemento." },
-            65: { name: "Ser Assustador", desc: "RD aumenta para 15, mas PRE cai permanentemente em -1; libera efeito avançado do elemento." },
-            99: { name: "Ser Aterrorizante", desc: "Efeitos da etapa tornam-se permanentes, RD sobe para 20 e você conta como criatura paranormal." }
+          id: "tropa_choque", name: "Tropa de Choque",
+          abilities: {
+            10: { name: "Casca Grossa", desc: "Você recebe +1 PV para cada 5% de NEX e, ao bloquear, soma seu Vigor na RD recebida." },
+            40: { name: "Cai Dentro", desc: "Reação e 1 PE: oponente em alcance curto atacando aliado faz Vontade (DT Vig) ou deve atacar você." },
+            65: { name: "Duro de Matar", desc: "Reação e 2 PE: reduz dano não paranormal à metade (em NEX 85%, também reduz dano paranormal)." },
+            99: { name: "Inquebrável", desc: "Machucado: +5 Defesa e RD 5. Morrendo: não fica indefeso e ainda pode agir." }
           }
         }
       ]
     },
-
     especialista: {
       id: "especialista",
       name: "Especialista",
-      source: "Livro Base",
-      isSurvivor: false,
-      pvBase: 16,
-      pvPerStep: 3,
-      peBase: 3,
-      pePerStep: 3,
-      sanBase: 16,
-      sanPerStep: 4,
-      pdBase: 8,
-      pdPerStep: 4,
-      skillFormulaLabel: "(7 + INT) perícias treinadas à escolha",
+      pvBase: 16, pvPerNex: 3,
+      peBase: 3, pePerNex: 3,
+      sanBase: 16, sanPerNex: 4,
+      baseSkillsCount: 7,
+      fixedSkillChoices: [],
       proficiencies: ["Armas simples", "Proteções leves"],
-      baseAbilities: [
-        { nex: 5, name: "Eclético", desc: "Gaste 2 PE/PD em teste de perícia para receber benefícios de treinado (evolui com Engenhosidade em NEX 40% e 75%)." },
-        { nex: 5, name: "Perito", desc: "Escolha duas perícias treinadas (exceto Luta e Pontaria): gaste 2 PE/PD para somar +1d6 (escala até +1d12 com NEX)." }
-      ],
+      grauTreinamentoBase: 5,
+      baseAbility: {
+        name: "Eclético & Perito",
+        desc: "Eclético: gaste 2 PE para ser treinado em qualquer perícia num teste (Engenhosidade: +2 PE veterano em 40%, +4 PE expert em 75%). Perito: +1d6 em 2 perícias treinadas por 2 PE (+1d8 em 25%, +1d10 em 55%, +1d12 em 85%)."
+      },
       powers: [
-        { name: "Artista Marcial", req: "—", desc: "Ataques desarmados causam 1d6 letal e ágil (1d8 em NEX 35%, 1d10 em NEX 70%)." },
-        { name: "Balística Avançada", req: "—", desc: "Proficiência com armas táticas de fogo e +2 em dano com armas de fogo." },
-        { name: "Conhecimento Aplicado", req: "Int 2", desc: "Gaste 2 PE/PD para mudar atributo-base de perícia (exceto Luta/Pontaria) para Intelecto." },
-        { name: "Hacker", req: "Treinado em Tecnologia", desc: "+5 em Tecnologia para invadir sistemas e reduz tempo de hackear para ação completa." },
-        { name: "Mãos Rápidas", req: "Agi 3, treinado em Crime", desc: "Gaste 1 PE/PD para fazer teste de Crime como ação livre." },
-        { name: "Mochila de Utilidades", req: "—", desc: "Um item à sua escolha (exceto armas) reduz categoria em I e ocupa 1 espaço a menos." },
-        { name: "Movimento Tático", req: "Treinado em Atletismo", desc: "Gaste 1 PE/PD para ignorar terreno difícil e escalar até o fim do turno." },
-        { name: "Na Trilha Certa", req: "—", desc: "Ao passar em procurar pistas, gaste 1 PE/PD para +1d20 cumulativo no próximo teste." },
-        { name: "Nerd", req: "—", desc: "1x/cena, gaste 2 PE/PD e teste Atualidades (DT 20) para informação útil da cena." },
-        { name: "Ninja Urbano", req: "—", desc: "Proficiência com armas táticas corpo a corpo e disparo (exceto fogo) e +2 de dano." },
-        { name: "Pensamento Ágil", req: "—", desc: "1x/rodada em investigação, gaste 2 PE/PD para procurar pistas adicional." },
-        { name: "Perito em Explosivos", req: "—", desc: "Soma INT na DT de explosivos e exclui até INT alvos da explosão." },
-        { name: "Primeira Impressão", req: "—", desc: "+1d20 no primeiro teste de Diplomacia, Enganação, Intimidação ou Intuição da cena." },
-        { name: "Transcender", req: "—", desc: "Recebe um poder paranormal, mas não ganha Sanidade neste aumento de NEX." },
-        { name: "Treinamento em Perícia", req: "—", desc: "Torna-se treinado em duas perícias (veterano a partir de NEX 35%; expert a partir de NEX 70%)." },
-        // Sobrevivendo ao Horror - Novos Poderes de Especialista
-        { name: "Acolher o Terror", req: "—", source: "Sobrevivendo ao Horror", desc: "Pode se entregar para o medo uma vez adicional por sessão." },
-        { name: "Contatos Oportunos", req: "Treinado em Crime", source: "Sobrevivendo ao Horror", desc: "Ação de interlúdio aciona contato local como aliado até o fim da missão." },
-        { name: "Disfarce Sutil", req: "Pre 2, treinado em Enganação", source: "Sobrevivendo ao Horror", desc: "Gaste 1 PE/PD para disfarçar-se como ação completa sem kit (+5 se usar kit)." },
-        { name: "Esconderijo Desesperado", req: "—", source: "Sobrevivendo ao Horror", desc: "Sem penalidade por mover normal furtivo; esconder-se reduz visibilidade em -2." },
-        { name: "Especialista Diletante", req: "NEX 30%", source: "Sobrevivendo ao Horror", desc: "Aprende um poder de outra classe (exceto trilha ou paranormal) cumprindo pré-requisitos." },
-        { name: "Flashback", req: "—", source: "Sobrevivendo ao Horror", desc: "Recebe o poder de outra origem que não a sua." },
-        { name: "Leitura Fria", req: "Treinado em Intuição", source: "Sobrevivendo ao Horror", desc: "1x/interlúdio por NPC, faz 3 perguntas pessoais; ganha +2 PE/PD temporários por pergunta não respondida." },
-        { name: "Mãos Firmes", req: "Treinado em Furtividade", source: "Sobrevivendo ao Horror", desc: "Gaste 2 PE/PD para +1d20 ao esconder-se ou manipular objeto discretamente em furtividade." },
-        { name: "Plano de Fuga", req: "—", source: "Sobrevivendo ao Horror", desc: "Usa INT para criar obstáculos em perseguição; 1x/cena gaste 2 PE/PD para sucesso automático." },
-        { name: "Remoer Memórias", req: "Int 1", source: "Sobrevivendo ao Horror", desc: "1x/cena, gaste 2 PE/PD para substituir teste de INT ou PRE por teste de INT DT 15." },
-        { name: "Resistir à Pressão", req: "Treinado em Investigação", source: "Sobrevivendo ao Horror", desc: "1x/cena de investigação, gaste 5 PE/PD para +1 rodada de urgência e +2 em perícias nela." }
+        { id: "artista_marcial_esp", name: "Artista Marcial", req: null, desc: "Seus ataques desarmados causam 1d6 de dano (1d8 em NEX 35%, 1d10 em NEX 70%), podem causar dano letal e contam como ágeis." },
+        { id: "balistica_avancada", name: "Balística Avançada", req: null, desc: "Proficiência com armas táticas de fogo e +2 em rolagens de dano com armas de fogo." },
+        { id: "conhecimento_aplicado", name: "Conhecimento Aplicado", req: "Int 2", desc: "Gaste 2 PE para mudar o atributo-base de uma perícia (exceto Luta e Pontaria) para Intelecto." },
+        { id: "hacker", name: "Hacker", req: "Tecnologia", desc: "+5 em Tecnologia para invadir sistemas e reduz o tempo de hackear para ação completa." },
+        { id: "maos_rapidas", name: "Mãos Rápidas", req: "Agi 3, Crime", desc: "Ao fazer um teste de Crime, pode pagar 1 PE para fazê-lo como ação livre." },
+        { id: "mochila_utilidades", name: "Mochila de Utilidades", req: null, desc: "Um item à sua escolha (exceto armas) conta como uma categoria abaixo e ocupa 1 espaço a menos." },
+        { id: "movimento_tatico", name: "Movimento Tático", req: "Atletismo", desc: "Gaste 1 PE para ignorar penalidade de deslocamento por terreno difícil e escalar até o fim do turno." },
+        { id: "na_trilha_certa", name: "Na Trilha Certa", req: null, desc: "Ao ter sucesso em procurar pistas, gaste 1 PE para +1d20 no próximo teste (cumulativo)." },
+        { id: "nerd", name: "Nerd", req: null, desc: "1x/cena, gaste 2 PE para Atualidades (DT 20) e receber uma informação útil para a cena." },
+        { id: "ninja_urbano", name: "Ninja Urbano", req: null, desc: "Proficiência com armas táticas corpo a corpo e de disparo (exceto fogo) e +2 no dano com elas." },
+        { id: "pensamento_agil", name: "Pensamento Ágil", req: null, desc: "1x/rodada em investigação, gaste 2 PE para uma ação de procurar pistas adicional." },
+        { id: "perito_explosivos", name: "Perito em Explosivos", req: null, desc: "Soma Intelecto na DT de seus explosivos e exclui até INT alvos da explosão." },
+        { id: "primeira_impressao", name: "Primeira Impressão", req: null, desc: "Recebe +2d20 no primeiro teste de Diplomacia, Enganação, Intimidação ou Intuição em uma cena." },
+        { id: "transcender", name: "Transcender", req: null, isTranscend: true, desc: "Escolha um poder paranormal. Você recebe o poder escolhido, mas não ganha Sanidade neste aumento de NEX." },
+        { id: "treinamento_pericia", name: "Treinamento em Perícia", req: null, repeatable: true, desc: "Escolha duas perícias para se tornar treinado (veterano em NEX 35%+, expert em NEX 70%+)." }
       ],
-      trails: [
+      tracks: [
         {
-          id: "atirador_elite",
-          name: "Atirador de Elite",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Mira de Elite", desc: "Proficiência com armas de fogo de balas longas e soma INT no dano delas." },
-            40: { name: "Disparo Letal", desc: "Ao mirar, gaste 1 PE/PD para +2 na margem de ameaça do próximo ataque." },
-            65: { name: "Disparo Impactante", desc: "Gaste 2 PE/PD ao atacar com arma de fogo para fazer manobra derrubar, desarmar, empurrar ou quebrar." },
-            99: { name: "Atirar para Matar", desc: "Acerto crítico com arma de fogo causa dano máximo sem rolar dados." }
+          id: "atirador_elite", name: "Atirador de Elite",
+          abilities: {
+            10: { name: "Mira de Elite", desc: "Proficiência com armas de fogo que usam balas longas e soma Intelecto no dano com elas." },
+            40: { name: "Disparo Letal", desc: "Ao mirar, gaste 1 PE para +2 na margem de ameaça do próximo ataque até o fim do próximo turno." },
+            65: { name: "Disparo Impactante", desc: "Ao atacar com arma de fogo, gaste 2 PE para fazer manobra derrubar, desarmar, empurrar ou quebrar em vez de dano." },
+            99: { name: "Atirar para Matar", desc: "Quando faz um acerto crítico com arma de fogo, causa dano máximo sem precisar rolar dados." }
           }
         },
         {
-          id: "infiltrador",
-          name: "Infiltrador",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Ataque Furtivo", desc: "1x/rodada contra alvo desprevenido ou flanqueado, gaste 1 PE/PD para +1d6 dano (escala até +4d6)." },
-            40: { name: "Gatuno", desc: "+5 em Atletismo e Crime; move deslocamento normal escondido sem penalidade." },
-            65: { name: "Assassinar", desc: "Movimento e 3 PE/PD dobram dados de Ataque Furtivo e impõem inconsciente/morrendo (Fortitude DT Agi evita)." },
-            99: { name: "Sombra Fugaz", desc: "Gaste 3 PE/PD para anular penalidade de ação chamativa em Furtividade após atacar." }
+          id: "infiltrador", name: "Infiltrador",
+          abilities: {
+            10: { name: "Ataque Furtivo", desc: "1x/rodada contra alvo desprevenido ou flanqueado: gaste 1 PE para +1d6 de dano (+2d6 em 40%, +3d6 em 65%, +4d6 em 99%)." },
+            40: { name: "Gatuno", desc: "+5 em Atletismo e Crime e percorre deslocamento normal ao se esconder sem penalidade." },
+            65: { name: "Assassinar", desc: "Movimento e 3 PE: dobra dados do próximo Ataque Furtivo e deixa o alvo inconsciente ou morrendo (Fortitude DT Agi evita)." },
+            99: { name: "Sombra Fugaz", desc: "Ao fazer Furtividade após atacar, gaste 3 PE para não sofrer a penalidade de -3d20." }
           }
         },
         {
-          id: "medico_campo",
-          name: "Médico de Campo",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Paramédico", desc: "Requer treinado em Medicina e kit: ação padrão e 2 PE/PD curam 2d10 PV (+1d10 e +1 PE/PD em NEX 40/65/99)." },
-            40: { name: "Equipe de Trauma", desc: "Ação padrão e 2 PE/PD removem condição negativa (exceto morrendo) de aliado adjacente." },
-            65: { name: "Resgate", desc: "Aproximação livre até aliado machucado/morrendo em alcance curto; +5 Defesa ao curar/tratar; carga ao carregar reduzida pela metade." },
-            99: { name: "Reanimação", desc: "1x/cena, ação completa e 10 PE/PD trazem de volta à vida personagem morto na mesma cena (exceto dano massivo)." }
+          id: "medico_campo", name: "Médico de Campo",
+          abilities: {
+            10: { name: "Paramédico", desc: "Requer Medicina e kit. Padrão e 2 PE: cura 2d10 PV (+1d10 em 40/65/99% por +1 PE/dado) em si ou aliado adjacente." },
+            40: { name: "Equipe de Trauma", desc: "Padrão e 2 PE: remove uma condição negativa (exceto morrendo) de um aliado adjacente." },
+            65: { name: "Resgate", desc: "1x/rodada, aproxima-se como ação livre de aliado machucado/morrendo; curar/remover condição dá +5 Defesa a ambos. Carga de corpo reduzida à metade." },
+            99: { name: "Reanimação", desc: "1x/cena, ação completa e 10 PE: traz de volta à vida personagem morto na mesma cena (exceto dano massivo)." }
           }
         },
         {
-          id: "negociador",
-          name: "Negociador",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Eloquência", desc: "Ação completa e 1 PE/PD por alvo em alcance curto fascina alvos (Diplomacia/Enganação/Intimidação vs. Vontade)." },
-            40: { name: "Discurso Motivador", desc: "Ação padrão e 4 PE/PD dão +1d20 em perícias a você e aliados em alcance curto (+2d20 por 8 PE/PD em NEX 65%)." },
-            65: { name: "Eu Conheço um Cara", desc: "1x/missão, ativa rede de contatos para trocar equipamento, obter descanso ou resgate." },
-            99: { name: "Truque de Mestre", desc: "Gaste 5 PE/PD para simular habilidade vista de aliado na cena pagando custos e usando seus parâmetros." }
+          id: "negociador", name: "Negociador",
+          abilities: {
+            10: { name: "Eloquência", desc: "Completa e 1 PE/alvo em alcance curto: Diplomacia/Enganação/Intimidação vs Vontade deixa alvos fascinados enquanto se concentrar." },
+            40: { name: "Discurso Motivador", desc: "Padrão e 4 PE: você e aliados em alcance curto ganham +1d20 em testes de perícia até o fim da cena (8 PE para +2d20 em NEX 65%)." },
+            65: { name: "Eu Conheço um Cara", desc: "1x/missão, ativa rede de contatos para trocar equipamentos, conseguir descanso ou resgate." },
+            99: { name: "Truque de Mestre", desc: "Gaste 5 PE para simular o efeito de qualquer habilidade vista em um aliado durante a cena." }
           }
         },
         {
-          id: "tecnico",
-          name: "Técnico",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Inventário Otimizado", desc: "Soma INT à FOR para calcular capacidade de carga." },
-            40: { name: "Remendão", desc: "Ação completa e 1 PE/PD removem condição quebrado de item adjacente; equipamentos gerais reduzem categoria em I." },
-            65: { name: "Improvisar", desc: "Ação completa e 2 PE/PD (+2/categoria) criam equipamento geral funcional até o fim da cena." },
-            99: { name: "Preparado para Tudo", desc: "Movimento e 3 PE/PD/categoria tiram item não-arma da bolsa conforme regras de inventário." }
-          }
-        },
-        {
-          id: "bibliotecario",
-          name: "Bibliotecário",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Conhecimento Prático", desc: "Gaste 2 PE/PD (1 PE/PD com Conhecimento Aplicado) para trocar atributo de perícia (exceto Luta/Pontaria) para INT." },
-            40: { name: "Leitor Contumaz", desc: "Dado da ação ler vira 1d8 e serve para qualquer perícia (+1d8 por 2 PE/PD)." },
-            65: { name: "Rato de Biblioteca", desc: "Em local com livros (1x/cena, 1 rodada em investigação), obtém efeito de ler ou revisar caso." },
-            99: { name: "A Força do Saber", desc: "+1 INT, soma INT aos PE/PD máximos e troca atributo-base de uma perícia para INT." }
-          }
-        },
-        {
-          id: "perseverante",
-          name: "Perseverante",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Soluções Improvisadas", desc: "Gaste 2 PE/PD para rolar novamente 1 dado de teste recém-realizado e ficar com o melhor." },
-            40: { name: "Fuga Obstinada", desc: "+1d20 para fugir e até 4 falhas antes de ser pego como presa em perseguição." },
-            65: { name: "Determinação Inquestionável", desc: "1x/cena, ação padrão e 5 PE/PD removem condição de medo, mental ou paralisia." },
-            99: { name: "Só Mais um Passo...", desc: "1x/rodada, quando cairia a 0 PV (exceto dano massivo), gaste 5 PE/PD para ficar com 1 PV." }
-          }
-        },
-        {
-          id: "muambeiro",
-          name: "Muambeiro",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Mascate", desc: "Treinado em Profissão (armeiro, engenheiro ou químico), +5 carga e -10 na DT de item improvisado." },
-            40: { name: "Fabricação Própria", desc: "Metade do tempo/ações de manutenção para fabricar itens mundanos." },
-            65: { name: "Laboratório de Campo", desc: "+5 na Profissão escolhida e permite fabricar/consertar itens paranormais em campo." },
-            99: { name: "Achado Conveniente", desc: "Ação completa e 5 PE/PD produzem item até Cat. III (exceto paranormal) funcional até o fim da cena." }
+          id: "tecnico", name: "Técnico",
+          abilities: {
+            10: { name: "Inventário Otimizado", desc: "Você soma seu Intelecto à sua Força para calcular sua capacidade de carga." },
+            40: { name: "Remendão", desc: "Completa e 1 PE: remove condição quebrado de equipamento. Equipamentos gerais têm categoria reduzida em I." },
+            65: { name: "Improvisar", desc: "Completa e 2 PE + 2 PE/cat: improvisa um equipamento geral funcional até o fim da cena." },
+            99: { name: "Preparado para Tudo", desc: "Movimento e 3 PE/cat: lembra que colocou qualquer item (exceto armas) no fundo da bolsa!" }
           }
         }
       ]
     },
-
     ocultista: {
       id: "ocultista",
       name: "Ocultista",
-      source: "Livro Base",
-      isSurvivor: false,
-      pvBase: 12,
-      pvPerStep: 2,
-      peBase: 4,
-      pePerStep: 4,
-      sanBase: 20,
-      sanPerStep: 5,
-      pdBase: 10,
-      pdPerStep: 5,
-      skillFormulaLabel: "Ocultismo + Vontade + (3 + INT) perícias à escolha",
-      proficiencies: ["Armas simples"],
-      baseAbilities: [
-        { nex: 5, name: "Escolhido pelo Outro Lado", desc: "Conjura rituais de 1º círculo (2º em NEX 25%, 3º em NEX 55%, 4º em NEX 85%). Começa com 3 rituais de 1º círculo e aprende +1 a cada aumento de NEX." }
+      pvBase: 12, pvPerNex: 2,
+      peBase: 4, pePerNex: 4,
+      sanBase: 20, sanPerNex: 5,
+      baseSkillsCount: 3,
+      fixedSkillChoices: [
+        { label: "Obrigatória", options: ["ocultismo"] },
+        { label: "Obrigatória", options: ["vontade"] }
       ],
+      proficiencies: ["Armas simples"],
+      grauTreinamentoBase: 3,
+      baseAbility: {
+        name: "Escolhido pelo Outro Lado",
+        desc: "Começa com 3 rituais de 1º círculo e aprende +1 ritual de círculo acessível a cada novo NEX (2º círculo em 25%, 3º em 55%, 4º em 85%)."
+      },
       powers: [
-        { name: "Camuflar Ocultismo", req: "—", desc: "Esconde símbolos/sigilos como ação livre; gaste +2 PE/PD para conjurar sem componentes/gestos (Ocultismo DT 25 percebe)." },
-        { name: "Criar Selo", req: "—", desc: "Fabrica selos paranormais de rituais conhecidos em interlúdio (até PRE selos ativos)." },
-        { name: "Envolto em Mistério", req: "—", desc: "+5 em Enganação e Intimidação contra pessoas não treinadas em Ocultismo." },
-        { name: "Especialista em Elemento", req: "—", desc: "Escolhe um elemento: DT para resistir aos rituais desse elemento aumenta em +2." },
-        { name: "Ferramentas Paranormais", req: "—", desc: "Reduz categoria de um item paranormal em I e ativa itens paranormais sem pagar custo em PE/PD." },
-        { name: "Fluxo de Poder", req: "NEX 60%", desc: "Mantém dois efeitos sustentados de rituais ativos com uma única ação livre." },
-        { name: "Guiado pelo Paranormal", req: "—", desc: "1x/cena, gaste 2 PE/PD para ação de investigação extra." },
-        { name: "Identificação Paranormal", req: "—", desc: "+10 em Ocultismo para identificar criaturas, objetos ou rituais." },
-        { name: "Improvisar Componentes", req: "—", desc: "1x/cena, ação completa e Investigação (DT 15) encontram componentes de um elemento." },
-        { name: "Intuição Paranormal", req: "—", desc: "Em facilitar investigação, soma INT ou PRE no teste." },
-        { name: "Mestre em Elemento", req: "Especialista em Elemento no elemento, NEX 45%", desc: "Reduz custo em PE/PD de rituais do elemento escolhido em -1." },
-        { name: "Ritual Potente", req: "Int 2", desc: "Soma INT nas rolagens de dano ou cura de rituais." },
-        { name: "Ritual Predileto", req: "—", desc: "Reduz custo em PE/PD de um ritual escolhido em -1." },
-        { name: "Tatuagem Ritualística", req: "—", desc: "Reduz custo em PE/PD de rituais de alcance pessoal em você em -1." },
-        { name: "Transcender", req: "—", desc: "Recebe um poder paranormal, mas não ganha Sanidade neste aumento de NEX." },
-        { name: "Treinamento em Perícia", req: "—", desc: "Torna-se treinado em duas perícias (veterano em NEX 35%; expert a partir de NEX 70%)." },
-        // Sobrevivendo ao Horror - Novos Poderes de Ocultista
-        { name: "Deixe os Sussurros Guiarem", req: "—", source: "Sobrevivendo ao Horror", desc: "1x/cena, 2 PE/PD e 1 rodada dão +2 em investigação até o fim da cena, mas falhar custa 1 SAN/PD." },
-        { name: "Domínio Esotérico", req: "Int 3", source: "Sobrevivendo ao Horror", desc: "Combina efeitos de até dois catalisadores ritualísticos diferentes ao conjurar um ritual." },
-        { name: "Estalos Macabros", req: "—", source: "Sobrevivendo ao Horror", desc: "Gaste 1 PE/PD ao distrair/fintar para usar Ocultismo (+5 contra pessoa/animal)." },
-        { name: "Minha Dor me Impulsiona", req: "Vig 2", source: "Sobrevivendo ao Horror", desc: "Com pelo menos 5 PV perdidos, gaste 1 PE/PD para +1d6 em Acrobacia, Atletismo ou Furtividade." },
-        { name: "Nos Olhos do Monstro", req: "—", source: "Sobrevivendo ao Horror", desc: "1 rodada e 3 PE/PD encarando criatura dão +5 em testes contra ela (exceto ataque) até o fim da cena." },
-        { name: "Olhar Sinistro", req: "Pre 1", source: "Sobrevivendo ao Horror", desc: "Usa PRE em vez de INT para Ocultismo e pode usar Ocultismo para coagir." },
-        { name: "Sentido Premonitório", req: "—", source: "Sobrevivendo ao Horror", desc: "3 PE/PD (e 1 PE/PD/rodada fora de combate) dão visão antecipada de urgência, eventos e ações em furtividade/perseguição." },
-        { name: "Sincronia Paranormal", req: "Pre 2", source: "Sobrevivendo ao Horror", desc: "Ação padrão e 2 PE/PD (1 PE/PD/rodada) distribuem dados de bônus (até PRE) para INT/PRE de aliados em alcance médio." },
-        { name: "Traçado Conjuratório", req: "—", source: "Sobrevivendo ao Horror", desc: "Ação completa e 1 PE/PD traçam símbolo (1,5m): +2 Ocultismo/resistências e +2 DT de rituais dentro dele." }
+        { id: "camuflar_ocultismo", name: "Camuflar Ocultismo", req: null, desc: "Ação livre esconde sigilos. Ao lançar ritual, gaste +2 PE para conjurar sem componentes nem gestos (DT 25 Ocultismo para notar)." },
+        { id: "criar_selo", name: "Criar Selo", req: null, desc: "Fabrica selos paranormais em ação de interlúdio gastando PE do ritual (máx. igual à Presença)." },
+        { id: "envolto_misterio", name: "Envolto em Mistério", req: null, desc: "+5 em Enganação e Intimidação contra pessoas não treinadas em Ocultismo." },
+        { id: "especialista_elemento", name: "Especialista em Elemento", req: null, desc: "Escolha um elemento. A DT para resistir aos seus rituais desse elemento aumenta em +2." },
+        { id: "ferramentas_paranormais", name: "Ferramentas Paranormais", req: null, desc: "Reduz a categoria de um item paranormal em I e ativa itens paranormais sem pagar seu custo em PE." },
+        { id: "fluxo_poder", name: "Fluxo de Poder", req: "NEX 60%", desc: "Pode manter dois efeitos sustentados de rituais ativos ao mesmo tempo pagando cada custo." },
+        { id: "guiado_paranormal", name: "Guiado pelo Paranormal", req: null, desc: "1x/cena, gaste 2 PE para fazer uma ação de investigação adicional." },
+        { id: "identificacao_paranormal", name: "Identificação Paranormal", req: null, desc: "+10 em testes de Ocultismo para identificar criaturas, objetos ou rituais." },
+        { id: "improvisar_componentes", name: "Improvisar Componentes", req: null, desc: "1x/cena, ação completa e Investigação (DT 15) para encontrar componentes ritualísticos de um elemento." },
+        { id: "intuicao_paranormal", name: "Intuição Paranormal", req: null, desc: "Ao facilitar investigação, soma seu Intelecto ou Presença no teste." },
+        { id: "mestre_elemento", name: "Mestre em Elemento", req: "Especialista em Elemento, NEX 45%", desc: "O custo para lançar rituais do elemento escolhido diminui em -1 PE." },
+        { id: "ritual_potente", name: "Ritual Potente", req: "Int 2", desc: "Você soma seu Intelecto nas rolagens de dano ou nos efeitos de cura de seus rituais." },
+        { id: "ritual_predileto", name: "Ritual Predileto", req: null, desc: "Escolha um ritual conhecido. Reduz em -1 PE o custo dele (cumulativo com outras fontes)." },
+        { id: "tatuagem_ritualistica", name: "Tatuagem Ritualística", req: null, desc: "Reduz em -1 PE o custo de rituais de alcance pessoal que têm você como alvo." },
+        { id: "transcender", name: "Transcender", req: null, isTranscend: true, desc: "Escolha um poder paranormal. Você recebe o poder escolhido, mas não ganha Sanidade neste aumento de NEX." },
+        { id: "treinamento_pericia", name: "Treinamento em Perícia", req: null, repeatable: true, desc: "Escolha duas perícias para se tornar treinado (veterano em NEX 35%+, expert em NEX 70%+)." }
       ],
-      trails: [
+      tracks: [
         {
-          id: "conduite",
-          name: "Conduíte",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Ampliar Ritual", desc: "Gaste +2 PE/PD para aumentar alcance em um passo ou dobrar área de efeito." },
-            40: { name: "Acelerar Ritual", desc: "1x/rodada, gaste +4 PE/PD para conjurar ritual como ação livre." },
-            65: { name: "Anular Ritual", desc: "Ao ser alvo de ritual, gaste PE/PD igual ao custo e vença teste oposto de Ocultismo para anulá-lo." },
-            99: { name: "Canalizar o Medo", desc: "Aprende o ritual Canalizar o Medo." }
+          id: "conduite", name: "Conduíte",
+          abilities: {
+            10: { name: "Ampliar Ritual", desc: "Ao lançar ritual, gaste +2 PE para aumentar o alcance em um passo ou dobrar a área de efeito." },
+            40: { name: "Acelerar Ritual", desc: "1x/rodada, aumente o custo do ritual em +4 PE para conjurá-lo como ação livre." },
+            65: { name: "Anular Ritual", desc: "Quando alvo de ritual, gaste PE igual ao custo dele e faça teste oposto de Ocultismo para anulá-lo." },
+            99: { name: "Canalizar o Medo", desc: "Você aprende o ritual Canalizar o Medo." }
           }
         },
         {
-          id: "flagelador",
-          name: "Flagelador",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Poder do Flagelo", desc: "Gasta 2 PV por PE/PD de ritual (PV só recuperados com descanso)." },
-            40: { name: "Abraçar a Dor", desc: "Reação e 2 PE/PD reduzem dano não paranormal à metade." },
-            65: { name: "Absorver Agonia", desc: "Reduzir inimigo a 0 PV com ritual concede PE/PD temporários iguais ao círculo do ritual." },
-            99: { name: "Medo Tangível", desc: "Aprende o ritual Medo Tangível." }
+          id: "flagelador", name: "Flagelador",
+          abilities: {
+            10: { name: "Poder do Flagelo", desc: "Ao conjurar ritual, pode pagar PE com seus próprios PV à taxa de 2 PV por PE (recupera só com descanso)." },
+            40: { name: "Abraçar a Dor", desc: "Ao sofrer dano não paranormal, gaste reação e 2 PE para reduzir esse dano à metade." },
+            65: { name: "Absorver Agonia", desc: "Quando reduz um ou mais inimigos a 0 PV com ritual, ganha PE temporários igual ao círculo do ritual." },
+            99: { name: "Medo Tangível", desc: "Você aprende o ritual Medo Tangível." }
           }
         },
         {
-          id: "graduado",
-          name: "Graduado",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Saber Ampliado", desc: "Aprende +1 ritual de 1º círculo (e +1 de cada novo círculo desbloqueado)." },
-            40: { name: "Grimório Ritualístico", desc: "Grimório armazena rituais de 1º/2º círculo iguais a INT (+1 por novo círculo)." },
-            65: { name: "Rituais Eficientes", desc: "DT para resistir a todos os seus rituais aumenta em +5." },
-            99: { name: "Conhecendo o Medo", desc: "Aprende o ritual Conhecendo o Medo." }
+          id: "graduado", name: "Graduado",
+          abilities: {
+            10: { name: "Saber Ampliado", desc: "Aprende +1 ritual de 1º círculo e +1 de cada novo círculo desbloqueado (não conta no limite)." },
+            40: { name: "Grimório Ritualístico", desc: "Cria grimório (1 espaço) com rituais de 1º/2º círculo igual a INT (+1 por novo círculo)." },
+            65: { name: "Rituais Eficientes", desc: "A DT para resistir a todos os seus rituais aumenta em +5." },
+            99: { name: "Conhecendo o Medo", desc: "Você aprende o ritual Conhecendo o Medo." }
           }
         },
         {
-          id: "intuitivo",
-          name: "Intuitivo",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Mente Sã", desc: "+5 em testes de resistência contra efeitos paranormais." },
-            40: { name: "Presença Poderosa", desc: "Adiciona PRE ao limite de PE/PD por turno apenas para conjurar rituais." },
-            65: { name: "Inabalável", desc: "RD mental e paranormal 10; passar em Vontade de efeito paranormal que reduz à metade anula o dano." },
-            99: { name: "Presença do Medo", desc: "Aprende o ritual Presença do Medo." }
+          id: "intuitivo", name: "Intuitivo",
+          abilities: {
+            10: { name: "Mente Sã", desc: "Você recebe resistência paranormal +5 (+5 em testes de resistência contra efeitos paranormais)." },
+            40: { name: "Presença Poderosa", desc: "Adiciona sua Presença ao limite de PE por turno apenas para conjurar rituais." },
+            65: { name: "Inabalável", desc: "Resistência a dano mental e paranormal 10. Se passar em Vontade para reduzir paranormal à metade, não sofre dano." },
+            99: { name: "Presença do Medo", desc: "Você aprende o ritual Presença do Medo." }
           }
         },
         {
-          id: "lamina_paranormal",
-          name: "Lâmina Paranormal",
-          source: "Livro Base",
-          powers: {
-            10: { name: "Lâmina Maldita", desc: "Aprende Amaldiçoar Arma (+1 PE/PD para ação de movimento) e pode usar Ocultismo no ataque com arma amaldiçoada." },
-            40: { name: "Gladiador Paranormal", desc: "Acertar ataque corpo a corpo dá 2 PE/PD temporários (até limite de PE/PD por cena)." },
-            65: { name: "Conjuração Marcial", desc: "1x/rodada ao lançar ritual padrão, gaste 2 PE/PD para ataque corpo a corpo como ação livre." },
-            99: { name: "Lâmina do Medo", desc: "Aprende o ritual Lâmina do Medo." }
-          }
-        },
-        {
-          id: "exorcista",
-          name: "Exorcista",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Revelação do Mal", desc: "Treinado em Religião (+2 se treinado); usa Religião para perceber/identificar traços paranormais e no lugar de Ocultismo." },
-            40: { name: "Poder da Fé", desc: "Veterano em Religião (+20 se veterano); 2 PE/PD repetem resistência falha usando Religião." },
-            65: { name: "Parareligiosidade", desc: "Gaste +2 PE/PD ao conjurar ritual para adicionar efeito equivalente a catalisador ritualístico." },
-            99: { name: "Chagas da Resistência", desc: "Quando SAN/PD cairia a 0, gaste 10 PV para ficar com 1." }
-          }
-        },
-        {
-          id: "possuido",
-          name: "Possuído",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Poder Não Desejado", desc: "Recebe Transcender em poderes de ocultista e reserva de Pontos de Possessão (3 + 2/Transcender; recupera 1/dormir)." },
-            40: { name: "As Sombras Dentro de Mim", desc: "Recupera 2 PP/dormir; 2 PE/PD dão +1d20 em Acrobacia, Atletismo e Furtividade por 1 rodada." },
-            65: { name: "Ele me Ensina", desc: "Escolhe Transcender ou 1º poder de outra trilha de ocultista." },
-            99: { name: "Tornamo-nos Um", desc: "Recebe dádiva suprema ligada à afinidade (Sangue, Morte, Conhecimento ou Energia)." }
-          }
-        },
-        {
-          id: "parapsicologo",
-          name: "Parapsicólogo",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            10: { name: "Terapia", desc: "Requer treinado em Profissão (Psicólogo): usa Profissão (Psicólogo) como Diplomacia e substitui resistência mental falha por 2 PE/PD." },
-            40: { name: "Palavras-Chave", desc: "Ao acalmar, gaste PE/PD (até limite) para curar 1 SAN ou 1 PD extra por ponto gasto." },
-            65: { name: "Reprogramação Mental", desc: "Ação de interlúdio e 5 PE/PD concedem poder geral, de classe ou 1º de trilha a voluntário até o próximo interlúdio." },
-            99: { name: "A Sanidade Está Lá Fora", desc: "Ação de movimento e 5 PE/PD removem condições de medo ou mentais de adjacente (ou si mesmo)." }
-          }
-        }
-      ]
-    },
-
-    sobrevivente: {
-      id: "sobrevivente",
-      name: "Sobrevivente",
-      source: "Sobrevivendo ao Horror",
-      isSurvivor: true,
-      pvBase: 8,
-      pvPerStep: 2,
-      peBase: 2,
-      pePerStep: 1,
-      sanBase: 8,
-      sanPerStep: 2,
-      pdBase: 4,
-      pdPerStep: 2,
-      skillFormulaLabel: "(1 + INT) perícias treinadas à escolha (Estágios 1–5; limite de PE/PD por turno = 1)",
-      proficiencies: ["Armas simples"],
-      baseAbilities: [
-        { stage: 1, name: "Empenho", desc: "Gaste 1 PE/PD em teste de perícia para receber +2 no teste." },
-        { stage: 5, name: "Cicatrizado", desc: "Escolhe elemento de perigo enfrentado (-1d20 em resistências contra ele), mas 1x/sessão pode sacrificar 1 PV permanente para ignorar dano mental/custo de PE ou 1 PE/PD permanente para reduzir dano físico à metade." }
-      ],
-      powers: GENERAL_POWERS,
-      trails: [
-        {
-          id: "durao",
-          name: "Durão",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            2: { name: "Durão", desc: "+4 PV (e +2 PV ao subir para o 3º estágio)." },
-            4: { name: "Pancada Forte", desc: "Ao atacar, gaste 1 PE/PD para +1d20 no ataque (se virar Combatente, reduz custo de Ataque Especial em -1 PE/PD)." }
-          }
-        },
-        {
-          id: "esperto",
-          name: "Esperto",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            2: { name: "Esperto", desc: "Torna-se treinado em uma perícia adicional à escolha." },
-            4: { name: "Entendido", desc: "Escolhe duas perícias treinadas (exceto Luta/Pontaria): gaste 1 PE/PD para somar +1d4 no teste." }
-          }
-        },
-        {
-          id: "esoterico",
-          name: "Esotérico",
-          source: "Sobrevivendo ao Horror",
-          powers: {
-            2: { name: "Esotérico", desc: "Ação padrão e 1 PE/PD sentem energias paranormais em alcance curto." },
-            4: { name: "Iniciado", desc: "Aprende e pode conjurar um ritual de 1º círculo à escolha." }
+          id: "lamina_paranormal", name: "Lâmina Paranormal",
+          abilities: {
+            10: { name: "Lâmina Maldita", desc: "Aprende Amaldiçoar Arma (se já conhece, +1 PE reduz para movimento). Pode usar Ocultismo para atacar com a arma amaldiçoada." },
+            40: { name: "Gladiador Paranormal", desc: "Ao acertar ataque corpo a corpo em inimigo, ganha 2 PE temporários (máx. por cena igual ao limite de PE)." },
+            65: { name: "Conjuração Marcial", desc: "1x/rodada, ao lançar ritual de ação padrão, gaste 2 PE para fazer um ataque corpo a corpo como ação livre." },
+            99: { name: "Lâmina do Medo", desc: "Você aprende o ritual Lâmina do Medo." }
           }
         }
       ]
     }
-  };
+  },
 
-  const WEAPONS = [
+  PARANORMAL_POWERS: [
+    { id: "aprender_ritual", name: "Aprender Ritual", element: "variavel", req: null, repeatable: true, desc: "Aprende 1 ritual de 1º círculo (2º em NEX 45%+, 3º em NEX 75%+). Conta no limite de rituais (máx. igual ao Intelecto). Conta como poder do elemento escolhido.", affinity: "Não possui efeito adicional de afinidade." },
+    { id: "resistir_elemento", name: "Resistir a Elemento", element: "variavel", req: null, repeatable: true, desc: "Escolha Conhecimento, Energia, Morte ou Sangue. Recebe resistência 10 contra esse elemento.", affinity: "Aumenta a resistência para 20." },
+    // Conhecimento
+    { id: "expansao_conhecimento", name: "Expansão de Conhecimento", element: "conhecimento", req: { element: "conhecimento", count: 1 }, desc: "Você aprende um poder de classe que não pertença à sua classe (cumprindo pré-requisitos).", affinity: "Você aprende um segundo poder de classe que não pertença à sua classe." },
+    { id: "percepcao_paranormal", name: "Percepção Paranormal", element: "conhecimento", req: null, desc: "Em investigação, ao procurar pistas, pode rolar novamente um dado com resultado menor que 10.", affinity: "Pode rolar novamente até dois dados com resultado menor que 10." },
+    { id: "precognicao", name: "Precognição", element: "conhecimento", req: { element: "conhecimento", count: 1 }, desc: "Você recebe +2 em Defesa e em testes de resistência.", affinity: "Você fica imune à condição desprevenido." },
+    { id: "sensitivo", name: "Sensitivo", element: "conhecimento", req: null, desc: "Você recebe +5 em testes de Diplomacia, Intimidação e Intuição.", affinity: "Quando faz teste oposto usando uma dessas perícias, o oponente sofre -1d20." },
+    { id: "visao_oculto", name: "Visão do Oculto", element: "conhecimento", req: null, desc: "Você recebe +5 em testes de Percepção e enxerga no escuro.", affinity: "Você ignora camuflagem." },
+    // Energia
+    { id: "afortunado", name: "Afortunado", element: "energia", req: null, desc: "1x/rolagem, pode rolar novamente um resultado 1 em qualquer dado que não seja d20.", affinity: "1x/teste, pode rolar novamente um resultado 1 em d20." },
+    { id: "campo_protetor", name: "Campo Protetor", element: "energia", req: { element: "energia", count: 1 }, desc: "Ao usar esquiva, gaste 1 PE para receber +5 em Defesa.", affinity: "Também recebe +5 em Reflexos e, se passar em Reflexos para reduzir à metade, não sofre dano." },
+    { id: "causalidade_fortuita", name: "Causalidade Fortuita", element: "energia", req: null, desc: "Em investigação, a DT para procurar pistas diminui em -5 até encontrar uma pista.", affinity: "A DT para procurar pistas sempre diminui em -5 para você." },
+    { id: "golpe_sorte", name: "Golpe de Sorte", element: "energia", req: { element: "energia", count: 1 }, desc: "Seus ataques recebem +1 na margem de ameaça.", affinity: "Seus ataques recebem +1 no multiplicador de crítico." },
+    { id: "manipular_entropia", name: "Manipular Entropia", element: "energia", req: { element: "energia", count: 1 }, desc: "Quando outro ser em alcance curto faz teste de perícia, gaste 2 PE para fazê-lo rolar novamente um dos dados.", affinity: "O alvo rola novamente todos os dados que você escolher." },
+    // Morte
+    { id: "encarar_morte", name: "Encarar a Morte", element: "morte", req: null, desc: "Durante cenas de ação, seu limite de gasto de PE aumenta em +1.", affinity: "Durante cenas de ação, seu limite de gasto de PE aumenta em +2 (total +3)." },
+    { id: "escapar_morte", name: "Escapar da Morte", element: "morte", req: { element: "morte", count: 1 }, desc: "1x/cena, quando receber dano que o deixaria com 0 PV (exceto dano massivo), fica com 1 PV.", affinity: "Evita completamente o dano (em dano massivo, fica com 1 PV)." },
+    { id: "potencial_aprimorado", name: "Potencial Aprimorado", element: "morte", req: null, desc: "Você recebe +1 ponto de esforço por NEX (atualiza ao subir de NEX).", affinity: "Você recebe +1 PE adicional por NEX (total +2 PE por NEX)." },
+    { id: "potencial_reaproveitado", name: "Potencial Reaproveitado", element: "morte", req: null, desc: "1x/rodada, quando passa num teste de resistência, ganha 2 PE temporários.", affinity: "Você ganha 3 PE temporários, em vez de 2." },
+    { id: "surto_temporal", name: "Surto Temporal", element: "morte", req: { element: "morte", count: 2 }, desc: "1x/cena, durante seu turno, gaste 3 PE para realizar uma ação padrão adicional.", affinity: "Pode usar este poder uma vez por turno." },
+    // Sangue
+    { id: "anatomia_insana", name: "Anatomia Insana", element: "sangue", req: { element: "sangue", count: 2 }, desc: "Você tem 50% de chance (par em 1d4) de ignorar dano adicional de acerto crítico ou ataque furtivo.", affinity: "Você é imune aos efeitos de acertos críticos e ataques furtivos." },
+    { id: "arma_sangue", name: "Arma de Sangue", element: "sangue", req: null, desc: "Movimento e 2 PE: cria arma leve corpo a corpo (1d6 Sangue). Ao usar agredir, gaste 1 PE para ataque adicional com ela.", affinity: "Torna-se permanente e causa 1d10 pontos de dano de Sangue." },
+    { id: "sangue_ferro", name: "Sangue de Ferro", element: "sangue", req: null, desc: "Você recebe +2 pontos de vida por NEX (atualiza ao subir de NEX).", affinity: "Você recebe +5 em Fortitude e se torna imune a venenos e doenças." },
+    { id: "sangue_fervente", name: "Sangue Fervente", element: "sangue", req: { element: "sangue", count: 2 }, desc: "Enquanto estiver machucado, recebe +1 em Agilidade ou Força.", affinity: "O bônus aumenta para +2 em Agilidade ou Força." },
+    { id: "sangue_vivo", name: "Sangue Vivo", element: "sangue", req: { element: "sangue", count: 1 }, desc: "Na 1ª vez que ficar machucado na cena, recebe cura acelerada 2 (até metade dos PV).", affinity: "A cura acelerada aumenta para 5." }
+  ],
+
+  RITUAIS: [
+    // 1º CÍRCULO
+    { id: "amaldiçoar_arma", name: "Amaldiçoar Arma", circle: 1, element: "variavel", exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo ou pacote de munição", duration: "Cena", res: "Nenhuma", desc: "Imbui a arma ou munição com o elemento escolhido ao aprender, causando +1d6 de dano do elemento.", discente: "+2 PE: +2d6 de dano. Requer 2º círculo.", verdadeiro: "+5 PE: +4d6 de dano. Requer 3º círculo e afinidade." },
+    { id: "compreensao_paranormal", name: "Compreensão Paranormal", circle: 1, element: "conhecimento", exec: "Padrão", range: "Toque", target: "1 ser ou objeto", duration: "Cena", res: "Vontade anula (veja texto)", desc: "Entende qualquer linguagem humana escrita ou falada, ou sentimentos básicos de animais.", discente: "+2 PE: alcance curto, alvos escolhidos. Requer 2º círculo.", verdadeiro: "+5 PE: pessoal, fala, entende e escreve qualquer idioma humano. Requer 3º círculo." },
+    { id: "enfeiticar", name: "Enfeitiçar", circle: 1, element: "conhecimento", exec: "Padrão", range: "Curto", target: "1 pessoa", duration: "Cena", res: "Vontade anula", desc: "Torna o alvo prestativo (+10 em Diplomacia). Alvo hostil ganha +5 na resistência.", discente: "+2 PE: sugere uma ação aceitável e o alvo obedece. Requer 2º círculo.", verdadeiro: "+5 PE: afeta todos os alvos no alcance. Requer 3º círculo." },
+    { id: "ouvir_sussurros", name: "Ouvir os Sussurros", circle: 1, element: "conhecimento", exec: "Completa", range: "Pessoal", target: "Você", duration: "Instantânea", res: "Nenhuma", desc: "Faz uma pergunta de 'sim' ou 'não' sobre evento na mesma cena. 2-6 em 1d6 responde com verdade.", discente: "+2 PE: execução 1 min, pergunta até 1 dia no futuro. Requer 2º círculo.", verdadeiro: "+5 PE: execução 10 min, 1 pergunta/rodada por 5 rodadas. Requer 3º círculo." },
+    { id: "perturbacao", name: "Perturbação", circle: 1, element: "conhecimento", exec: "Padrão", range: "Curto", target: "1 pessoa", duration: "1 rodada", res: "Vontade anula", desc: "Dá uma ordem imediata (Fuja, Largue, Pare, Sente-se ou Venha).", discente: "+2 PE: alvo '1 ser', adiciona comando 'Sofra' (3d8 Conhecimento + abalado).", verdadeiro: "+5 PE: até 5 seres ou comando 'Ataque'. Requer 3º círculo e afinidade." },
+    { id: "tecer_ilusao", name: "Tecer Ilusão", circle: 1, element: "conhecimento", exec: "Padrão", range: "Médio", target: "Ilusão até 4 cubos de 1,5m", duration: "Cena", res: "Vontade desacredita", desc: "Cria ilusão visual ou sonora simples.", discente: "+2 PE: até 8 cubos, sustentada, combina imagem, som, odor e textura. Requer 2º círculo.", verdadeiro: "+5 PE: ilusão de perigo mortal (6d6 Conhecimento/turno). Requer 3º círculo." },
+    { id: "terceiro_olho", name: "Terceiro Olho", circle: 1, element: "conhecimento", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Enxerga auras paranormais em alcance longo e identifica poder aproximado. Movimento analisa ser em alcance médio.", discente: "+2 PE: muda duração para 1 dia.", verdadeiro: "+5 PE: enxerga objetos e seres invisíveis." },
+
+    { id: "amaldicoar_tecnologia", name: "Amaldiçoar Tecnologia", circle: 1, element: "energia", exec: "Padrão", range: "Toque", target: "1 acessório ou arma de fogo", duration: "Cena", res: "Nenhuma", desc: "O item recebe uma modificação à sua escolha.", discente: "+2 PE: duas modificações. Requer 2º círculo.", verdadeiro: "+5 PE: três modificações. Requer 3º círculo e afinidade." },
+    { id: "coincidencia_forcada", name: "Coincidência Forçada", circle: 1, element: "energia", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", res: "Nenhuma", desc: "O alvo recebe +2 em testes de perícias.", discente: "+2 PE: aliados à escolha. Requer 2º círculo.", verdadeiro: "+5 PE: aliados à escolha e bônus +5. Requer 3º círculo e afinidade." },
+    { id: "eletrocussao", name: "Eletrocussão", circle: 1, element: "energia", exec: "Padrão", range: "Curto", target: "1 ser ou objeto", duration: "Instantânea", res: "Fortitude parcial", desc: "Causa 3d6 de dano de eletricidade e deixa vulnerável por 1 rodada (dobro contra eletrônicos).", discente: "+2 PE: linha de 30m, 6d6 de Energia. Requer 2º círculo.", verdadeiro: "+5 PE: alvos escolhidos, 8d6 de Energia cada. Requer 3º círculo." },
+    { id: "embaralhar", name: "Embaralhar", circle: 1, element: "energia", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Cria 3 cópias ilusórias (+6 Defesa; perde -2 cada vez que um ataque erra).", discente: "+2 PE: 5 cópias (+10 Defesa). Requer 2º círculo.", verdadeiro: "+5 PE: 8 cópias (+16 Defesa) e clarão ofuscante. Requer 3º círculo." },
+    { id: "luz", name: "Luz", circle: 1, element: "energia", exec: "Padrão", range: "Curto", target: "1 objeto", duration: "Cena", res: "Vontade anula", desc: "Objeto emite luz brilhante em 9m de raio.", discente: "+2 PE: 4 esferas flutuantes que revelam silhuetas. Requer 2º círculo.", verdadeiro: "+5 PE: luz cálida (+1d20 Vontade aliados, ofusca inimigos). Requer 3º círculo." },
+    { id: "polarizacao_caotica", name: "Polarização Caótica", circle: 1, element: "energia", exec: "Padrão", range: "Curto", target: "Você", duration: "Sustentada", res: "Vontade anula", desc: "Atrai objeto metálico (espaço 2) ou repele objetos (RD 5 a balístico, corte, impacto e perfuração).", discente: "+2 PE: instantânea, arremessa até 10 objetos/espaços (até 1d6/espaço).", verdadeiro: "+5 PE: levita e move ser ou objeto de espaço 10 por 9m." },
+
+    { id: "cicatrizacao", name: "Cicatrização", circle: 1, element: "morte", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Nenhuma", desc: "O alvo recupera 3d8+3 PV, mas envelhece 1 ano automaticamente.", discente: "+2 PE: cura 5d8+5 PV. Requer 2º círculo.", verdadeiro: "+9 PE: alcance curto, seres escolhidos, cura 7d8+7 PV. Requer 4º círculo e afinidade." },
+    { id: "consumir_manancial", name: "Consumir Manancial", circle: 1, element: "morte", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Instantânea", res: "Nenhuma", desc: "Recebe 3d6 pontos de vida temporários até o final da cena.", discente: "+2 PE: 6d6 PV temporários. Requer 2º círculo.", verdadeiro: "+5 PE: esfera de 6m, 3d6 de Morte nos seres e ganha PV temp igual ao dano total. Requer 3º círculo e afinidade." },
+    { id: "decadencia", name: "Decadência", circle: 1, element: "morte", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Fortitude reduz à metade", desc: "Causa 2d8+2 pontos de dano de Morte.", discente: "+2 PE: sem resistência, 3d8+3 somado a um ataque corpo a corpo.", verdadeiro: "+5 PE: explosão de 6m ao redor de você, 8d8+8 de Morte. Requer 3º círculo." },
+    { id: "definhar", name: "Definhar", circle: 1, element: "morte", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", res: "Fortitude parcial", desc: "Alvo fica fatigado (se passar, fica vulnerável).", discente: "+2 PE: alvo fica exausto (passar: fatigado). Requer 2º círculo.", verdadeiro: "+5 PE: como discente, até 5 seres. Requer 3º círculo e afinidade." },
+    { id: "espirais_perdicao", name: "Espirais da Perdição", circle: 1, element: "morte", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", res: "Nenhuma", desc: "O alvo sofre -1d20 em testes de ataque.", discente: "+2 PE: penalidade de -2d20. Requer 2º círculo.", verdadeiro: "+8 PE: -2d20 em seres escolhidos. Requer 3º círculo." },
+    { id: "nuvem_cinzas", name: "Nuvem de Cinzas", circle: 1, element: "morte", exec: "Padrão", range: "Curto", target: "Nuvem 6m raio", duration: "Cena", res: "Nenhuma", desc: "Camuflagem leve até 1,5m e total a partir de 3m.", discente: "+2 PE: aliados escolhidos enxergam através da nuvem. Requer 2º círculo.", verdadeiro: "+5 PE: deslocamento reduzido a 3m e -2 nos ataques dentro da nuvem. Requer 3º círculo." },
+
+    { id: "arma_atroz", name: "Arma Atroz", circle: 1, element: "sangue", exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo", duration: "Sustentada", res: "Nenhuma", desc: "Arma recebe +2 em testes de ataque e +1 na margem de ameaça.", discente: "+2 PE: +5 em ataque. Requer 2º círculo.", verdadeiro: "+5 PE: +5 ataque, +2 margem de ameaça e +2 multiplicador crítico. Requer 3º círculo e afinidade." },
+    { id: "armadura_sangue", name: "Armadura de Sangue", circle: 1, element: "sangue", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Carapaça fornece +5 em Defesa (não acumula com equipamento).", discente: "+5 PE: +10 Defesa e RD 5 balístico, corte, impacto, perfuração. Requer 3º círculo.", verdadeiro: "+9 PE: +15 Defesa e RD 10. Requer 4º círculo e afinidade." },
+    { id: "corpo_adaptado", name: "Corpo Adaptado", circle: 1, element: "sangue", exec: "Padrão", range: "Toque", target: "1 pessoa ou animal", duration: "Cena", res: "Nenhuma", desc: "Imune a calor/frio extremos, respira na água e não sufoca em fumaça.", discente: "+2 PE: duração 1 dia.", verdadeiro: "+5 PE: alcance curto, pessoas/animais escolhidos." },
+    { id: "distorcer_aparencia", name: "Distorcer Aparência", circle: 1, element: "sangue", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Vontade desacredita", desc: "Muda aparência completamente (+10 em Enganação para disfarce).", discente: "+2 PE: alcance curto, alvo 1 ser.", verdadeiro: "+5 PE: seres escolhidos. Requer 3º círculo." },
+    { id: "fortalecimento_sensorial", name: "Fortalecimento Sensorial", circle: 1, element: "sangue", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Recebe +1d20 em Investigação, Luta, Percepção e Pontaria.", discente: "+2 PE: inimigos sofrem -1d20 ao atacar você. Requer 2º círculo.", verdadeiro: "+5 PE: imune a surpreendido/desprevenido e +10 Defesa e Reflexos. Requer 4º círculo e afinidade." },
+    { id: "odio_incontrolavel", name: "Ódio Incontrolável", circle: 1, element: "sangue", exec: "Padrão", range: "Toque", target: "1 pessoa", duration: "Cena", res: "Nenhuma", desc: "+2 ataque e dano corpo a corpo, RD 5 físico; não pode conjurar nem usar Furtividade, deve atacar.", discente: "+2 PE: pode fazer ataque corpo a corpo adicional ao agredir.", verdadeiro: "+5 PE: +5 ataque/dano e metade do dano físico. Requer 3º círculo e afinidade." },
+
+    { id: "cineraria", name: "Cinerária", circle: 1, element: "medo", exec: "Padrão", range: "Curto", target: "Nuvem 6m raio", duration: "Cena", res: "Nenhuma", desc: "Rituais conjurados dentro da névoa têm DT aumentada em +5.", discente: "+2 PE: rituais na névoa custam -2 PE.", verdadeiro: "+5 PE: rituais na névoa causam dano maximizado." },
+
+    // 2º CÍRCULO
+    { id: "aprimorar_mente", name: "Aprimorar Mente", circle: 2, element: "conhecimento", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Cena", res: "Nenhuma", desc: "Alvo recebe +1 em Intelecto ou Presença (afeta PE, perícias e graus).", discente: "+3 PE: bônus +2. Requer 3º círculo.", verdadeiro: "+7 PE: bônus +3. Requer 4º círculo e afinidade." },
+    { id: "deteccao_ameacas", name: "Detecção de Ameaças", circle: 2, element: "conhecimento", exec: "Padrão", range: "Pessoal", target: "Esfera 18m raio", duration: "Cena", res: "Nenhuma", desc: "Sensação de perigo quando ser hostil ou armadilha entra na área (Percepção DT 20 revela direção/distância).", discente: "+3 PE: não fica desprevenido e +5 contra armadilhas. Requer 3º círculo.", verdadeiro: "+5 PE: duração 1 dia. Requer 4º círculo." },
+    { id: "esconder_olhos", name: "Esconder dos Olhos", circle: 2, element: "conhecimento", exec: "Livre", range: "Pessoal", target: "Você", duration: "1 rodada", res: "Nenhuma", desc: "Invisível (camuflagem total e +15 Furtividade). Termina se atacar.", discente: "+3 PE: sustentada, esfera de 3m inclui aliados. Requer 3º círculo.", verdadeiro: "+7 PE: padrão, toque, sustentada, não dissipa ao atacar. Requer 4º círculo e afinidade." },
+    { id: "invadir_mente", name: "Invadir Mente", circle: 2, element: "conhecimento", exec: "Padrão", range: "Médio/Toque", target: "1 ser ou 2 pessoas", duration: "Instantânea / 1 dia", res: "Vontade parcial / Nenhuma", desc: "Rajada Mental (6d6 Conhecimento + atordoado 1 rodada) OU Ligação Telepática à distância.", discente: "+3 PE: 10d6 ou ver/ouvir pelos sentidos. Requer 3º círculo.", verdadeiro: "+7 PE: 10d6 em seres escolhidos ou elo até 5 pessoas. Requer 4º círculo." },
+    { id: "localizacao", name: "Localização", circle: 2, element: "conhecimento", exec: "Padrão", range: "Pessoal", target: "Círculo 90m raio", duration: "Cena", res: "Nenhuma", desc: "Indica direção e distância de uma pessoa ou objeto.", discente: "+3 PE: toque, 1h, descobre caminho mais direto.", verdadeiro: "+7 PE: área 1km de raio. Requer 4º círculo." },
+
+    { id: "chamas_caos", name: "Chamas do Caos", circle: 2, element: "energia", exec: "Padrão", range: "Curto", target: "Veja texto", duration: "Cena", res: "Veja texto", desc: "Chamejar (+1d6 fogo na arma), Esquentar (1d6/rodada), Extinguir ou Modelar (3d6 fogo).", discente: "+3 PE: sustentada, projeta labareda 4d6 Energia/rodada.", verdadeiro: "+7 PE: como discente, 8d6 Energia. Requer 3º círculo." },
+    { id: "contencao_fantasmagorica", name: "Contenção Fantasmagórica", circle: 2, element: "energia", exec: "Padrão", range: "Médio", target: "1 ser", duration: "Cena", res: "Reflexos anula", desc: "3 laços de Energia agarram o alvo (Defesa 10, 10 PV, RD 5 cada).", discente: "+3 PE: 6 laços, pode dividir alvos. Requer 3º círculo.", verdadeiro: "+5 PE: cada laço destruído causa 2d6+2 Energia. Requer 3º círculo e afinidade." },
+    { id: "dissonancia_acustica", name: "Dissonância Acústica", circle: 2, element: "energia", exec: "Padrão", range: "Médio", target: "Esfera 6m raio", duration: "Sustentada", res: "Nenhuma", desc: "Todos na área ficam surdos e impedidos de conjurar rituais.", discente: "+1 PE: alvo 1 objeto emana silêncio em 3m.", verdadeiro: "+3 PE: duração cena, som não sai da área mas conjura dentro. Requer 3º círculo." },
+    { id: "sopro_caos", name: "Sopro do Caos", circle: 2, element: "energia", exec: "Padrão", range: "Médio", target: "Varia", duration: "Sustentada", res: "Veja texto", desc: "Ascender (levita alvo Médio), Sopro (empurra em cone 4,5m) ou Vento forte.", discente: "+3 PE: afeta alvos Grandes.", verdadeiro: "+9 PE: afeta alvos Enormes." },
+    { id: "tela_ruido", name: "Tela de Ruído", circle: 2, element: "energia", exec: "Padrão / Reação", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Recebe 30 PV temporários contra dano físico OU reação para RD 15 contra um dano.", discente: "+3 PE: 60 PV temporários / RD 30.", verdadeiro: "+7 PE: cria esfera imóvel que aprisiona 1 ser/objeto. Requer 4º círculo." },
+
+    { id: "desacelerar_impacto", name: "Desacelerar Impacto", circle: 2, element: "morte", exec: "Reação", range: "Curto", target: "1 ser ou 10 espaços", duration: "Até solo/cena", res: "Nenhuma", desc: "Anula dano de queda ou reduz dano de projétil à metade.", verdadeiro: "+3 PE: até 100 espaços." },
+    { id: "eco_espiral", name: "Eco Espiral", circle: 2, element: "morte", exec: "Padrão", range: "Curto", target: "1 ser", duration: "2 rodadas", res: "Fortitude metade", desc: "Concentra no 2º turno e descarrega no 3º causando dano de Morte igual ao dano sofrido pelo alvo na rodada de concentração.", discente: "+3 PE: até 5 seres.", verdadeiro: "+7 PE: concentra 2 rodadas e soma ambas. Requer 4º círculo e afinidade." },
+    { id: "miasma_entropico", name: "Miasma Entrópico", circle: 2, element: "morte", exec: "Padrão", range: "Médio", target: "Nuvem 6m raio", duration: "Instantânea", res: "Fortitude parcial", desc: "Causa 4d8 de dano químico e deixa enjoado por 1 rodada.", discente: "+3 PE: muda o dano para 6d8 de Morte.", verdadeiro: "+7 PE: como discente, dura 3 rodadas. Requer 3º círculo." },
+    { id: "paradoxo", name: "Paradoxo", circle: 2, element: "morte", exec: "Padrão", range: "Médio", target: "Esfera 6m raio", duration: "Instantânea", res: "Fortitude metade", desc: "Implosão temporal causa 6d6 pontos de dano de Morte na área.", discente: "+3 PE: esfera móvel de 1,5m por cena (4d6 Morte/rodada).", verdadeiro: "+7 PE: 13d6 de Morte; reduzidos a 0 PV viram cinzas se falharem. Requer 4º círculo." },
+    { id: "velocidade_mortal", name: "Velocidade Mortal", circle: 2, element: "morte", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Sustentada", res: "Nenhuma", desc: "O alvo pode realizar uma ação de movimento adicional por turno.", discente: "+3 PE: recebe uma ação padrão adicional por turno.", verdadeiro: "+7 PE: alvos escolhidos. Requer 4º círculo e afinidade." },
+
+    { id: "aprimorar_fisico", name: "Aprimorar Físico", circle: 2, element: "sangue", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Cena", res: "Nenhuma", desc: "Alvo recebe +1 em Agilidade ou Força.", discente: "+3 PE: bônus +2. Requer 3º círculo.", verdadeiro: "+7 PE: bônus +3. Requer 4º círculo e afinidade." },
+    { id: "descarnar", name: "Descarnar", circle: 2, element: "sangue", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Fortitude parcial", desc: "Causa 6d8 (metade corte, metade Sangue) e hemorragia (2d8/turno).", discente: "+3 PE: 10d8 direto e 4d8 hemorragia. Requer 3º círculo.", verdadeiro: "+7 PE: pessoal, sustentada, +4d8 Sangue + hemorragia em ataques corpo a corpo. Requer 3º círculo e afinidade." },
+    { id: "flagelo_sangue", name: "Flagelo de Sangue", circle: 2, element: "sangue", exec: "Padrão", range: "Toque", target: "1 pessoa", duration: "Cena", res: "Fortitude parcial", desc: "Marca ordem; desobedecer causa 10d6 de Sangue e enjoado.", discente: "+3 PE: alvo '1 ser (exceto Sangue)'. Requer 3º círculo.", verdadeiro: "+7 PE: como discente, duração 1 dia. Requer 4º círculo e afinidade." },
+    { id: "hemofagia", name: "Hemofagia", circle: 2, element: "sangue", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Fortitude metade", desc: "Causa 6d6 de Sangue e recupera PV igual à metade do dano causado.", discente: "+3 PE: sem resistência, somado a ataque corpo a corpo.", verdadeiro: "+7 PE: cena, ação padrão para tocar e causar 4d6 curando metade. Requer 4º círculo." },
+    { id: "transfusao_vital", name: "Transfusão Vital", circle: 2, element: "sangue", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Nenhuma", desc: "Transfere até 30 dos seus PV para curar outro ser.", discente: "+3 PE: até 50 PV. Requer 3º círculo.", verdadeiro: "+7 PE: até 100 PV. Requer 4º círculo." },
+
+    { id: "protecao_rituais", name: "Proteção contra Rituais", circle: 2, element: "medo", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Cena", res: "Nenhuma", desc: "Resistência a dano paranormal 5 e +5 em resistências contra rituais e habilidades paranormais.", discente: "+3 PE: até 5 seres. Requer 3º círculo.", verdadeiro: "+6 PE: até 5 seres, RD 10 e +10. Requer 4º círculo." },
+    { id: "rejeitar_nevoa", name: "Rejeitar Névoa", circle: 2, element: "medo", exec: "Padrão", range: "Curto", target: "Nuvem 6m raio", duration: "Cena", res: "Nenhuma", desc: "Rituais na área custam +2 PE/círculo e execução aumenta em um passo.", discente: "+2 PE: DT de rituais na área diminui em -5.", verdadeiro: "+5 PE: dano de rituais na névoa é sempre mínimo." },
+
+    // 3º CÍRCULO
+    { id: "alterar_memoria", name: "Alterar Memória", circle: 3, element: "conhecimento", exec: "Padrão", range: "Toque", target: "1 pessoa", duration: "Instantânea", res: "Vontade anula", desc: "Altera ou apaga memórias de até 1 hora atrás (recupera em 1d4 dias).", verdadeiro: "+4 PE: memórias de até 24 horas atrás. Requer 4º círculo." },
+    { id: "contato_paranormal", name: "Contato Paranormal", circle: 3, element: "conhecimento", exec: "Completa", range: "Pessoal", target: "Você", duration: "1 dia", res: "Nenhuma", desc: "Recebe 6d6 para somar em perícias; rolar 6 faz perder 2 SAN.", discente: "+4 PE: dados d8 (8 toma 3 SAN). Requer 4º círculo.", verdadeiro: "+9 PE: dados d12 (12 toma 5 SAN). Requer 4º círculo e afinidade." },
+    { id: "mergulho_mental", name: "Mergulho Mental", circle: 3, element: "conhecimento", exec: "Padrão", range: "Toque", target: "1 pessoa", duration: "Sustentada", res: "Vontade parcial", desc: "Alvo deve responder perguntas de sim/não sem mentir.", verdadeiro: "+4 PE: execução 1 dia, ilimitado com cuba de ouro e máscara. Requer 4º círculo." },
+    { id: "videncia", name: "Vidência", circle: 3, element: "conhecimento", exec: "Completa", range: "Ilimitado", target: "1 ser", duration: "5 rodadas", res: "Vontade anula", desc: "Vê e ouve um ser à distância através de superfície reflexiva." },
+
+    { id: "convocacao_instantanea", name: "Convocação Instantânea", circle: 3, element: "energia", exec: "Padrão", range: "Ilimitado", target: "1 objeto até 2 espaços", duration: "Instantânea", res: "Vontade anula", desc: "Invoca um objeto preparado de qualquer lugar para sua mão.", discente: "+4 PE: objeto de até 10 espaços.", verdadeiro: "+9 PE: recipiente de 10 espaços guardado no Outro Lado (-1 PE perm)." },
+    { id: "salto_fantasma", name: "Salto Fantasma", circle: 3, element: "energia", exec: "Padrão", range: "Médio", target: "Você", duration: "Instantânea", res: "Nenhuma", desc: "Teletransporta você para um ponto em alcance médio que já tenha observado.", discente: "+2 PE: reação, salta 1,5m ganhando +10 Defesa e Reflexos.", verdadeiro: "+4 PE: alcance longo, você + 2 seres voluntários." },
+    { id: "transfigurar_agua", name: "Transfigurar Água", circle: 3, element: "energia", exec: "Padrão", range: "Longo", target: "Esfera 30m raio", duration: "Cena", res: "Veja texto", desc: "Congelar, Derreter, Enchente, Evaporar (5d8 Energia) ou Partir.", verdadeiro: "+5 PE: Enchente +12m e Evaporar 10d8." },
+    { id: "transfigurar_terra", name: "Transfigurar Terra", circle: 3, element: "energia", exec: "Padrão", range: "Longo", target: "9 cubos de 1,5m", duration: "Instantânea", res: "Veja texto", desc: "Amolecer (10d6 impacto), Modelar ou Solidificar.", discente: "+3 PE: 15 cubos.", verdadeiro: "+7 PE: afeta minerais e metais. Requer 4º círculo." },
+
+    { id: "ancora_temporal", name: "Âncora Temporal", circle: 3, element: "morte", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", res: "Vontade parcial", desc: "Alvo falha em Vontade no início do turno e não pode se deslocar.", verdadeiro: "+4 PE: seres à sua escolha. Requer 4º círculo." },
+    { id: "poeira_podridao", name: "Poeira da Podridão", circle: 3, element: "morte", exec: "Padrão", range: "Médio", target: "Nuvem 6m raio", duration: "Sustentada", res: "Fortitude metade", desc: "4d8 de Morte por turno e impede recuperação de PV se falhar.", verdadeiro: "+4 PE: dano 4d8+16." },
+    { id: "tentaculos_lodo", name: "Tentáculos de Lodo", circle: 3, element: "morte", exec: "Padrão", range: "Médio", target: "Círculo 6m raio", duration: "Cena", res: "Nenhuma", desc: "Agarra com Ocultismo e esmaga causando 4d6 (impacto/Morte) por turno.", verdadeiro: "+5 PE: raio 9m e dano 6d6." },
+    { id: "zerar_entropia", name: "Zerar Entropia", circle: 3, element: "morte", exec: "Padrão", range: "Curto", target: "1 pessoa", duration: "Cena", res: "Vontade parcial", desc: "Alvo fica paralisado (passar: lento).", discente: "+4 PE: alvo '1 ser'. Requer 4º círculo.", verdadeiro: "+11 PE: seres escolhidos. Requer 4º círculo e afinidade." },
+
+    { id: "ferver_sangue", name: "Ferver Sangue", circle: 3, element: "sangue", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Sustentada", res: "Fortitude parcial", desc: "4d8 de Sangue e fica fraco no início de cada turno se falhar.", verdadeiro: "+4 PE: seres escolhidos. Requer 4º círculo e afinidade." },
+    { id: "forma_monstruosa", name: "Forma Monstruosa", circle: 3, element: "sangue", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Tamanho Grande, +5 ataque/dano corpo a corpo, 30 PV temp; fúria selvagem.", discente: "+3 PE: imune a atordoamento, fadiga, sangramento, sono, veneno.", verdadeiro: "+9 PE: +10 ataque/dano e 50 PV temp. Requer 4º círculo e afinidade." },
+    { id: "purgatorio", name: "Purgatório", circle: 3, element: "sangue", exec: "Padrão", range: "Curto", target: "Área 6m raio", duration: "Sustentada", res: "Fortitude parcial", desc: "Inimigos na área ficam vulneráveis a dano físico; sair causa 6d6 Sangue e impede movimento." },
+    { id: "vomitar_pestes", name: "Vomitar Pestes", circle: 3, element: "sangue", exec: "Padrão", range: "Médio", target: "Enxame Grande (3m)", duration: "Sustentada", res: "Reflexos metade", desc: "Enxame causa 5d12 pontos de dano de Sangue no fim do seu turno.", discente: "+2 PE: quem falhar fica agarrado.", verdadeiro: "+5 PE: enxame Enorme com voo 18m." },
+
+    { id: "dissipar_ritual", name: "Dissipar Ritual", circle: 3, element: "medo", exec: "Padrão", range: "Médio", target: "1 ser/objeto ou 3m", duration: "Instantânea", res: "Nenhuma", desc: "Teste de Ocultismo anula rituais ativos com DT <= resultado ou suprime item amaldiçoado por 1 dia." },
+
+    // 4º CÍRCULO
+    { id: "controle_mental", name: "Controle Mental", circle: 4, element: "conhecimento", exec: "Padrão", range: "Médio", target: "1 pessoa ou animal", duration: "Sustentada", res: "Vontade parcial", desc: "Domina a mente do alvo para obedecer comandos.", discente: "+5 PE: até 5 pessoas/animais.", verdadeiro: "+10 PE: até 10 pessoas/animais. Requer afinidade." },
+    { id: "inexistir", name: "Inexistir", circle: 4, element: "conhecimento", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Vontade parcial", desc: "Causa 10d12+10 de Conhecimento (passar: 2d12 + debilitado). Se reduzir a 0 PV, apaga da existência.", discente: "+5 PE: 15d12+15 / 3d12.", verdadeiro: "+10 PE: 20d12+20 / 4d12. Requer afinidade." },
+    { id: "possessao", name: "Possessão", circle: 4, element: "conhecimento", exec: "Padrão", range: "Longo", target: "1 pessoa viva ou morta", duration: "1 dia", res: "Vontade anula", desc: "Transfere sua consciência para o corpo do alvo, usando atributos físicos dele." },
+
+    { id: "alterar_destino", name: "Alterar Destino", circle: 4, element: "energia", exec: "Reação", range: "Pessoal", target: "Você", duration: "Instantânea", res: "Nenhuma", desc: "Recebe +15 em um teste de resistência ou na Defesa contra um ataque.", verdadeiro: "+5 PE: alcance curto, alvo 1 aliado." },
+    { id: "deflagracao_energia", name: "Deflagração de Energia", circle: 4, element: "energia", exec: "Completa", range: "Pessoal", target: "Explosão 15m raio", duration: "Instantânea", res: "Fortitude parcial", desc: "3d10 x 10 de Energia na área e quebra itens tecnológicos.", verdadeiro: "+5 PE: afeta apenas alvos à sua escolha." },
+    { id: "teletransporte", name: "Teletransporte", circle: 4, element: "energia", exec: "Padrão", range: "Toque", target: "Até 5 seres voluntários", duration: "Instantânea", res: "Nenhuma", desc: "Teletransporta até 1.000km (teste de Ocultismo DT 25/30/35).", verdadeiro: "+5 PE: qualquer local na Terra." },
+
+    { id: "convocar_algoz", name: "Convocar o Algoz", circle: 4, element: "morte", exec: "Padrão", range: "1,5m", target: "1 pessoa", duration: "Sustentada", res: "Vontade/Fortitude parcial", desc: "Algoz implacável persegue a vítima e pode deixá-la com 0 PV ou 6d6 Morte." },
+    { id: "distorcao_temporal", name: "Distorção Temporal", circle: 4, element: "morte", exec: "Padrão", range: "Pessoal", target: "Você", duration: "3 rodadas", res: "Nenhuma", desc: "Cria bolsão temporal de 3 rodadas onde pode agir sem interagir com seres/objetos externos." },
+    { id: "fim_inevitavel", name: "Fim Inevitável", circle: 4, element: "morte", exec: "Completa", range: "Extremo", target: "Buraco negro 1,5m", duration: "4 rodadas", res: "Fortitude parcial", desc: "Puxa tudo em 90m e causa 100 de Morte por rodada a quem tocar o vácuo.", discente: "+5 PE: 5 rodadas, não afeta você. Requer afinidade.", verdadeiro: "+10 PE: 6 rodadas, não afeta escolhidos. Requer afinidade." },
+
+    { id: "capturar_coracao", name: "Capturar o Coração", circle: 4, element: "sangue", exec: "Padrão", range: "Curto", target: "1 pessoa", duration: "Cena", res: "Vontade parcial", desc: "Desperta paixão obsessiva; alvo age para ajudá-lo." },
+    { id: "involucro_carne", name: "Invólucro de Carne", circle: 4, element: "sangue", exec: "Padrão", range: "Curto", target: "1 clone seu", duration: "Cena", res: "Nenhuma", desc: "Cria cópia física sua com equipamento mundano que obedece ordens simples." },
+    { id: "vinculo_sangue", name: "Vínculo de Sangue", circle: 4, element: "sangue", exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", res: "Fortitude anula", desc: "Divide todo dano sofrido por você com o alvo (ou efeito inverso)." },
+
+    { id: "canalizar_medo", name: "Canalizar o Medo", circle: 4, element: "medo", exec: "Padrão", range: "Toque", target: "1 pessoa", duration: "Até descarregar", res: "Nenhuma", desc: "Transfere 1 ritual de até 3º círculo para outro conjurar 1x sem custo base (requer Trilha Conduíte 99%)." },
+    { id: "conhecendo_medo", name: "Conhecendo o Medo", circle: 4, element: "medo", exec: "Padrão", range: "Toque", target: "1 pessoa", duration: "Instantânea", res: "Vontade parcial", desc: "Reduz SAN a 0 (enlouquecendo) ou 10d6 mental + apavorado (requer Trilha Graduado 99%)." },
+    { id: "lamina_medo", name: "Lâmina do Medo", circle: 4, element: "medo", exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", res: "Fortitude parcial", desc: "Reduz a 0 PV (morrendo) ou 10d8 de Medo ignorando RD (requer Trilha Lâmina Paranormal 99%)." },
+    { id: "medo_tangivel", name: "Medo Tangível", circle: 4, element: "medo", exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", res: "Nenhuma", desc: "Imune a condições, doenças, venenos, críticos/furtivos e dano físico não reduz abaixo de 1 PV (requer Trilha Flagelador 99%)." },
+    { id: "presenca_medo", name: "Presença do Medo", circle: 4, element: "medo", exec: "Padrão", range: "Pessoal", target: "Emanação 9m raio", duration: "Sustentada", res: "Vontade metade", desc: "5d8 mental + 5d8 Medo e atordoado por 1 rodada (requer Trilha Intuitivo 99%)." }
+  ],
+
+  ITEMS_CATALOG: [
     // Armas Simples
-    { name: "Coronhada", category: 0, prof: "Simples", type: "Corpo a corpo", grip: "Leve", damage: "1d4 / 1d6", crit: "x2", range: "—", dmgType: "Impacto", spaces: 0, desc: "Corpo a corpo improvisado com coronha de arma de fogo." },
-    { name: "Faca", category: 0, prof: "Simples", type: "Corpo a corpo / Arremesso", grip: "Leve", damage: "1d4", crit: "19", range: "Curto", dmgType: "Corte", spaces: 1, desc: "Arma ágil e arremessável (facas pequenas causam 1d3)." },
-    { name: "Martelo", category: 0, prof: "Simples", type: "Corpo a corpo", grip: "Leve", damage: "1d6", crit: "x2", range: "—", dmgType: "Impacto", spaces: 1, desc: "Ferramenta contundente simples." },
-    { name: "Punhal", category: 0, prof: "Simples", type: "Corpo a corpo", grip: "Leve", damage: "1d4", crit: "x3", range: "—", dmgType: "Perfuração", spaces: 1, desc: "Arma ágil com multiplicador crítico x3." },
-    { name: "Bastão", category: 0, prof: "Simples", type: "Corpo a corpo", grip: "Uma mão", damage: "1d6 / 1d8", crit: "x2", range: "—", dmgType: "Impacto", spaces: 1, desc: "1d6 com uma mão ou 1d8 com duas mãos." },
-    { name: "Machete", category: 0, prof: "Simples", type: "Corpo a corpo", grip: "Uma mão", damage: "1d6", crit: "19", range: "—", dmgType: "Corte", spaces: 1, desc: "Lâmina larga para abrir trilhas e combate." },
-    { name: "Lança", category: 0, prof: "Simples", type: "Corpo a corpo / Arremesso", grip: "Uma mão", damage: "1d6", crit: "x2", range: "Curto", dmgType: "Perfuração", spaces: 1, desc: "Pode ser arremessada em alcance curto." },
-    { name: "Cajado", category: 0, prof: "Simples", type: "Corpo a corpo", grip: "Duas mãos", damage: "1d6 / 1d6", crit: "x2", range: "—", dmgType: "Impacto", spaces: 2, desc: "Arma ágil; compatível com Combater com Duas Armas." },
-    { name: "Arco", category: 0, prof: "Simples", type: "Disparo", grip: "Duas mãos", damage: "1d6", crit: "x3", range: "Médio", dmgType: "Perfuração", spaces: 2, desc: "Usa flechas." },
-    { name: "Besta", category: 0, prof: "Simples", type: "Disparo", grip: "Duas mãos", damage: "1d8", crit: "19", range: "Médio", dmgType: "Perfuração", spaces: 2, desc: "Exige ação de movimento para recarregar a cada disparo." },
-    { name: "Pistola", category: 1, prof: "Simples", type: "Fogo", grip: "Leve", damage: "1d12", crit: "18", range: "Curto", dmgType: "Balístico", spaces: 1, desc: "Usa balas curtas (12 tiros na regra opcional de munição)." },
-    { name: "Revólver", category: 1, prof: "Simples", type: "Fogo", grip: "Leve", damage: "2d6", crit: "19/x3", range: "Curto", dmgType: "Balístico", spaces: 1, desc: "Usa balas curtas (6 tiros na regra opcional de munição)." },
-    { name: "Fuzil de caça", category: 1, prof: "Simples", type: "Fogo", grip: "Duas mãos", damage: "2d8", crit: "19/x3", range: "Médio", dmgType: "Balístico", spaces: 2, desc: "Usa balas longas (4 tiros na regra opcional de munição)." },
-    { name: "Pregador pneumático", category: 0, prof: "Simples", type: "Disparo / Fogo", grip: "Uma mão", damage: "1d4", crit: "x4", range: "Curto", dmgType: "Perfuração", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Conta como arma de fogo para poderes; rolo de 300 pregos dura a missão." },
-    { name: "Estilingue", category: 0, prof: "Simples", type: "Disparo", grip: "Duas mãos", damage: "1d4", crit: "x2", range: "Curto", dmgType: "Impacto", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Aplica FOR ao dano; pode arremessar granadas em alcance longo." },
-    { name: "Revólver compacto", category: 1, prof: "Simples", type: "Fogo", grip: "Leve", damage: "2d4", crit: "19/x3", range: "Curto", dmgType: "Perfuração", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Sem custo de espaço se treinado em Crime (5 tiros na regra opcional)." },
+    { id: "faca", name: "Faca", type: "arma", subtype: "cac_leve", prof: "simples", cat: 0, spaces: 1, dmg: "1d4", crit: "19/x2", range: "Curto", dmgType: "C", agile: true, desc: "Arma ágil, pode ser arremessada." },
+    { id: "martelo", name: "Martelo", type: "arma", subtype: "cac_leve", prof: "simples", cat: 0, spaces: 1, dmg: "1d6", crit: "20/x2", range: "—", dmgType: "I", desc: "Ferramenta comum." },
+    { id: "punhal", name: "Punhal", type: "arma", subtype: "cac_leve", prof: "simples", cat: 0, spaces: 1, dmg: "1d4", crit: "20/x3", range: "—", dmgType: "P", agile: true, desc: "Arma ágil usada em rituais." },
+    { id: "bastao", name: "Bastão", type: "arma", subtype: "cac_1m", prof: "simples", cat: 0, spaces: 1, dmg: "1d6/1d8", crit: "20/x2", range: "—", dmgType: "I", desc: "1d6 com uma mão ou 1d8 com duas mãos." },
+    { id: "machete", name: "Machete", type: "arma", subtype: "cac_1m", prof: "simples", cat: 0, spaces: 1, dmg: "1d6", crit: "19/x2", range: "—", dmgType: "C", desc: "Lâmina longa e larga." },
+    { id: "lanca", name: "Lança", type: "arma", subtype: "cac_1m", prof: "simples", cat: 0, spaces: 1, dmg: "1d6", crit: "20/x2", range: "Curto", dmgType: "P", desc: "Pode ser arremessada." },
+    { id: "cajado", name: "Cajado", type: "arma", subtype: "cac_2m", prof: "simples", cat: 0, spaces: 2, dmg: "1d6/1d6", crit: "20/x2", range: "—", dmgType: "I", agile: true, desc: "Arma ágil; funciona com Combater com Duas Armas." },
+    { id: "arco", name: "Arco", type: "arma", subtype: "disparo_2m", prof: "simples", cat: 0, spaces: 2, dmg: "1d6", crit: "20/x3", range: "Médio", dmgType: "P", desc: "Usa flechas." },
+    { id: "besta", name: "Besta", type: "arma", subtype: "disparo_2m", prof: "simples", cat: 0, spaces: 2, dmg: "1d8", crit: "19/x2", range: "Médio", dmgType: "P", desc: "Usa flechas; movimento para recarregar." },
+    { id: "pistola", name: "Pistola", type: "arma", subtype: "fogo_leve", prof: "simples", cat: 1, spaces: 1, dmg: "1d12", crit: "18/x2", range: "Curto", dmgType: "B", desc: "Usa balas curtas." },
+    { id: "revolver", name: "Revólver", type: "arma", subtype: "fogo_leve", prof: "simples", cat: 1, spaces: 1, dmg: "2d6", crit: "19/x3", range: "Curto", dmgType: "B", desc: "Usa balas curtas." },
+    { id: "fuzil_caca", name: "Fuzil de Caça", type: "arma", subtype: "fogo_2m", prof: "simples", cat: 1, spaces: 2, dmg: "2d8", crit: "19/x3", range: "Médio", dmgType: "B", desc: "Usa balas longas." },
 
     // Armas Táticas
-    { name: "Machadinha", category: 0, prof: "Tática", type: "Corpo a corpo / Arremesso", grip: "Leve", damage: "1d6", crit: "x3", range: "Curto", dmgType: "Corte", spaces: 1, desc: "Pode ser arremessada." },
-    { name: "Nunchaku", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Leve", damage: "1d8", crit: "x2", range: "—", dmgType: "Impacto", spaces: 1, desc: "Arma ágil." },
-    { name: "Corrente", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "1d8", crit: "x2", range: "—", dmgType: "Impacto", spaces: 1, desc: "+2 em testes para desarmar e derrubar." },
-    { name: "Espada", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "1d8 / 1d10", crit: "19", range: "—", dmgType: "Corte", spaces: 1, desc: "1d8 com uma mão ou 1d10 com duas mãos." },
-    { name: "Florete", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "1d6", crit: "18", range: "—", dmgType: "Corte", spaces: 1, desc: "Arma ágil com margem de ameaça 18." },
-    { name: "Machado", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "1d8", crit: "x3", range: "—", dmgType: "Corte", spaces: 1, desc: "Multiplicador crítico x3." },
-    { name: "Maça", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "2d4", crit: "x2", range: "—", dmgType: "Impacto", spaces: 1, desc: "Arma contundente tática." },
-    { name: "Acha", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Duas mãos", damage: "1d12", crit: "x3", range: "—", dmgType: "Corte", spaces: 2, desc: "Machado grande de duas mãos." },
-    { name: "Gadanho", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Duas mãos", damage: "2d4", crit: "x4", range: "—", dmgType: "Corte", spaces: 2, desc: "Crítico x4." },
-    { name: "Katana", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Duas mãos", damage: "1d10", crit: "19", range: "—", dmgType: "Corte", spaces: 2, desc: "Arma ágil; veterano em Luta pode usar com uma mão." },
-    { name: "Marreta", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Duas mãos", damage: "3d4", crit: "x2", range: "—", dmgType: "Impacto", spaces: 2, desc: "Demolição e impacto pesado." },
-    { name: "Montante", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Duas mãos", damage: "2d6", crit: "19", range: "—", dmgType: "Corte", spaces: 2, desc: "Espada grande de 1,5m." },
-    { name: "Motosserra", category: 1, prof: "Tática", type: "Corpo a corpo", grip: "Duas mãos", damage: "3d6", crit: "x2", range: "—", dmgType: "Corte", spaces: 2, desc: "Rolar 6 em dado de dano rola dado extra; exige movimento para ligar; penalidade de ataque." },
-    { name: "Arco composto", category: 1, prof: "Tática", type: "Disparo", grip: "Duas mãos", damage: "1d10", crit: "x3", range: "Médio", dmgType: "Perfuração", spaces: 2, desc: "Aplica FOR às rolagens de dano." },
-    { name: "Balestra", category: 1, prof: "Tática", type: "Disparo", grip: "Duas mãos", damage: "1d12", crit: "19", range: "Médio", dmgType: "Perfuração", spaces: 2, desc: "Exige ação de movimento para recarregar." },
-    { name: "Submetralhadora", category: 1, prof: "Tática", type: "Fogo", grip: "Uma mão", damage: "2d6", crit: "19/x3", range: "Curto", dmgType: "Balístico", spaces: 1, desc: "Arma automática de uma mão (20 tiros na regra opcional)." },
-    { name: "Espingarda", category: 1, prof: "Tática", type: "Fogo", grip: "Duas mãos", damage: "4d6", crit: "x3", range: "Curto", dmgType: "Balístico", spaces: 2, desc: "Metade do dano em alcance médio ou maior (6 tiros na regra opcional)." },
-    { name: "Fuzil de assalto", category: 2, prof: "Tática", type: "Fogo", grip: "Duas mãos", damage: "2d10", crit: "19/x3", range: "Médio", dmgType: "Balístico", spaces: 2, desc: "Arma automática (30 tiros na regra opcional)." },
-    { name: "Fuzil de precisão", category: 2, prof: "Tática", type: "Fogo", grip: "Duas mãos", damage: "2d10", crit: "19/x3", range: "Longo", dmgType: "Balístico", spaces: 2, desc: "Veterano em Pontaria + mirar concede +5 margem de ameaça (1 tiro na regra opcional)." },
-    { name: "Baioneta", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Leve", damage: "1d4", crit: "19", range: "—", dmgType: "Perfuração", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Fixada em arma de duas mãos vira arma ágil de duas mãos (1d6 dano), impondo -1d20 em tiros com a arma." },
-    { name: "Faca tática", category: 0, prof: "Tática", type: "Corpo a corpo / Arremesso", grip: "Leve", damage: "1d4", crit: "19", range: "Curto", dmgType: "Corte", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Ágil; +2 em contra-ataque; pode gastar 2 PE/PD e sacrificar a faca para +1d20 RD em bloqueio." },
-    { name: "Gancho de carne", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Leve", damage: "1d4", crit: "x4", range: "—", dmgType: "Perfuração", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Crítico x4; com corda/corrente alcança 4,5m e ocupa 2 espaços." },
-    { name: "Bastão policial", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "1d6", crit: "x2", range: "Curto", dmgType: "Impacto", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Ágil; +1 na Defesa ao usar esquiva." },
-    { name: "Picareta", category: 0, prof: "Tática", type: "Corpo a corpo", grip: "Uma mão", damage: "1d6", crit: "x4", range: "—", dmgType: "Perfuração", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Crítico x4." },
-    { name: "Shuriken", category: 0, prof: "Tática", type: "Arremesso", grip: "Leve", damage: "1d4", crit: "x2", range: "Curto", dmgType: "Perfuração", spaces: 0.5, source: "Sobrevivendo ao Horror", desc: "Veterano em Pontaria pode gastar 1 PE/PD (1x/rodada) para ataque extra de shuriken." },
-    { name: "Pistola pesada", category: 1, prof: "Tática", type: "Fogo", grip: "Uma mão", damage: "2d8", crit: "18", range: "Curto", dmgType: "Balístico", spaces: 1, source: "Sobrevivendo ao Horror", desc: "Penalidade de -1d20 em ataques (anulada com duas mãos; 10 tiros na regra opcional)." },
-    { name: "Espingarda de cano duplo", category: 1, prof: "Tática", type: "Fogo", grip: "Duas mãos", damage: "4d6", crit: "x3", range: "Curto", dmgType: "Balístico", spaces: 2, source: "Sobrevivendo ao Horror", desc: "Pode disparar os dois canos (6d6 dano, -1d20 ataque); exige movimento para recarregar após 2 tiros." },
+    { id: "machadinha", name: "Machadinha", type: "arma", subtype: "cac_leve", prof: "tatica", cat: 0, spaces: 1, dmg: "1d6", crit: "20/x3", range: "Curto", dmgType: "C", desc: "Pode ser arremessada." },
+    { id: "nunchaku", name: "Nunchaku", type: "arma", subtype: "cac_leve", prof: "tatica", cat: 0, spaces: 1, dmg: "1d8", crit: "20/x2", range: "—", dmgType: "I", agile: true, desc: "Arma ágil." },
+    { id: "corrente", name: "Corrente", type: "arma", subtype: "cac_1m", prof: "tatica", cat: 0, spaces: 1, dmg: "1d8", crit: "20/x2", range: "—", dmgType: "I", desc: "+2 em testes para desarmar e derrubar." },
+    { id: "espada", name: "Espada", type: "arma", subtype: "cac_1m", prof: "tatica", cat: 1, spaces: 1, dmg: "1d8/1d10", crit: "19/x2", range: "—", dmgType: "C", desc: "1d8 (1 mão) ou 1d10 (2 mãos)." },
+    { id: "florete", name: "Florete", type: "arma", subtype: "cac_1m", prof: "tatica", cat: 1, spaces: 1, dmg: "1d6", crit: "18/x2", range: "—", dmgType: "C", agile: true, desc: "Arma ágil." },
+    { id: "machado", name: "Machado", type: "arma", subtype: "cac_1m", prof: "tatica", cat: 1, spaces: 1, dmg: "1d8", crit: "20/x3", range: "—", dmgType: "C", desc: "Machado de combate." },
+    { id: "maca", name: "Maça", type: "arma", subtype: "cac_1m", prof: "tatica", cat: 1, spaces: 1, dmg: "2d4", crit: "20/x2", range: "—", dmgType: "I", desc: "Bastão com cabeça metálica." },
+    { id: "acha", name: "Acha", type: "arma", subtype: "cac_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "1d12", crit: "20/x3", range: "—", dmgType: "C", desc: "Machado grande e pesado." },
+    { id: "gadanho", name: "Gadanho", type: "arma", subtype: "cac_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "2d4", crit: "20/x4", range: "—", dmgType: "C", desc: "Foice de duas mãos." },
+    { id: "katana", name: "Katana", type: "arma", subtype: "cac_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "1d10", crit: "19/x2", range: "—", dmgType: "C", agile: true, desc: "Arma ágil. Veterano em Luta usa com 1 mão." },
+    { id: "marreta", name: "Marreta", type: "arma", subtype: "cac_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "3d4", crit: "20/x2", range: "—", dmgType: "I", desc: "Demolição." },
+    { id: "montante", name: "Montante", type: "arma", subtype: "cac_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "2d6", crit: "19/x2", range: "—", dmgType: "C", desc: "Espada enorme de 1,5m." },
+    { id: "motosserra", name: "Motosserra", type: "arma", subtype: "cac_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "3d6", crit: "20/x2", range: "—", dmgType: "C", desc: "6 no dado rola dado extra. Impõe -1d20 no ataque." },
+    { id: "arco_composto", name: "Arco Composto", type: "arma", subtype: "disparo_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "1d10", crit: "20/x3", range: "Médio", dmgType: "P", desc: "Aplica Força no dano." },
+    { id: "balestra", name: "Balestra", type: "arma", subtype: "disparo_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "1d12", crit: "19/x2", range: "Médio", dmgType: "P", desc: "Movimento para recarregar." },
+    { id: "submetralhadora", name: "Submetralhadora", type: "arma", subtype: "fogo_1m", prof: "tatica", cat: 1, spaces: 1, dmg: "2d6", crit: "19/x3", range: "Curto", dmgType: "B", desc: "Automática, empunhada com 1 mão." },
+    { id: "espingarda", name: "Espingarda", type: "arma", subtype: "fogo_2m", prof: "tatica", cat: 1, spaces: 2, dmg: "4d6", crit: "20/x3", range: "Curto", dmgType: "B", desc: "Metade do dano em alcance médio+." },
+    { id: "fuzil_assalto", name: "Fuzil de Assalto", type: "arma", subtype: "fogo_2m", prof: "tatica", cat: 2, spaces: 2, dmg: "2d10", crit: "19/x3", range: "Médio", dmgType: "B", desc: "Automática, balas longas." },
+    { id: "fuzil_precisao", name: "Fuzil de Precisão", type: "arma", subtype: "fogo_2m", prof: "tatica", cat: 3, spaces: 2, dmg: "2d10", crit: "19/x3", range: "Longo", dmgType: "B", desc: "Veterano em Pontaria + mirar dá +5 margem de ameaça." },
 
     // Armas Pesadas
-    { name: "Bazuca", category: 3, prof: "Pesada", type: "Fogo", grip: "Duas mãos", damage: "10d8", crit: "x2", range: "Médio", dmgType: "Impacto", spaces: 2, desc: "Raio de 3m; exige ação de movimento para recarregar." },
-    { name: "Lança-chamas", category: 3, prof: "Pesada", type: "Fogo", grip: "Duas mãos", damage: "6d6", crit: "x2", range: "Curto", dmgType: "Fogo", spaces: 2, desc: "Linha de 1,5m por alcance curto; deixa alvos em chamas." },
-    { name: "Metralhadora", category: 2, prof: "Pesada", type: "Fogo", grip: "Duas mãos", damage: "2d12", crit: "19/x3", range: "Médio", dmgType: "Balístico", spaces: 2, desc: "Automática; exige Força 4 ou apoio em tripé (senão -5 em ataques; 50 tiros na regra opcional)." }
-  ];
+    { id: "bazuca", name: "Bazuca", type: "arma", subtype: "fogo_2m", prof: "pesada", cat: 3, spaces: 2, dmg: "10d8", crit: "20/x2", range: "Médio", dmgType: "I", desc: "Raio de 3m (Reflexos DT Agi metade). Movimento recarrega." },
+    { id: "lanca_chamas", name: "Lança-chamas", type: "arma", subtype: "fogo_2m", prof: "pesada", cat: 3, spaces: 2, dmg: "6d6", crit: "20/x2", range: "Curto", dmgType: "Fogo", desc: "Linha 1,5m, deixa em chamas." },
+    { id: "metralhadora", name: "Metralhadora", type: "arma", subtype: "fogo_2m", prof: "pesada", cat: 2, spaces: 2, dmg: "2d12", crit: "19/x3", range: "Médio", dmgType: "B", desc: "Automática. Requer FOR 4 ou tripé (movimento)." },
 
-  const PROTECTIONS = [
-    { name: "Proteção Leve", defense: 5, category: 1, spaces: 2, source: "Livro Base", desc: "Jaqueta de couro pesada ou colete de kevlar (+5 Defesa)." },
-    { name: "Proteção Pesada", defense: 10, category: 2, spaces: 5, source: "Livro Base", desc: "+10 Defesa e RD 2 (balístico, corte, impacto e perfuração); -5 em perícias afetadas por carga." },
-    { name: "Escudo", defense: 2, category: 1, spaces: 2, source: "Livro Base", desc: "Empunhado em uma mão; +2 Defesa (acumula com proteção); exige proficiência de proteção pesada." }
-  ];
-
-  const GENERAL_ITEMS = [
     // Munições
-    { name: "Balas curtas", category: 0, spaces: 1, group: "Munição", desc: "Dura 2 cenas (ou 20 ataques na regra de contagem de munição)." },
-    { name: "Balas longas", category: 1, spaces: 1, group: "Munição", desc: "Dura 1 cena (ou 20 ataques na regra de contagem de munição)." },
-    { name: "Cartuchos", category: 1, spaces: 1, group: "Munição", desc: "Dura 1 cena (ou 20 ataques na regra de contagem de munição)." },
-    { name: "Combustível", category: 1, spaces: 1, group: "Munição", desc: "Dura 1 cena para lança-chamas (ou 20 ataques na regra de contagem de munição)." },
-    { name: "Flechas", category: 0, spaces: 1, group: "Munição", desc: "Dura 1 missão inteira (ou 20 ataques na regra de contagem de munição)." },
-    { name: "Foguete", category: 1, spaces: 1, group: "Munição", desc: "Serve para 1 disparo de bazuca." },
+    { id: "balas_curtas", name: "Balas Curtas", type: "municao", subtype: "municao", cat: 0, spaces: 1, desc: "Pacote dura 2 cenas (pistolas, revólveres, submetralhadoras)." },
+    { id: "balas_longas", name: "Balas Longas", type: "municao", subtype: "municao", cat: 1, spaces: 1, desc: "Pacote dura 1 cena (fuzis e metralhadoras)." },
+    { id: "cartuchos", name: "Cartuchos", type: "municao", subtype: "municao", cat: 1, spaces: 1, desc: "Pacote dura 1 cena (espingardas)." },
+    { id: "combustivel", name: "Combustível", type: "municao", subtype: "municao", cat: 1, spaces: 1, desc: "Dura 1 cena (lança-chamas)." },
+    { id: "flechas", name: "Flechas", type: "municao", subtype: "municao", cat: 0, spaces: 1, desc: "Dura uma missão inteira (arcos e bestas)." },
+    { id: "foguete", name: "Foguete", type: "municao", subtype: "municao", cat: 1, spaces: 1, desc: "Dura 1 disparo (bazuca)." },
 
-    // Acessórios & Operacionais (Livro Base)
-    { name: "Kit de perícia", category: 0, spaces: 1, group: "Acessório", desc: "Evita penalidade de -5 em perícias/usos que exigem kit." },
-    { name: "Utensílio", category: 1, spaces: 1, group: "Acessório", desc: "+2 em uma perícia (exceto Luta e Pontaria) quando empunhado." },
-    { name: "Vestimenta", category: 1, spaces: 1, group: "Acessório", desc: "+2 em uma perícia (exceto Luta e Pontaria) quando vestida (até 2 vestimentas, ou +1 com Mochileiro)." },
-    { name: "Granada de atordoamento", category: 0, spaces: 1, group: "Explosivo", desc: "Raio de 6m; atordoado por 1 rodada (Fortitude DT Agi reduz para ofuscado/surdo por 1 rodada)." },
-    { name: "Granada de fragmentação", category: 1, spaces: 1, group: "Explosivo", desc: "Raio de 6m; 8d6 perfuração (Reflexos DT Agi reduz à metade)." },
-    { name: "Granada de fumaça", category: 0, spaces: 1, group: "Explosivo", desc: "Raio de 6m por 2 rodadas; cegueira e camuflagem total." },
-    { name: "Granada incendiária", category: 1, spaces: 1, group: "Explosivo", desc: "Raio de 6m; 6d6 fogo e em chamas (Reflexos DT Agi reduz dano à metade e evita chamas)." },
-    { name: "Mina antipessoal", category: 1, spaces: 1, group: "Explosivo", desc: "Cone de 6m; 12d6 perfuração ao detonar (Reflexos DT Int reduz à metade)." },
-    { name: "Algemas", category: 0, spaces: 1, group: "Operacional", desc: "Prende alvo agarrado; DT 30 em Acrobacia para escapar." },
-    { name: "Arpéu", category: 0, spaces: 1, group: "Operacional", desc: "Fixa corda em altura (Pontaria DT 15); +5 em Atletismo para escalar." },
-    { name: "Bandoleira", category: 1, spaces: 1, group: "Operacional", desc: "1x/rodada, saca ou guarda item como ação livre." },
-    { name: "Binóculos", category: 0, spaces: 1, group: "Operacional", desc: "+5 em Percepção para observar à distância." },
-    { name: "Bloqueador de sinal", category: 1, spaces: 1, group: "Operacional", desc: "Impede conexão de celulares em alcance médio." },
-    { name: "Cicatrizante", category: 1, spaces: 1, group: "Operacional", desc: "Ação padrão cura 2d8+2 PV em você ou adjacente." },
-    { name: "Corda", category: 0, spaces: 1, group: "Operacional", desc: "10m de corda; +5 em Atletismo para descer/subir." },
-    { name: "Equipamento de sobrevivência", category: 0, spaces: 2, group: "Operacional", desc: "+5 em Sobrevivência para acampar e orientar-se (permite sem treino)." },
-    { name: "Lanterna tática", category: 1, spaces: 1, group: "Operacional", desc: "Cone de 9m; ação de movimento ofusca alvo em alcance curto por 1 rodada (1x/cena por alvo)." },
-    { name: "Máscara de gás", category: 0, spaces: 1, group: "Operacional", desc: "+10 em Fortitude contra efeitos respiratórios." },
-    { name: "Mochila militar", category: 1, spaces: 0, group: "Operacional", desc: "Ocupa 0 espaços e aumenta capacidade de carga em +2 espaços." },
-    { name: "Óculos de visão térmica", category: 1, spaces: 1, group: "Operacional", desc: "Elimina penalidade por camuflagem." },
-    { name: "Pé de cabra", category: 0, spaces: 1, group: "Operacional", desc: "+5 em Força para arrombar; pode ser usado como bastão." },
-    { name: "Pistola de dardos", category: 1, spaces: 1, group: "Operacional", desc: "Dardo sonífero em alcance curto (inconsciente até fim da cena; Fortitude DT Agi reduz)." },
-    { name: "Pistola sinalizadora", category: 0, spaces: 1, group: "Operacional", desc: "Disparo curto 2d6 fogo (2 cargas)." },
-    { name: "Soqueira", category: 0, spaces: 1, group: "Operacional", desc: "+1 dano desarmado e torna letal; aceita modificações/maldições corpo a corpo." },
-    { name: "Spray de pimenta", category: 1, spaces: 1, group: "Operacional", desc: "Adjacente fica cego por 1d4 rodadas (Fortitude DT Agi evita; 2 usos)." },
-    { name: "Taser", category: 1, spaces: 1, group: "Operacional", desc: "Adjacente sofre 1d6 eletricidade e fica atordoado por 1 rodada (Fortitude DT Agi evita; 2 usos)." },
-    { name: "Traje hazmat", category: 2, spaces: 2, group: "Operacional", desc: "+5 em resistências ambientais e RD químico 10." },
+    // Proteções
+    { id: "protecao_leve", name: "Proteção Leve", type: "protecao", subtype: "leve", def: 5, rd: 0, cat: 1, spaces: 2, desc: "Jaqueta pesada ou colete de kevlar. +5 Defesa." },
+    { id: "protecao_pesada", name: "Proteção Pesada", type: "protecao", subtype: "pesada", def: 10, rd: 2, cat: 2, spaces: 5, desc: "+10 Defesa, RD 2 físico, impõe -5 em perícias de carga." },
+    { id: "escudo", name: "Escudo", type: "protecao", subtype: "escudo", def: 2, rd: 0, cat: 1, spaces: 2, desc: "+2 Defesa (acumula com proteção). Conta como proteção pesada." },
 
-    // Itens Paranormais (Livro Base v1.3)
-    { name: "Amarras de (elemento)", category: 2, spaces: 1, group: "Item Paranormal", desc: "Armadilha 3x3m (Reflexos DT Int prende imóvel) ou laçar em alcance curto (Vontade DT Agi paralisa)." },
-    { name: "Câmera de aura paranormal", category: 2, spaces: 1, group: "Item Paranormal", desc: "Ação padrão e 1 PE/PD revelam auras paranormais por cor do elemento." },
-    { name: "Componentes ritualísticos de (elemento)", category: 0, spaces: 1, group: "Item Paranormal", desc: "Necessários para conjurar rituais de Sangue, Morte, Conhecimento ou Energia." },
-    { name: "Emissor de pulsos paranormais", category: 2, spaces: 1, group: "Item Paranormal", desc: "Ação completa e 1 PE/PD emitem pulso elemental que atrai mesmo elemento e afasta oposto." },
-    { name: "Escuta de ruídos paranormais", category: 1, spaces: 1, group: "Item Paranormal", desc: "Ação completa e 2 PE/PD gravam até 24h; +5 em Ocultismo para identificar criatura." },
-    { name: "Medidor de estabilidade da membrana", category: 1, spaces: 1, group: "Item Paranormal", desc: "Permite a agente treinado em Ocultismo avaliar estabilidade local da Membrana." },
-    { name: "Scanner de manifestação paranormal de (elemento)", category: 2, spaces: 1, group: "Item Paranormal", desc: "Consome 1 PE/PD/rodada para indicar direção de manifestações do elemento em alcance longo." },
+    // Acessórios
+    { id: "kit_pericia", name: "Kit de Perícia", type: "acessorio", subtype: "acessorio", cat: 0, spaces: 1, desc: "Ferramentas para Crime, Enganação, Medicina ou Tecnologia (sem kit: -5)." },
+    { id: "utensilio", name: "Utensílio", type: "acessorio", subtype: "acessorio", cat: 1, spaces: 1, desc: "Item empunhado que fornece +2 em uma perícia (exceto Luta/Pontaria)." },
+    { id: "vestimenta", name: "Vestimenta", type: "acessorio", subtype: "acessorio", cat: 1, spaces: 1, desc: "Roupa que fornece +2 em uma perícia (máx. 2 vestimentas)." },
 
-    // Sobrevivendo ao Horror - Novos Acessórios, Medicamentos, Explosivos, Operacionais e Paranormais
-    { name: "Amuleto sagrado", category: 0, spaces: 1, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "Item vestido: +2 em Religião e Vontade." },
-    { name: "Celular", category: 0, spaces: 1, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "+2 em testes de obter informação com internet; lanterna fraca (cone 4,5m)." },
-    { name: "Chave de fenda universal", category: 0, spaces: 1, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "+2 para criar/reparar objetos ou apoio técnico." },
-    { name: "Chaves", category: 0, spaces: 1, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "Distrair com barulho de chaves dá +2 em Furtividade na rodada." },
-    { name: "Documentos falsos", category: 1, spaces: 1, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "+2 em Diplomacia, Enganação e Intimidação para identidade falsa." },
-    { name: "Manual operacional", category: 1, spaces: 1, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "Ação de interlúdio lendo permite usar a perícia como treinado até o próximo interlúdio." },
-    { name: "Notebook", category: 0, spaces: 2, group: "Acessório", source: "Sobrevivendo ao Horror", desc: "+2 em obter informação com internet; +1 SAN ao relaxar em interlúdio; luz em cone de 4,5m." },
-    { name: "Antibiótico", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "+5 no próximo Fortitude contra doença até o fim do dia." },
-    { name: "Antídoto", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "+5 no próximo Fortitude contra veneno (ou remove veneno específico)." },
-    { name: "Antiemético", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "Remove condição enjoado e dá +5 para evitá-la até o fim da cena." },
-    { name: "Antihistamínico", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "+5 contra efeitos de alergia até o fim do dia." },
-    { name: "Anti-inflamatório", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "Concede 1d8+2 PV temporários." },
-    { name: "Antitérmico", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "Permite novo teste contra condição mental (1x/cena)." },
-    { name: "Broncodilatador", category: 1, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "+5 para evitar asfixiado ou fatigado até o fim do dia." },
-    { name: "Coagulante", category: 0, spaces: 0.5, group: "Medicamento", source: "Sobrevivendo ao Horror", desc: "+5 para estabilizar sangrando até o fim do dia (e +5 em Medicina contra morrendo)." },
-    { name: "Óculos de visão noturna", category: 1, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Visão no escuro, mas -1d20 contra ofuscado e efeitos de luz." },
-    { name: "Óculos escuros", category: 0, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Impede ficar ofuscado." },
-    { name: "Pá", category: 0, spaces: 2, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "+5 em Força para cavar/mover detritos; arma como bastão." },
-    { name: "Paraquedas", category: 2, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Anula dano de queda (veterano em perícia adequada ou Reflexos DT 20)." },
-    { name: "Traje de mergulho", category: 2, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "1h de oxigênio, +5 resistências ambientais e RD químico 5; veste/despe em ação completa." },
-    { name: "Traje espacial", category: 5, spaces: 2, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "8h de ar/água, +10 resistências ambientais e RD químico 20; veste/despe em 2 rodadas." },
-    { name: "Dinamite", category: 1, spaces: 1, group: "Explosivo", source: "Sobrevivendo ao Horror", desc: "Raio 6m; 4d6 impacto + 4d6 fogo e em chamas (Reflexos DT Agi reduz dano à metade e evita chamas)." },
-    { name: "Explosivo plástico", category: 1, spaces: 1, group: "Explosivo", source: "Sobrevivendo ao Horror", desc: "Raio 3m; 16d6 impacto (Reflexos DT Int reduz à metade; dobro de dano e ignora RD em estruturas com perito)." },
-    { name: "Galão vermelho", category: 0, spaces: 2, group: "Explosivo", source: "Sobrevivendo ao Horror", desc: "Explode com fogo/balístico em raio 6m: 12d6 fogo e em chamas (Reflexos DT 25 reduz à metade)." },
-    { name: "Granada de gás sonífero", category: 1, spaces: 1, group: "Explosivo", source: "Sobrevivendo ao Horror", desc: "Raio 6m por 2 rodadas; inconsciente/caído ou exausto em combate (Fortitude DT Agi reduz)." },
-    { name: "Granada de PEM", category: 1, spaces: 1, group: "Explosivo", source: "Sobrevivendo ao Horror", desc: "Raio 18m desativa eletrônicos até o fim da cena; criaturas de Energia sofrem 6d6 impacto e paralisia (Fortitude DT Agi)." },
-    { name: "Alarme de movimento", category: 0, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Cone de 30m sinaliza movimento ao dispositivo de controle." },
-    { name: "Alimento energético", category: 2, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Ação padrão recupera 1d4 PE/PD." },
-    { name: "Aplicador de medicamentos", category: 1, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Aplica cicatrizante/medicamento como ação de movimento (até 3 doses)." },
-    { name: "Braçadeira reforçada", category: 1, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "+2 RD ao usar bloqueio." },
-    { name: "Cão adestrado", category: 1, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Aliado (+2 Investigação e Percepção; 1 PE/PD para +2 Defesa por 1 rodada)." },
-    { name: "Coldre saque rápido", category: 1, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "1x/rodada saca/guarda arma de fogo leve como ação livre." },
-    { name: "Equipamento de escuta", category: 1, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Receptor (90m) e 3 transmissores (raio 9m); instalação via Crime DT 20." },
-    { name: "Estrepes (saco)", category: 0, spaces: 1, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Quadrado 1,5m: 1d4 perfuração e lento por 1 dia (Reflexos DT Agi evita)." },
-    { name: "Faixa de pregos", category: 1, spaces: 2, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Linha 9m: como estrepes e fura pneus de veículos." },
-    { name: "Isqueiro", category: 0, spaces: 0.5, group: "Operacional", source: "Sobrevivendo ao Horror", desc: "Ação de movimento acende chama e ilumina raio de 3m." },
-    { name: "Catalisador: Ampliador", category: 1, spaces: 0.5, group: "Item Paranormal", source: "Sobrevivendo ao Horror", desc: "Consumido: aumenta alcance do ritual em 1 passo ou dobra área." },
-    { name: "Catalisador: Perturbador", category: 1, spaces: 0.5, group: "Item Paranormal", source: "Sobrevivendo ao Horror", desc: "Consumido: aumenta DT para resistir ao ritual em +2." },
-    { name: "Catalisador: Potencializador", category: 1, spaces: 0.5, group: "Item Paranormal", source: "Sobrevivendo ao Horror", desc: "Consumido: aumenta dano do ritual em +1 dado do mesmo tipo." },
-    { name: "Catalisador: Prolongador", category: 1, spaces: 0.5, group: "Item Paranormal", source: "Sobrevivendo ao Horror", desc: "Consumido: dobra duração do ritual (exceto instantânea/sustentada)." }
-  ];
+    // Explosivos
+    { id: "granada_atordoamento", name: "Granada de Atordoamento", type: "explosivo", subtype: "explosivo", cat: 0, spaces: 1, desc: "Raio 6m: atordoado 1 rodada (Fortitude DT Agi reduz)." },
+    { id: "granada_fragmentacao", name: "Granada de Fragmentação", type: "explosivo", subtype: "explosivo", cat: 1, spaces: 1, desc: "Raio 6m: 8d6 perfuração (Reflexos DT Agi metade)." },
+    { id: "granada_fumaca", name: "Granada de Fumaça", type: "explosivo", subtype: "explosivo", cat: 0, spaces: 1, desc: "Raio 6m: cegos e camuflagem total por 2 rodadas." },
+    { id: "granada_incendiaria", name: "Granada Incendiária", type: "explosivo", subtype: "explosivo", cat: 1, spaces: 1, desc: "Raio 6m: 6d6 fogo e em chamas (Reflexos DT Agi metade)." },
+    { id: "mina_antipessoal", name: "Mina Antipessoal", type: "explosivo", subtype: "explosivo", cat: 1, spaces: 1, desc: "Cone 6m: 12d6 perfuração (Reflexos DT Int metade)." },
 
-  const RITUALS = [
-    // Rituais presentes / citados no Livro Base e v1.3
-    { name: "Amaldiçoar Arma (Sangue)", element: "Sangue", circle: 1, exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo ou munição", duration: "Cena", source: "Livro Base", desc: "Imbui a arma com +1d6 de dano de Sangue; em NEX 10% de Lâmina Paranormal pode usar Ocultismo no ataque (+1 PE/PD para ação de movimento)." },
-    { name: "Amaldiçoar Arma (Morte)", element: "Morte", circle: 1, exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo ou munição", duration: "Cena", source: "Livro Base", desc: "Imbui a arma com +1d6 de dano de Morte; em NEX 10% de Lâmina Paranormal pode usar Ocultismo no ataque (+1 PE/PD para ação de movimento)." },
-    { name: "Amaldiçoar Arma (Conhecimento)", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo ou munição", duration: "Cena", source: "Livro Base", desc: "Imbui a arma com +1d6 de dano de Conhecimento; em NEX 10% de Lâmina Paranormal pode usar Ocultismo no ataque (+1 PE/PD para ação de movimento)." },
-    { name: "Amaldiçoar Arma (Energia)", element: "Energia", circle: 1, exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo ou munição", duration: "Cena", source: "Livro Base", desc: "Imbui a arma com +1d6 de dano de Energia; em NEX 10% de Lâmina Paranormal pode usar Ocultismo no ataque (+1 PE/PD para ação de movimento)." },
-    { name: "Amaldiçoar Tecnologia", element: "Energia", circle: 1, exec: "Padrão", range: "Toque", target: "1 dispositivo eletrônico", duration: "Cena", source: "Livro Base", desc: "Concede bônus e efeitos paranormais a equipamento eletrônico." },
-    { name: "Aprimorar Físico", element: "Sangue", circle: 2, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Sustentada", source: "Livro Base", desc: "Aumenta FOR, AGI ou VIG em +1 (+2 em versões aprimoradas)." },
-    { name: "Aprimorar Mente", element: "Conhecimento", circle: 2, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Sustentada", source: "Livro Base", desc: "Aumenta INT ou PRE em +1 (+2 em versões aprimoradas)." },
-    { name: "Arma Atroz", element: "Sangue", circle: 1, exec: "Padrão", range: "Toque", target: "1 arma corpo a corpo", duration: "Cena", source: "Livro Base", desc: "+2 em testes de ataque e +1d8 de dano com a arma." },
-    { name: "Armadura de Sangue", element: "Sangue", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base", desc: "Película de Sangue concede +5 na Defesa." },
-    { name: "Cicatrização", element: "Morte", circle: 2, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", source: "Livro Base", desc: "Acelera o tempo do ferimento, curando PV às custas de envelhecimento ou custo de PE/PD." },
-    { name: "Cinerária", element: "Morte", circle: 2, exec: "Padrão", range: "Curto", target: "Área", duration: "Sustentada", source: "Livro Base", desc: "Névoa de cinzas impõe penalidades e afeta conjuração/movimento." },
-    { name: "Coincidência Forçada", element: "Energia", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Concede +2 em testes de perícia até o fim da cena." },
-    { name: "Compreensão Paranormal", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Toque", target: "1 ser ou objeto", duration: "Cena", source: "Livro Base", desc: "Permite compreender idiomas, escritas e sigilos." },
-    { name: "Consumir Manancial", element: "Morte", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Instantânea", source: "Livro Base", desc: "Suga energia vital de seres ou plantas próximas para ganhar PV temporários." },
-    { name: "Contato Paranormal", element: "Conhecimento", circle: 4, exec: "Completa", range: "Ilimitado", target: "1 ser", duration: "Sustentada", source: "Livro Base", desc: "Estabelece contato mental profundo com entidade ou alvo à distância." },
-    { name: "Contenção Fantasmagórica", element: "Energia", circle: 2, exec: "Padrão", range: "Médio", target: "Área", duration: "Cena", source: "Livro Base", desc: "Eixos e campos de energia prendem e reduzem mobilidade de alvos." },
-    { name: "Controle Mental", element: "Conhecimento", circle: 4, exec: "Padrão", range: "Médio", target: "1 pessoa", duration: "Sustentada", source: "Livro Base", desc: "Domina ações da vítima (passar na resistência só deixa pasmo 1x/cena)." },
-    { name: "Convocação Instantânea", element: "Energia", circle: 3, exec: "Padrão", range: "Ilimitado", target: "1 objeto", duration: "Instantânea", source: "Livro Base", desc: "Traz um objeto marcado até você." },
-    { name: "Convocar o Algoz", element: "Morte", circle: 4, exec: "Completa", range: "Curto", target: "1 ser", duration: "Sustentada", source: "Livro Base", desc: "Manifesta uma manifestação sombria que persegue e ataca o alvo." },
-    { name: "Corpo Adaptado", element: "Sangue", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base", desc: "Adapta o corpo a ambientes hostis (frio, calor, fumaça, subaquático)." },
-    { name: "Decadência", element: "Morte", circle: 1, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", source: "Livro Base", desc: "Causa dano de Morte por toque (2d8+2 na forma básica)." },
-    { name: "Definhar", element: "Morte", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Deixa alvo fatigado (ou exausto se falhar)." },
-    { name: "Deflagração de Energia", element: "Energia", circle: 4, exec: "Padrão", range: "Pessoal", target: "Explosão de 9m", duration: "Instantânea", source: "Livro Base", desc: "Libera descarga devastadora de Energia (3d10 por rodada ou explosão massiva)." },
-    { name: "Desacelerar Impacto", element: "Energia", circle: 1, exec: "Reação", range: "Curto", target: "Queda/projétil", duration: "Instantânea", source: "Livro Base", desc: "Reduz dano de queda ou desacelera impacto." },
-    { name: "Descarnar", element: "Sangue", circle: 2, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Rasga a carne do alvo causando dano de Sangue e sangramento." },
-    { name: "Detecção de Ameaças", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base", desc: "Detecta ameaças e perigos próximos evitando surpresas." },
-    { name: "Dissipar Ritual", element: "Conhecimento", circle: 2, exec: "Padrão", range: "Médio", target: "1 ritual ou item", duration: "Instantânea", source: "Livro Base", desc: "Encerra efeitos de rituais ativos ou suprime item amaldiçoado." },
-    { name: "Dissonância Acústica", element: "Energia", circle: 2, exec: "Padrão", range: "Médio", target: "Área", duration: "Sustentada", source: "Livro Base", desc: "Ondas sonoras caóticas impedem comunicação verbal e causam dano/desorientação." },
-    { name: "Distorção Temporal", element: "Morte", circle: 3, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Instantânea", source: "Livro Base", desc: "Ganha rodadas/ações extras enquanto o tempo ao redor parece estagnar." },
-    { name: "Distorcer Aparência", element: "Energia", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base", desc: "Altera sua aparência física (+10 em Enganação para disfarce)." },
-    { name: "Eco Espiral", element: "Morte", circle: 2, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Repete dano sofrido pelo alvo no turno anterior." },
-    { name: "Eletrocussão", element: "Energia", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Instantânea", source: "Livro Base", desc: "Dispara raio de eletricidade (3d6 dano de eletricidade)." },
-    { name: "Embaralhar", element: "Energia", circle: 2, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base", desc: "Cria cópias ilusórias que concedem Defesa e camuflagem." },
-    { name: "Enfeitiçar", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Curto", target: "1 pessoa", duration: "Cena", source: "Livro Base", desc: "Melhora atitude do alvo em relação a você." },
-    { name: "Esconder dos Olhos", element: "Conhecimento", circle: 2, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Torna alvo invisível (termina se atacar ou fizer ação agressiva)." },
-    { name: "Espirais da Perdição", element: "Morte", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Espirais temporais impõem -1d20 em testes de ataque do alvo." },
-    { name: "Ferver Sangue", element: "Sangue", circle: 2, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Sustentada", source: "Livro Base", desc: "Ferve o sangue do alvo causando dano de Sangue e deixando-o fraco." },
-    { name: "Fim Inevitável", element: "Morte", circle: 4, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Instantânea", source: "Livro Base", desc: "Acelera o fim do alvo causando dano massivo de Morte." },
-    { name: "Forma Monstruosa", element: "Sangue", circle: 3, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Sustentada", source: "Livro Base", desc: "Transforma você em criatura bestial de Sangue com bônus físicos e PV temporários." },
-    { name: "Hemofagia", element: "Sangue", circle: 2, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", source: "Livro Base", desc: "Drena sangue causando dano de Sangue e recuperando PV." },
-    { name: "Inexistir", element: "Conhecimento", circle: 4, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", source: "Livro Base", desc: "Apaga o alvo da Realidade causando dano massivo de Conhecimento." },
-    { name: "Invadir Mente", element: "Conhecimento", circle: 2, exec: "Padrão", range: "Longo", target: "1 ser", duration: "Sustentada", source: "Livro Base", desc: "Comunicação telepática ou leitura mental (forma verdadeira requer 4º círculo)." },
-    { name: "Invólucro de Carne", element: "Sangue", circle: 3, exec: "Padrão", range: "Curto", target: "Espaço vazio", duration: "Cena", source: "Livro Base", desc: "Cria clone de carne/Sangue que age sob suas ordens." },
-    { name: "Luz", element: "Energia", circle: 1, exec: "Padrão", range: "Curto", target: "1 objeto", duration: "Cena", source: "Livro Base", desc: "Faz objeto irradiar luz forte e ofuscar inimigos." },
-    { name: "Miasma Entrópico", element: "Morte", circle: 2, exec: "Padrão", range: "Médio", target: "Área", duration: "Instantânea", source: "Livro Base v1.3", desc: "Nuvem de gás pútrido causa dano de Morte e deixa enjoado." },
-    { name: "Nuvem de Cinzas", element: "Morte", circle: 1, exec: "Padrão", range: "Curto", target: "Área", duration: "Cena", source: "Livro Base", desc: "Cinzas densas fornecem camuflagem e reduzem dano de fogo." },
-    { name: "Ódio Incontrolável", element: "Sangue", circle: 2, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Cena", source: "Livro Base", desc: "Concede ataques extras, dano e RD física, mas impede ações que exijam calma/rituais." },
-    { name: "Ouvir os Sussurros", element: "Conhecimento", circle: 2, exec: "Padrão", range: "Ilimitado", target: "1 local/ser", duration: "Sustentada", source: "Livro Base", desc: "Escuta sons à distância através do Conhecimento." },
-    { name: "Paradoxo", element: "Morte", circle: 2, exec: "Padrão", range: "Médio", target: "Área", duration: "Instantânea", source: "Livro Base", desc: "Implosão temporal cria espiral de Morte causando dano de Morte na área." },
-    { name: "Perturbação", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "1 rodada", source: "Livro Base", desc: "Força comando simples (fuga, largar item, cair ou sofrer dano mental)." },
-    { name: "Poeira da Podridão", element: "Morte", circle: 3, exec: "Padrão", range: "Médio", target: "Área", duration: "Sustentada", source: "Livro Base", desc: "Nuvem de entropia corrói matéria e causa dano de Morte por rodada." },
-    { name: "Polarização Caótica", element: "Energia", circle: 2, exec: "Padrão", range: "Médio", target: "Objetos/alvos", duration: "Sustentada", source: "Livro Base", desc: "Manipula magnetismo e força cinética para atrair ou repelir." },
-    { name: "Possessão", element: "Conhecimento", circle: 3, exec: "Padrão", range: "Médio", target: "1 ser", duration: "Sustentada", source: "Livro Base", desc: "Transfere consciência para o corpo do alvo." },
-    { name: "Purgatório", element: "Sangue", circle: 2, exec: "Padrão", range: "Curto", target: "Área", duration: "Cena", source: "Livro Base", desc: "Sangue cobrindo o chão concede bônus de ataque/dano a quem ataca nele." },
-    { name: "Rejeitar Névoa", element: "Medo", circle: 2, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base", desc: "Repele efeitos paranormais e concede resistência contra o Outro Lado." },
-    { name: "Salto Fantasma", element: "Energia", circle: 3, exec: "Padrão", range: "Longo", target: "Você", duration: "Instantânea", source: "Livro Base", desc: "Teletransporta você instantaneamente para o alcance." },
-    { name: "Sopro do Caos", element: "Energia", circle: 3, exec: "Padrão", range: "Médio", target: "Cone de 9m", duration: "Instantânea", source: "Livro Base", desc: "Rajada caótica de vento, fogo, frio ou eletricidade." },
-    { name: "Tecer Ilusão", element: "Energia", circle: 1, exec: "Padrão", range: "Curto", target: "Ilusão", duration: "Cena", source: "Livro Base", desc: "Cria ilusão sensorial visual ou sonora." },
-    { name: "Tela de Ruído", element: "Energia", circle: 2, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base v1.3", desc: "30 PV temporários contra dano balístico/corte/impacto/perfuração ou reação com RD 15; Verdadeiro (4º círculo) cria esfera." },
-    { name: "Teletransporte", element: "Energia", circle: 4, exec: "Padrão", range: "Toque", target: "Até 5 voluntários", duration: "Instantânea", source: "Livro Base v1.3", desc: "Teletransporta até 1.000 km mediante teste de Ocultismo (DT 25/30/35)." },
-    { name: "Tentáculos de Lodo", element: "Morte", circle: 3, exec: "Padrão", range: "Médio", target: "Círculo de 6m de raio", duration: "Cena", source: "Livro Base v1.3", desc: "Tentáculos de Lodo agarram (Ocultismo vs. manobra) e esmagam por 4d6 (metade impacto, metade Morte)." },
-    { name: "Terceiro Olho", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Livro Base v1.3", desc: "Enxerga auras paranormais em alcance longo e identifica poderes/rituais de ser em alcance médio." },
-    { name: "Transfigurar Água", element: "Energia", circle: 3, exec: "Padrão", range: "Longo", target: "Esfera de 30m de raio", duration: "Cena", source: "Livro Base v1.3", desc: "Congelar, derreter, enchente, evaporar (5d8 Energia) ou partir corpos d'água." },
-    { name: "Transfigurar Terra", element: "Energia", circle: 3, exec: "Padrão", range: "Longo", target: "9 cubos de 1,5m", duration: "Instantânea", source: "Livro Base v1.3", desc: "Amolecer (10d6 impacto em desabamento), modelar ou solidificar terra/pedra." },
-    { name: "Transfusão Vital", element: "Sangue", circle: 2, exec: "Padrão", range: "Toque", target: "1 ser", duration: "Instantânea", source: "Livro Base v1.3", desc: "Perde até 30 PV (sem ir abaixo de 1 PV) para curar a mesma quantidade em outro ser." },
-    { name: "Velocidade Mortal", element: "Morte", circle: 2, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Sustentada", source: "Livro Base v1.3", desc: "Concede ação de movimento adicional por turno (não usada para conjurar rituais)." },
-    { name: "Vidência", element: "Conhecimento", circle: 3, exec: "Completa", range: "Ilimitado", target: "1 ser", duration: "5 rodadas", source: "Livro Base v1.3", desc: "Observa e ouve alvo por superfície reflexiva (Vontade anula)." },
-    { name: "Vínculo de Sangue", element: "Sangue", circle: 4, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Cena", source: "Livro Base v1.3", desc: "Divide dano sofrido entre você e o alvo (ou vice-versa)." },
-    { name: "Vomitar Pestes", element: "Sangue", circle: 3, exec: "Padrão", range: "Médio", target: "Enxame Grande (3m)", duration: "Sustentada", source: "Livro Base v1.3", desc: "Enxame causa 5d12 dano de Sangue no fim do turno (Reflexos reduz à metade); move 12m." },
-    { name: "Zerar Entropia", element: "Morte", circle: 3, exec: "Padrão", range: "Curto", target: "1 pessoa", duration: "Cena", source: "Livro Base v1.3", desc: "Deixa alvo paralisado (lento se passar em Vontade)." },
+    // Operacionais
+    { id: "algemas", name: "Algemas", type: "operacional", subtype: "operacional", cat: 0, spaces: 1, desc: "Prende pulsos (-5 mãos, impede conjuração; Acrobacia DT 30 escapa)." },
+    { id: "bandoleira", name: "Bandoleira", type: "operacional", subtype: "operacional", cat: 1, spaces: 1, desc: "1x/rodada, saca ou guarda item como ação livre." },
+    { id: "binoculos", name: "Binóculos", type: "operacional", subtype: "operacional", cat: 0, spaces: 1, desc: "+5 em Percepção para observar coisas distantes." },
+    { id: "cicatrizante", name: "Cicatrizante", type: "operacional", subtype: "operacional", cat: 1, spaces: 1, desc: "Ação padrão: cura 2d8+2 PV em você ou ser adjacente." },
+    { id: "corda", name: "Corda (10m)", type: "operacional", subtype: "operacional", cat: 0, spaces: 1, desc: "+5 em Atletismo para descer/subir." },
+    { id: "equip_sobrevivencia", name: "Equip. de Sobrevivência", type: "operacional", subtype: "operacional", cat: 0, spaces: 2, desc: "+5 em Sobrevivência para acampar/orientar-se sem treinamento." },
+    { id: "lanterna_tatica", name: "Lanterna Tática", type: "operacional", subtype: "operacional", cat: 1, spaces: 1, desc: "Cone 9m; movimento pode ofuscar ser em alcance curto." },
+    { id: "mascara_gas", name: "Máscara de Gás", type: "operacional", subtype: "operacional", cat: 0, spaces: 1, desc: "+10 em Fortitude contra efeitos de respiração." },
+    { id: "mochila_militar", name: "Mochila Militar", type: "operacional", subtype: "operacional", cat: 1, spaces: 0, bonusCapacity: 2, desc: "Não ocupa espaço e aumenta sua capacidade de carga em +2 espaços." },
+    { id: "oculos_termica", name: "Óculos de Visão Térmica", type: "operacional", subtype: "operacional", cat: 1, spaces: 1, desc: "Elimina penalidade em testes por camuflagem." },
+    { id: "pe_cabra", name: "Pé de Cabra", type: "operacional", subtype: "operacional", cat: 0, spaces: 1, desc: "+5 em Força para arrombar portas (atua como bastão)." },
+    { id: "soqueira", name: "Soqueira", type: "operacional", subtype: "operacional", cat: 0, spaces: 1, desc: "+1 dano desarmado, torna letal. Pode receber modificações/maldições de corpo a corpo." },
+    { id: "taser", name: "Taser", type: "operacional", subtype: "operacional", cat: 1, spaces: 1, desc: "Padrão: 1d6 eletricidade e atordoado 1 rodada (2 usos)." },
+    { id: "traje_hazmat", name: "Traje Hazmat", type: "operacional", subtype: "operacional", cat: 1, spaces: 2, desc: "+5 resistências ambientais e RD químico 10." },
 
-    // Sobrevivendo ao Horror - Novos Rituais
-    { name: "Esfolar", element: "Sangue", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "3d4+3 dano de corte e sangrando (Reflexos parcial reduz dano à metade e evita sangramento)." },
-    { name: "Sede de Adrenalina", element: "Sangue", circle: 2, exec: "Reação", range: "Pessoal", target: "Você", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "Repete Acrobacia/Atletismo falho usando PRE ou reduz dano de impacto em 20 (deixa atordoado por 1 rodada se reduzir dano)." },
-    { name: "Odor da Caçada", element: "Sangue", circle: 3, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Sobrevivendo ao Horror", desc: "Recebe faro; em perseguição ganha +5 Atletismo e não perde PV por esforço extra, mas sofre fome/sede na cena seguinte." },
-    { name: "Martírio de Sangue", element: "Sangue", circle: 4, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Até fim da cena (transformação)", source: "Sobrevivendo ao Horror", desc: "Faro, visão no escuro, cura acelerada 10, +10 ataque/dano corpo a corpo e Defesa, +30 PV temp; vira criatura de Sangue ao fim da cena." },
-    { name: "Apagar as Luzes", element: "Morte", circle: 1, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "Apaga fontes de luz em alcance curto e concede visão no escuro até o fim da cena." },
-    { name: "Língua Morta", element: "Morte", circle: 2, exec: "Padrão", range: "Toque", target: "1 cadáver", duration: "Sustentada", source: "Sobrevivendo ao Horror", desc: "Cadáver responde 1 pergunta/rodada até 3 rodadas; na 3ª vira esqueleto de Lodo." },
-    { name: "Fedor Pútrido", element: "Morte", circle: 3, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Sustentada", source: "Sobrevivendo ao Horror", desc: "+5 Furtividade, +10 Enganação para fingir-se de morto e -1 visibilidade parado; sofre 1d4 dano de Morte/rodada." },
-    { name: "Singularidade Temporal", element: "Morte", circle: 4, exec: "Padrão", range: "Curto", target: "1 objeto não paranormal Médio", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "Avança estado temporal de objeto para decomposição/dano/destruição." },
-    { name: "Desfazer Sinapses", element: "Conhecimento", circle: 1, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "2d6+2 dano de Conhecimento e frustrado por 1 rodada (Vontade parcial reduz à metade e evita condição)." },
-    { name: "Aurora da Verdade", element: "Conhecimento", circle: 2, exec: "Padrão", range: "Curto", target: "Esfera de 3m de raio", duration: "Sustentada", source: "Sobrevivendo ao Horror", desc: "Obriga a falar apenas a verdade e revela escondidos/invisíveis na área (Vontade parcial)." },
-    { name: "Relembrar Fragmento", element: "Conhecimento", circle: 3, exec: "Padrão", range: "Toque", target: "1 objeto escrito", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "Restaura texto danificado/ilegível enquanto toca o objeto." },
-    { name: "Pronunciar Sigilo", element: "Conhecimento", circle: 4, exec: "Padrão", range: "Curto", target: "1 ser", duration: "Instantânea / variável", source: "Sobrevivendo ao Horror", desc: "Escolhe entre Esquecer (atordoado 1d4+1 rodadas), Cegar ou Inexistir (1d4+1 rodadas)." },
-    { name: "Overclock", element: "Energia", circle: 1, exec: "Reação", range: "Pessoal", target: "Você", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "Em teste de Tecnologia com eletrônico, disputa jogo de estátua para obter informação; aparelho sofre flickering/pane." },
-    { name: "Tremeluzir", element: "Energia", circle: 2, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Sustentada", source: "Sobrevivendo ao Horror", desc: "Atravessa objetos sólidos (movimento; 25% de chance de falhar) e corta caminho em perseguição; sofre 1d4 Energia/rodada." },
-    { name: "Mutar", element: "Energia", circle: 3, exec: "Padrão", range: "Pessoal", target: "Você", duration: "Cena", source: "Sobrevivendo ao Horror", desc: "Isola sons emitidos e recebidos: +10 Furtividade e -1 visibilidade; jogador não fala na mesa sem permissão." },
-    { name: "Milagre Ionizante", element: "Energia", circle: 3, exec: "Completa", range: "Toque", target: "1 ser", duration: "Instantânea", source: "Sobrevivendo ao Horror", desc: "Remove condição, doença ou veneno (exceto Energia/permanentes); alvo testa Fortitude DT 30 ou é incubado pelo vírus do infecticídio." }
-  ];
+    // Paranormais
+    { id: "componentes_ritualisticos", name: "Componentes Ritualísticos", type: "paranormal", subtype: "paranormal", cat: 0, spaces: 1, desc: "Necessários para conjurar rituais do elemento escolhido (exceto Medo)." },
+    { id: "amarras_elemento", name: "Amarras de Elemento", type: "paranormal", subtype: "paranormal", cat: 2, spaces: 1, desc: "Imobiliza criaturas vulneráveis ao elemento." },
+    { id: "camera_aura", name: "Câmera de Aura Paranormal", type: "paranormal", subtype: "paranormal", cat: 2, spaces: 1, desc: "Padrão e 1 PE: revela auras paranormais em fotos." },
+    { id: "emissor_pulsos", name: "Emissor de Pulsos Paranormais", type: "paranormal", subtype: "paranormal", cat: 2, spaces: 1, desc: "Atrai criaturas do mesmo elemento e afasta do oposto." },
+    { id: "escuta_ruidos", name: "Escuta de Ruídos Paranormais", type: "paranormal", subtype: "paranormal", cat: 2, spaces: 1, desc: "+5 em Ocultismo para identificar criatura." },
+    { id: "medidor_membrana", name: "Medidor de Estabilidade da Membrana", type: "paranormal", subtype: "paranormal", cat: 2, spaces: 1, desc: "Avalia o estado da Membrana em uma área." },
+    { id: "scanner_manifestacao", name: "Scanner de Manifestação Paranormal", type: "paranormal", subtype: "paranormal", cat: 2, spaces: 1, desc: "1 PE/rodada: detecta direção de manifestações em alcance longo." },
 
-  const CURSES_WEAPON = [
-    { name: "Antielemento", element: "Conhecimento", catDelta: 2, desc: "+4d8 de dano contra criaturas de um elemento (rolar 1d4) pagando 2 PE/PD ao acertar." },
-    { name: "Ritualística", element: "Conhecimento", catDelta: 2, desc: "Armazena ritual de alvo/área e descarrega como ação livre ao acertar ataque." },
-    { name: "Senciente", element: "Conhecimento", catDelta: 2, desc: "Movimento e 2 PE/PD fazem arma flutuar e atacar 1x/rodada em alcance curto (1 PE/PD/rodada para manter)." },
-    { name: "Empuxo", element: "Energia", catDelta: 2, desc: "Arma corpo a corpo pode ser arremessada com +1 dado de dano e volta no mesmo turno." },
-    { name: "Energética", element: "Energia", catDelta: 2, desc: "Gaste 2 PE/PD por ataque para +5 ataque, ignorar RD e converter dano para Energia." },
-    { name: "Vibrante", element: "Energia", catDelta: 2, desc: "Concede Ataque Extra (ou -1 PE/PD se já possuir)." },
-    { name: "Consumidora", element: "Morte", catDelta: 2, desc: "Alvos atingidos ficam lentos na cena; 2 PE/PD ao acertar deixam imóvel por 1 rodada." },
-    { name: "Erosiva", element: "Morte", catDelta: 2, desc: "+1d8 dano de Morte; 2 PE/PD ao acertar causam +2d4 Morte no início dos próximos 2 turnos." },
-    { name: "Repulsora", element: "Morte", catDelta: 2, desc: "+2 Defesa empunhada; 2 PE/PD ao bloquear dão +5 extra na Defesa." },
-    { name: "Lancinante", element: "Sangue", catDelta: 2, desc: "+1d8 dano de Sangue (multiplicado em crítico)." },
-    { name: "Predadora", element: "Sangue", catDelta: 2, desc: "Ignora camuflagem/cobertura leves, +1 alcance em distância e duplica margem de ameaça." },
-    { name: "Sanguinária", element: "Sangue", catDelta: 2, desc: "Aplica sangramento cumulativo; crítico deixa fraco e dá 2d10 PV temporários." }
-  ];
+    // Itens Amaldiçoados Especiais
+    { id: "coracao_pulsante", name: "Coração Pulsante", type: "especial_amaldicoado", element: "sangue", cat: 2, spaces: 1, desc: "Reação reduz dano à metade (Fortitude DT 15+5/uso ou destrói)." },
+    { id: "coroa_espinhos", name: "Coroa de Espinhos", type: "especial_amaldicoado", element: "sangue", cat: 2, spaces: 1, desc: "Reação transforma dano mental em dano de Sangue (não recupera SAN por descanso)." },
+    { id: "perola_sangue", name: "Pérola de Sangue", type: "especial_amaldicoado", element: "sangue", cat: 2, spaces: 1, desc: "Movimento: +5 em AGI, FOR e VIG até o fim da cena (Fortitude DT 20 ao fim)." },
+    { id: "punhos_enraivecidos", name: "Punhos Enraivecidos", type: "especial_amaldicoado", element: "sangue", cat: 2, spaces: 1, desc: "Ataques desarmados +1d8 Sangue e letais; ataques extras por 2/4/6 PE." },
+    { id: "cranio_espiral", name: "Crânio Espiral", type: "especial_amaldicoado", element: "morte", cat: 2, spaces: 1, desc: "1x/rodada livre: +1 ação padrão (Vontade DT 15+5/uso ou envelhece 1d4 anos)." },
+    { id: "casaco_lodo", name: "Casaco de Lodo", type: "especial_amaldicoado", element: "morte", cat: 2, spaces: 1, desc: "RD 5 corte, impacto, Morte e perfuração; vulnerabilidade a balístico e Energia." },
+    { id: "mascara_sombras", name: "Máscara das Pessoas nas Sombras", type: "especial_amaldicoado", element: "conhecimento", cat: 2, spaces: 1, desc: "RD Conhecimento 10; movimento e 2 PE para teletransportar entre sombras." },
+    { id: "lanterna_reveladora", name: "Lanterna Reveladora", type: "especial_amaldicoado", element: "conhecimento", cat: 2, spaces: 1, desc: "Padrão e 1 PE: emite luz com efeito de Terceiro Olho." },
+    { id: "arcabuz_moretti", name: "Arcabuz dos Moretti", type: "especial_amaldicoado", element: "energia", cat: 2, spaces: 1, desc: "Arma simples fogo 1 mão, +2 ataque, dano 1d6->2d4..2d20 Energia, x3, sem munição." },
+    { id: "peitoral_segunda_chance", name: "Peitoral da Segunda Chance", type: "especial_amaldicoado", element: "energia", cat: 2, spaces: 1, desc: "Ao chegar a 0 PV, gasta 5 PE para reanimar com 4d10 PV (10% de chance de explodir)." },
+    { id: "relogio_arnaldo", name: "Relógio de Arnaldo", type: "especial_amaldicoado", element: "energia", cat: 2, spaces: 1, desc: "1x/rodada, gaste 1 PE (+1/uso) para rolar novamente qualquer dado com resultado 1." },
+    { id: "jaqueta_verissimo", name: "Jaqueta de Veríssimo", type: "especial_amaldicoado", element: "medo", cat: 4, spaces: 1, desc: "RD paranormal 15; reação e 2 PE para receber dano no lugar de aliado adjacente." },
+    { id: "selo_paranormal", name: "Selo Paranormal", type: "especial_amaldicoado", element: "variavel", cat: 1, spaces: 1, desc: "Contém um ritual pronto para conjuração única (categoria = círculo do ritual)." }
+  ],
 
-  const CURSES_PROTECTION = [
-    { name: "Abascanta", element: "Conhecimento", catDelta: 2, desc: "+5 em resistências contra rituais; 1x/cena pode refletir ritual gastando reação e PE/PD igual ao custo." },
-    { name: "Profética", element: "Conhecimento", catDelta: 2, desc: "RD Conhecimento 10 e gasta 2 PE/PD para rolar resistência novamente." },
-    { name: "Sombria", element: "Conhecimento", catDelta: 2, desc: "+5 Furtividade sem penalidade de carga; movimento e 1 PE/PD dão aparência de roupa comum." },
-    { name: "Cinética", element: "Energia", catDelta: 2, desc: "+2 Defesa e RD 2 (leve/escudo) ou RD 5 (pesada)." },
-    { name: "Lépida", element: "Energia", catDelta: 2, desc: "+10 Atletismo e +3m deslocamento; 2 PE/PD ignoram terreno difícil, dão escalada e anulam queda até 9m." },
-    { name: "Voltaica", element: "Energia", catDelta: 2, desc: "RD Energia 10; movimento e 2 PE/PD causam 2d6 Energia a adjacentes no fim do turno." },
-    { name: "Letárgica", element: "Morte", catDelta: 2, desc: "+2 Defesa e 25% (leve/escudo) ou 50% (pesada) de chance de ignorar dano extra de crítico/furtivo." },
-    { name: "Repulsiva", element: "Morte", catDelta: 2, desc: "RD Morte 10; movimento e 2 PE/PD cobrem de Lodo (2d8 Morte em quem atacar corpo a corpo)." },
-    { name: "Regenerativa", element: "Sangue", catDelta: 2, desc: "RD Sangue 10; movimento e 1 PE/PD recuperam 1d12 PV." },
-    { name: "Sádica", element: "Sangue", catDelta: 2, desc: "No início do turno, +1 ataque e dano a cada 10 de dano sofrido desde o fim do turno anterior." }
-  ];
+  MODIFICACOES: {
+    arma_cac: [
+      { id: "certeira", name: "Certeira", effect: "+2 em testes de ataque." },
+      { id: "cruel", name: "Cruel", effect: "+2 em rolagens de dano." },
+      { id: "discreta", name: "Discreta", effect: "+5 em Crime para ocultar e reduz espaço em -1." },
+      { id: "perigosa", name: "Perigosa", effect: "+2 em margem de ameaça." },
+      { id: "tatica", name: "Tática", effect: "Pode sacar como ação livre." }
+    ],
+    arma_fogo: [
+      { id: "alongada", name: "Alongada", effect: "+2 em testes de ataque." },
+      { id: "calibre_grosso", name: "Calibre Grosso", effect: "Aumenta o dano em mais um dado do mesmo tipo." },
+      { id: "compensador", name: "Compensador", effect: "Anula penalidade por rajadas (apenas automáticas)." },
+      { id: "discreta", name: "Discreta", effect: "+5 em Crime para ocultar e reduz espaço em -1." },
+      { id: "ferrolho_automatico", name: "Ferrolho Automático", effect: "A arma se torna automática." },
+      { id: "mira_laser", name: "Mira Laser", effect: "+2 em margem de ameaça." },
+      { id: "mira_telescopica", name: "Mira Telescópica", effect: "Aumenta alcance em 1 categoria e Ataque Furtivo em qualquer alcance." },
+      { id: "silenciador", name: "Silenciador", effect: "Reduz em -2d20 penalidade de Furtividade após atacar." },
+      { id: "tatica", name: "Tática", effect: "Pode sacar como ação livre." },
+      { id: "visao_calor", name: "Visão de Calor", effect: "Ignora camuflagem." }
+    ],
+    municao: [
+      { id: "dum_dum", name: "Dum Dum", effect: "+1 em multiplicador de crítico." },
+      { id: "explosiva", name: "Explosiva", effect: "Aumenta o dano em +2d6." }
+    ],
+    protecao: [
+      { id: "antibombas", name: "Antibombas", effect: "+5 em resistência contra efeitos de área (apenas pesada)." },
+      { id: "blindada", name: "Blindada", effect: "Aumenta RD para 5 e espaço em +1 (apenas pesada)." },
+      { id: "discreta_prot", name: "Discreta", effect: "+5 em ocultar e reduz espaço em -1 (apenas leve)." },
+      { id: "reforcada", name: "Reforçada", effect: "Aumenta Defesa em +2 e espaço em +1." }
+    ],
+    acessorio: [
+      { id: "aprimorado", name: "Aprimorado", effect: "Aumenta um bônus em perícia para +5." },
+      { id: "discreto_ac", name: "Discreto", effect: "+5 em ocultar e reduz espaço em -1." },
+      { id: "funcao_adicional", name: "Função Adicional", effect: "Concede +2 a uma perícia adicional." },
+      { id: "instrumental", name: "Instrumental", effect: "Funciona como um kit de perícia." }
+    ]
+  },
 
-  const CURSED_ARTIFACTS = [
-    // Livro Base
-    { name: "Coração Pulsante", element: "Sangue", category: 2, spaces: 1, source: "Livro Base", desc: "Reação espreme para reduzir dano pela metade (Fortitude DT 15+5/uso ou destrói)." },
-    { name: "Coroa de Espinhos", element: "Sangue", category: 2, spaces: 1, source: "Livro Base", desc: "Reação (1x/rodada) converte dano mental em dano de Sangue; bloqueia recuperação de SAN por descanso." },
-    { name: "Frasco de Vitalidade", element: "Sangue", category: 2, spaces: 1, source: "Livro Base", desc: "Armazena até 20 PV próprios em 1 min e bebe em ação padrão para recuperar (Fortitude DT 20)." },
-    { name: "Pérola de Sangue", element: "Sangue", category: 2, spaces: 1, source: "Livro Base", desc: "Movimento absorve para +1d20 em FOR, AGI e VIG até o fim da cena (Fortitude DT 20 ao fim ou fatigado/morrendo)." },
-    { name: "Punhos Enraivecidos", element: "Sangue", category: 2, spaces: 1, source: "Livro Base", desc: "Ataques desarmados causam +1d8 Sangue letal e permitem ataques extras pagando 2 PE/PD por ataque já feito no turno." },
-    { name: "Seringa de Transfiguração", element: "Sangue", category: 2, spaces: 1, source: "Livro Base", desc: "Coleta e injeta sangue para Distorcer Aparência por 1 dia (1 em 1d6 ao reverter causa -1 PV permanente)." },
-    { name: "Amarras Mortais", element: "Morte", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão e 2 PE/PD agarram alvo Grande ou menor em alcance curto (+10 teste); movimento puxa adjacente." },
-    { name: "Casaco de Lodo", element: "Morte", category: 2, spaces: 1, source: "Livro Base", desc: "RD 5 contra corte, impacto, Morte e perfuração; vulnerabilidade a balístico e Energia." },
-    { name: "Coletora", element: "Morte", category: 2, spaces: 1, source: "Livro Base", desc: "Ação completa em alvo morrendo mata e armazena 1d8 PE (até 20 PE) após 1 semana de porte." },
-    { name: "Crânio Espiral", element: "Morte", category: 2, spaces: 1, source: "Livro Base", desc: "Ação livre (1x/rodada) dá ação padrão adicional (Vontade DT 15+5/uso ou envelhece 1d4 anos)." },
-    { name: "Frasco de Lodo", element: "Morte", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão cura 6d8+20 PV em ferida recente (ou par: 3d8+10 PV; ímpar: 3d8+10 dano de Morte)." },
-    { name: "Vislumbre do Fim", element: "Morte", category: 2, spaces: 1, source: "Livro Base", desc: "Ação de movimento revela contador de morte ou pior resistência e vulnerabilidades do alvo." },
-    { name: "Anéis do Elo Mental", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "Conecta duas pessoas após 24h usando melhor Vontade entre ambas, compartilhando dano mental e condições." },
-    { name: "Lanterna Reveladora", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão e 1 PE/PD emitem luz com efeito de Terceiro Olho e atraem criaturas de Sangue iluminadas." },
-    { name: "Máscara das Pessoas nas Sombras", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "RD Conhecimento 10; movimento e 2 PE/PD teletransportam entre sombras em alcance médio." },
-    { name: "Munição Jurada", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "Vinculada a um alvo: +10 ataque, dobra margem de ameaça e +6d12 dano de Conhecimento (impõe -2 Defesa/ataque contra outros)." },
-    { name: "Pergaminho da Pertinácia", element: "Conhecimento", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão concede 5 PE/PD temporários até o fim da cena (Ocultismo DT 15+5/uso ou desfaz)." },
-    { name: "Arcabuz dos Moretti", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Arma simples de fogo (1 mão), +2 ataque, dano de Energia (1d6 define dado: 2d4 a 2d20), crítico x3, sem munição." },
-    { name: "Bateria Reversa", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão e 2 PE/PD drenam ou recarregam eletrônico em alcance curto (Ocultismo DT 15+5/uso ou explode 12d6 Energia)." },
-    { name: "Peitoral da Segunda Chance", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Ao ir a 0 PV, gasta 5 PE/PD para voltar com 4d10 PV (1 em 1d10 mata instantaneamente)." },
-    { name: "Relógio de Arnaldo", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Item único: 1x/rodada gasta PE (1+uso/dia) para rolar novamente qualquer dado com resultado 1." },
-    { name: "Talismã da Sorte", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Reação e 3 PE/PD rolam 1d4 ao sofrer dano: 2–3 anula, 4 anula e queima, 1 dobra dano e queima." },
-    { name: "Teclado de Conexão Neural", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "+10 hackear e metade do tempo para localizar arquivos, mas causa 1d6 dano mental/rodada." },
-    { name: "Tela do Pesadelo", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Ação padrão e 2 PE/PD armam tela: próximo a tocar testa Vontade (DT+5) ou fica atordoado e sofre 4d6 mental/rodada." },
-    { name: "Veículo Energizado", element: "Energia", category: 2, spaces: 1, source: "Livro Base", desc: "Dispensa combustível; reação e Pilotagem DT 25 tornam veículo e ocupantes incorpóreos contra colisão." },
-    { name: "Jaqueta de Veríssimo", element: "Medo", category: 4, spaces: 1, source: "Livro Base", desc: "Item único (Cat. IV): RD paranormal 15; reação e 2 PE/PD absorvem dano de aliado adjacente." },
-    { name: "Dedo Decepado", element: "Medo", category: 2, spaces: 1, source: "Livro Base", desc: "Concede poder paranormal do antigo dono após 1 semana (1 em 1d4 ao dormir/relaxar anula recuperação; -10 Diplomacia)." },
-    { name: "Selos Paranormais", element: "Medo", category: 1, spaces: 1, source: "Livro Base", desc: "Contém ritual (categoria = círculo do ritual); ativa sem componentes ritualísticos." },
+  MALDICOES: {
+    arma: [
+      { id: "antielemento", name: "Antielemento", element: "conhecimento", effect: "2 PE ao acertar criatura do elemento ligado: +4d8 de dano." },
+      { id: "ritualistica", name: "Ritualística", element: "conhecimento", effect: "Armazena ritual e descarrega como ação livre ao acertar." },
+      { id: "senciente", name: "Senciente", element: "conhecimento", effect: "Movimento e 2 PE: arma flutua e ataca sozinha (1 PE/turno)." },
+      { id: "empuxo", name: "Empuxo", element: "energia", effect: "Corpo a corpo pode ser arremessada, causa +1 dado e volta voando." },
+      { id: "energetica", name: "Energética", element: "energia", effect: "2 PE: +5 ataque, ignora RD e converte dano em Energia." },
+      { id: "vibrante", name: "Vibrante", element: "energia", effect: "Concede Ataque Extra (ou reduz custo em -1 PE)." },
+      { id: "consumidora", name: "Consumidora", element: "morte", effect: "Alvos ficam lentos; 2 PE deixa imóvel por 1 rodada." },
+      { id: "erosiva", name: "Erosiva", element: "morte", effect: "+1d8 de Morte; 2 PE causa +2d4 Morte por 2 rodadas." },
+      { id: "repulsora", name: "Repulsora", element: "morte", effect: "+2 Defesa empunhada; +5 Defesa ao bloquear (2 PE)." },
+      { id: "lancinante", name: "Lancinante", element: "sangue", effect: "+1d8 de Sangue (multiplicado em acertos críticos)." },
+      { id: "predadora", name: "Predadora", element: "sangue", effect: "Ignora camuflagem/cobertura leve, +1 alcance e duplica margem de ameaça." },
+      { id: "sanguinaria", name: "Sanguinária", element: "sangue", effect: "Causa sangramento cumulativo; crítico deixa fraco e dá 2d10 PV temp." }
+    ],
+    protecao: [
+      { id: "abascanta", name: "Abascanta", element: "conhecimento", effect: "+5 resistência contra rituais; 1x/cena reflete ritual." },
+      { id: "profetica", name: "Profética", element: "conhecimento", effect: "RD Conhecimento 10; 2 PE rola novamente teste de resistência." },
+      { id: "sombria", name: "Sombria", element: "conhecimento", effect: "+5 Furtividade, ignora carga na perícia e disfarça como roupa." },
+      { id: "cinetica", name: "Cinética", element: "energia", effect: "+2 Defesa e RD 2 (leve/escudo) ou RD 5 (pesada)." },
+      { id: "lepida", name: "Lépida", element: "energia", effect: "+10 Atletismo e +3m deslocamento; 2 PE ignora terreno difícil/queda 9m." },
+      { id: "voltaica", name: "Voltaica", element: "energia", effect: "RD Energia 10; movimento e 2 PE causa 2d6 Energia adjacentes." },
+      { id: "letargica", name: "Letárgica", element: "morte", effect: "+2 Defesa e 25% (leve) ou 50% (pesada) de ignorar crítico/furtivo." },
+      { id: "repulsiva", name: "Repulsiva", element: "morte", effect: "RD Morte 10; movimento e 2 PE causa 2d8 Morte em atacantes corpo a corpo." },
+      { id: "regenerativa", name: "Regenerativa", element: "sangue", effect: "RD Sangue 10; movimento e 1 PE recupera 1d12 PV." },
+      { id: "sadica", name: "Sádica", element: "sangue", effect: "+1 ataque e dano para cada 10 PV sofridos desde seu último turno." }
+    ],
+    acessorio: [
+      { id: "carisma", name: "Carisma", element: "conhecimento", effect: "+1 em Presença (não dá PE)." },
+      { id: "conjuracao", name: "Conjuração", element: "conhecimento", effect: "Contém 1 ritual de 1º círculo (-1 PE se já conhecer)." },
+      { id: "escudo_mental", name: "Escudo Mental", element: "conhecimento", effect: "Resistência a dano mental 10." },
+      { id: "reflexao", name: "Reflexão", element: "conhecimento", effect: "1x/rodada reflete ritual de volta ao conjurador." },
+      { id: "sagacidade", name: "Sagacidade", element: "conhecimento", effect: "+1 em Intelecto (não dá perícias/treinamento)." },
+      { id: "defesa_ac", name: "Defesa", element: "energia", effect: "+5 na Defesa." },
+      { id: "destreza", name: "Destreza", element: "energia", effect: "+1 em Agilidade." },
+      { id: "potencia", name: "Potência", element: "energia", effect: "+1 na DT de habilidades, poderes e rituais." },
+      { id: "esforco_adicional", name: "Esforço Adicional", element: "morte", effect: "+5 PE máximos (após 1 dia de uso)." },
+      { id: "disposicao", name: "Disposição", element: "sangue", effect: "+1 em Vigor." },
+      { id: "pujanca", name: "Pujança", element: "sangue", effect: "+1 em Força." },
+      { id: "vitalidade", name: "Vitalidade", element: "sangue", effect: "+15 PV máximos (após 1 dia de uso)." },
+      { id: "protecao_elemental", name: "Proteção Elemental", element: "variavel", effect: "RD 10 contra um elemento escolhido." }
+    ]
+  }
+};
 
-    // Sobrevivendo ao Horror - Novos Itens Amaldiçoados
-    { name: "Conector de Membros", element: "Sangue", category: 3, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Ação padrão reconecta membro/cabeça decepado em até 3 rodadas (25% de chance de ganho autônomo/efeito colateral)." },
-    { name: "Dose d'A Praga", element: "Sangue", category: 3, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Ação padrão aplica efeitos de Arma de Sangue e Sangue de Ferro até o fim da cena (Fortitude DT 20+5/dose ou 2d4 mental + Ódio Incontrolável)." },
-    { name: "Mandíbula Agonizante", element: "Sangue", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Arremessada em alcance médio, abafa sons em raio de 30m, passa automaticamente em distrair e atrai criaturas de Sangue." },
-    { name: "Retalho Tenebroso", element: "Sangue", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Máscara dá faro e visão no escuro, +1 dano/dia cumulativo, mas dá vulnerabilidade a Morte, -1d20 social e perda de 1d6 PV/dia." },
-    { name: "Ampulheta do Tempo Sofrido", element: "Morte", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Gaste 5 PE/PD para efeito imediato de ação de interlúdio (exige interlúdio para devolver tempo depois)." },
-    { name: "Injeção de Lodo", element: "Morte", category: 2, spaces: 0.5, source: "Sobrevivendo ao Horror", desc: "Ação padrão dá vulnerabilidade a balístico/Energia na cena, mas próxima queda a 0 PV deixa com 1 PV." },
-    { name: "Instantâneo Mortal", element: "Morte", category: 2, spaces: 0.5, source: "Sobrevivendo ao Horror", desc: "Gaste 1 PE/PD ao procurar pistas com perícia ligada à foto para +1d20 no teste." },
-    { name: "Projétil de Lodo (curto/longo)", element: "Morte", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Converte dano da arma em Morte, mas arma degrada e se desfaz ao fim da cena." },
-    { name: "Rádio Chiador", element: "Morte", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Indica direção e proximidade de criaturas paranormais em alcance extremo (pilhas duram 12h)." },
-    { name: "Câmera Obscura", element: "Conhecimento", category: 3, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Como lente de revelação (+10 DT); criaturas invisíveis/incorpóreas/camufladas que falharem sofrem 6d6 frio." },
-    { name: "Enxame Fantasmagórico", element: "Conhecimento", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Manto concede invisibilidade enquanto vestido, mas causa 1 dano mental inevitável/rodada." },
-    { name: "Repositório do Fracasso", element: "Conhecimento", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Acumula cargas (até 6) a cada 1 rolado por criatura paranormal; gasta carga para 1d4 PE/PD (-1 Vontade cumulativo)." },
-    { name: "Tábula do Saber Custoso", element: "Conhecimento", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Concede benefícios de treinado em uma perícia por 1 teste ao custo de perder SAN/PD igual ao atributo da perícia." },
-    { name: "Arreio Neural", element: "Energia", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Sofrendo 5+ dano de eletricidade/Energia, recupera 1 PE/PD (até 2x VIG/dia)." },
-    { name: "Centrifugador Existencial", element: "Energia", category: 3, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Ação padrão e 3 PE/PD dividem em duas linhas temporais com turno extra na última iniciativa (Ocultismo DT 15+5/uso)." },
-    { name: "Espelho Refletor", element: "Energia", category: 2, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Movimento dá +20 Percepção em ângulos; sacrificar evita e reflete dano de Energia." },
-    { name: "Fuzil Alheio", element: "Energia", category: 4, spaces: 2, source: "Sobrevivendo ao Horror", desc: "Fuzil de precisão com mira telescópica e laser, causa dano de Energia e não usa munição." },
-    { name: "A Primeira Adaga", element: "Medo", category: 3, spaces: 1, source: "Sobrevivendo ao Horror", desc: "Como componente ritualístico, aplica ampliador, perturbador, potencializador e prolongador (1 rodada), custando metade dos PV totais." }
-  ];
+// ============================================================================
+// EXPANSÃO SOBREVIVENDO AO HORROR (v1.2) — INTEGRADO SEM CONFLITOS
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D) return;
 
-  const CONDITIONS = [
-    "Abalado", "Agarrado", "Alquebrado", "Apavorado", "Asfixiado", "Atordoado",
-    "Caído", "Cego", "Confuso", "Debilitado", "Desprevenido", "Doente",
-    "Em Chamas", "Enjoado", "Enlouquecendo", "Enredado", "Envenenado",
-    "Esmorecido", "Exausto", "Fascinado", "Fatigado", "Fraco", "Frustrado",
-    "Imóvel", "Inconsciente", "Indefeso", "Lento", "Machucado", "Morrendo",
-    "Ofuscado", "Paralisado", "Pasmo", "Perturbado", "Petrificado",
-    "Sangrando", "Surdo", "Surpreendido", "Vulnerável"
-  ];
+  // 1. 20 Novas Origens (Sobrevivendo ao Horror)
+  D.ORIGENS.push(
+    { id: 'amigo_dos_animais', name: 'Amigo dos Animais', skills: ['adestramento', 'percepcao'], power: 'Companheiro Animal', desc: 'Entende intenções de animais e possui um aliado animal (+2 em 1 perícia; em NEX 35% bônus de aliado; em NEX 70% habilidade de aliado).' },
+    { id: 'astronauta', name: 'Astronauta', skills: ['ciencias', 'fortitude'], power: 'Acostumado ao Extremo', desc: 'Quando sofre dano de fogo, frio ou mental, gaste 1 PE para reduzir em 5 (+1 PE por uso na mesma cena).' },
+    { id: 'chef_outro_lado', name: 'Chef do Outro Lado', skills: ['ocultismo', 'profissao'], power: 'Fome do Outro Lado', desc: 'Prepara pratos com ingredientes de criaturas (DT 15+O): fornece RD 10 contra o elemento (ou vulnerabilidade em falha). Perde 1 SAN perm por refeição.' },
+    { id: 'colegial', name: 'Colegial', skills: ['atualidades', 'tecnologia'], power: 'Poder da Amizade', desc: 'Escolha um melhor amigo. Em alcance médio e podendo trocar olhares, recebe +2 em todos os testes de perícia.' },
+    { id: 'cosplayer', name: 'Cosplayer', skills: ['artes', 'vontade'], power: 'Não É Fantasia, É Cosplay!', desc: 'Pode usar Artes para disfarce e recebe +2 em testes de perícia relacionados ao cosplay que estiver vestindo.' },
+    { id: 'diplomata', name: 'Diplomata', skills: ['atualidades', 'diplomacia'], power: 'Conexões', desc: '+2 em Diplomacia. Pode gastar 10 min e 2 PE para substituir testes ligados a um NPC aliado por Diplomacia.' },
+    { id: 'explorador', name: 'Explorador', skills: ['fortitude', 'sobrevivencia'], power: 'Manual do Sobrevivente', desc: 'Gaste 2 PE para +5 ao resistir a armadilhas, clima, doenças, fome, venenos, etc. Sono precário conta como normal.' },
+    { id: 'experimento', name: 'Experimento', skills: ['atletismo', 'fortitude'], power: 'Mutação', desc: 'Recebe RD 2 e +2 em uma perícia de FOR, AGI ou VIG à escolha. Sofre -1d20 em Diplomacia.' },
+    { id: 'fanatico_criaturas', name: 'Fanático por Criaturas', skills: ['investigacao', 'ocultismo'], power: 'Conhecimento Oculto', desc: 'Pode usar Ocultismo para identificar criaturas por rastros/imagens e recebe +2 em todos os testes contra a criatura identificada na missão.' },
+    { id: 'fotografo', name: 'Fotógrafo', skills: ['artes', 'percepcao'], power: 'Através da Lente', desc: 'Gaste 2 PE para +5 em Investigação ou Percepção ao analisar fotos ou olhar através de uma câmera.' },
+    { id: 'inventor_paranormal', name: 'Inventor Paranormal', skills: ['profissao', 'vontade'], power: 'Invenção Paranormal', desc: 'Possui um invento (Cat 0, 1 esp.) que executa 1 ritual de 1º círculo sem gastar PE via Profissão (engenheiro) DT 15 (+5 por ativação).' },
+    { id: 'jovem_mistico', name: 'Jovem Místico', skills: ['ocultismo', 'religiao'], power: 'A Culpa é das Estrelas', desc: 'Escolha um número da sorte (1-6). No início da cena, gaste 1 PE e role 1d6: se acertar, +2 em perícias na cena.' },
+    { id: 'legista', name: 'Legista do Turno da Noite', skills: ['ciencias', 'medicina'], power: 'Luto Habitual', desc: 'Sofre metade do dano mental por cenas de cadáveres/morte; gaste 2 PE para +5 em Medicina (primeiros socorros/necropsia).' },
+    { id: 'mateiro', name: 'Mateiro', skills: ['percepcao', 'sobrevivencia'], power: 'Mapa Celeste', desc: 'Sempre sabe os pontos cardeais sob o céu; gaste 2 PE para rolar novamente Sobrevivência.' },
+    { id: 'mergulhador', name: 'Mergulhador', skills: ['atletismo', 'fortitude'], power: 'Fôlego de Nadador', desc: '+5 PV, prende a respiração por 2x VIG rodadas e nada com deslocamento normal.' },
+    { id: 'motorista', name: 'Motorista', skills: ['pilotagem', 'reflexos'], power: 'Mãos no Volante', desc: 'Sem penalidade em ataques em veículos em movimento; gaste 2 PE para +5 em Pilotagem ou resistência enquanto pilota.' },
+    { id: 'nerd_entusiasta', name: 'Nerd Entusiasta', skills: ['ciencias', 'tecnologia'], power: 'O Inteligentão', desc: 'O bônus da ação de interlúdio Ler aumenta em +1 dado (de +1d6 para +2d6).' },
+    { id: 'profetizado', name: 'Profetizado', skills: ['vontade'], power: 'Luta ou Fuga', desc: '+2 em Vontade (+1 perícia ligada à premonição). Quando surge referência à sua premonição, ganha +2 PE/PD temporários na cena.' },
+    { id: 'psicologo', name: 'Psicólogo', skills: ['intuicao', 'profissao'], power: 'Terapia', desc: 'Usa Profissão (psicólogo) como Diplomacia; 1x/rodada gaste 2 PE para substituir teste de resistência mental falho em alcance curto.' },
+    { id: 'reporter_investigativo', name: 'Repórter Investigativo', skills: ['atualidades', 'investigacao'], power: 'Encontrar a Verdade', desc: 'Usa Investigação para persuadir/mudar atitude; gaste 2 PE para +5 em Investigação.' }
+  );
 
-  const WEAPON_MODS = [
-    { name: "Alongada", target: "Fogo", catDelta: 1, atkBonus: 2, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "+2 nos testes de ataque (armas de fogo)." },
-    { name: "Calibre Grosso", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "1x", spaceDelta: 0, desc: "Aumenta o dano em mais um dado do mesmo tipo (exige munição de calibre grosso)." },
-    { name: "Certeira", target: "Corpo/Disparo", catDelta: 1, atkBonus: 2, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "+2 nos testes de ataque." },
-    { name: "Compensador", target: "Automática", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Anula penalidade por disparar rajadas." },
-    { name: "Cruel", target: "Corpo/Disparo", catDelta: 1, atkBonus: 0, dmgBonus: 2, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "+2 nas rolagens de dano." },
-    { name: "Discreta", target: "Geral", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: -1, desc: "+5 em Crime para ser ocultada e reduz espaço em -1." },
-    { name: "Ferrolho Automático", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Torna a arma automática." },
-    { name: "Mira Laser", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 2, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Aumenta margem de ameaça em +2." },
-    { name: "Mira Telescópica", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Aumenta alcance em 1 passo e permite Ataque Furtivo em qualquer alcance." },
-    { name: "Perigosa", target: "Corpo/Disparo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 2, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Aumenta margem de ameaça em +2." },
-    { name: "Silenciador", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Reduz penalidade em Furtividade para esconder-se após atacar no mesmo turno." },
-    { name: "Tática", target: "Corpo/Disparo/Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Permite sacar a arma como ação livre." },
-    { name: "Visão de Calor", target: "Fogo", catDelta: 1, atkBonus: 0, dmgBonus: 0, critRangeBonus: 0, critMultBonus: 0, extraDice: "", spaceDelta: 0, desc: "Ignora camuflagem do alvo." }
-  ];
-
-  const PROTECTION_MODS = [
-    { name: "Antibombas", target: "Pesada", catDelta: 1, defBonus: 0, rdBonus: 0, spaceDelta: 0, desc: "+5 em testes de resistência contra efeitos de área." },
-    { name: "Blindada", target: "Pesada", catDelta: 1, defBonus: 0, rdBonus: 5, spaceDelta: 1, desc: "Aumenta RD para 5 e o espaço ocupado em +1." },
-    { name: "Discreta", target: "Leve", catDelta: 1, defBonus: 0, rdBonus: 0, spaceDelta: -1, desc: "+5 em Crime para ocultar e reduz espaço em -1." },
-    { name: "Reforçada", target: "Proteção", catDelta: 1, defBonus: 2, rdBonus: 0, spaceDelta: 1, desc: "Aumenta Defesa fornecida em +2 e espaço em +1." }
-  ];
-
-  const ACCESSORY_MODS = [
-    { name: "Aprimorado", catDelta: 1, desc: "Aumenta bônus em perícia do acessório para +5." },
-    { name: "Discreto", catDelta: 1, spaceDelta: -1, desc: "+5 em Crime para ocultar e reduz espaço em -1." },
-    { name: "Função Adicional", catDelta: 1, desc: "Concede +2 em uma perícia adicional." },
-    { name: "Instrumental", catDelta: 1, desc: "Funciona como kit de perícia específico." }
-  ];
-
-  const PATENT_TIERS = [
-    { name: "Recruta", minPp: 0, credit: "Baixo", cat0: 2, cat1: 0, cat2: 0, cat3: 0, cat4: 0 },
-    { name: "Operador", minPp: 20, credit: "Médio", cat0: 3, cat1: 1, cat2: 0, cat3: 0, cat4: 0 },
-    { name: "Agente Especial", minPp: 50, credit: "Médio", cat0: 3, cat1: 1, cat2: 2, cat3: 0, cat4: 0 },
-    { name: "Oficial de Operações", minPp: 100, credit: "Alto", cat0: 3, cat1: 3, cat2: 2, cat3: 1, cat4: 0 },
-    { name: "Agente de Elite", minPp: 200, credit: "Ilimitado", cat0: 3, cat1: 3, cat2: 3, cat3: 2, cat4: 0 }
-  ];
-
-  window.ORDEM_DATA = {
-    NEX_LEVELS,
-    ATTRIBUTES,
-    ELEMENTS,
-    MEMBRANE_STATES,
-    SKILLS,
-    ORIGINS,
-    GENERAL_POWERS,
-    PARANORMAL_POWERS,
-    CLASSES,
-    WEAPONS,
-    PROTECTIONS,
-    GENERAL_ITEMS,
-    RITUALS,
-    CURSES_WEAPON,
-    CURSES_PROTECTION,
-    CURSED_ARTIFACTS,
-    WEAPON_MODS,
-    PROTECTION_MODS,
-    ACCESSORY_MODS,
-    CONDITIONS,
-    PATENT_TIERS
+  // 2. Nova Classe: O Sobrevivente (Estágios 1 a 5)
+  D.CLASSES.sobrevivente = {
+    id: 'sobrevivente',
+    name: 'Sobrevivente',
+    isSurvivor: true,
+    pvBase: 8,
+    pvPerNex: 2,
+    peBase: 2,
+    pePerNex: 1,
+    sanBase: 8,
+    sanPerNex: 2,
+    baseSkillsCount: 1,
+    fixedSkillChoices: [],
+    proficiencies: ['Armas simples'],
+    grauTreinamentoBase: 0,
+    baseAbility: {
+      name: 'Empenho & Cicatrizado',
+      desc: 'Estágio 1: Empenho (gaste 1 PE para +2 em teste de perícia). Estágio 3: Aumento de Atributo (+1 até máx. 3). Estágio 5: Cicatrizado (sacrifica 1 PV perm para ignorar dano mental/PE ou 1 PE perm para metade dano físico).'
+    },
+    powers: [],
+    tracks: [
+      {
+        id: 'durao',
+        name: 'Durão',
+        abilities: {
+          '2': { name: 'Durão (Estágio 2)', desc: 'Você recebe +4 PV (e +2 PV adicionais ao subir para o 3º estágio).' },
+          '4': { name: 'Pancada Forte (Estágio 4)', desc: 'Ao atacar, gaste 1 PE para +1d20. Se virar Combatente, Ataque Especial custa -1 PE.' }
+        }
+      },
+      {
+        id: 'esperto',
+        name: 'Esperto',
+        abilities: {
+          '2': { name: 'Esperto (Estágio 2)', desc: 'Você se torna treinado em uma perícia adicional à sua escolha.' },
+          '4': { name: 'Entendido (Estágio 4)', desc: 'Escolha 2 perícias treinadas: gaste 1 PE para +1d4. Se virar Especialista, Perito custa -1 PE.' }
+        }
+      },
+      {
+        id: 'esoterico',
+        name: 'Esotérico',
+        abilities: {
+          '2': { name: 'Esotérico (Estágio 2)', desc: 'Gaste ação padrão e 1 PE para sentir energias paranormais em alcance curto.' },
+          '4': { name: 'Iniciado (Estágio 4)', desc: 'Aprende e pode conjurar 1 ritual de 1º círculo (soma aos 3 rituais se virar Ocultista).' }
+        }
+      }
+    ]
   };
+
+  // 3. Novos Poderes e Trilhas das Classes Principais
+  D.CLASSES.combatente.powers.push(
+    { id: 'apego_angustiado', name: 'Apego Angustiado', req: null, desc: 'Não fica inconsciente por estar morrendo, mas perde 2 SAN por rodada consciente nessa condição.' },
+    { id: 'caminho_para_forca', name: 'Caminho para Forca', req: null, desc: 'Em perseguição, gaste 1 PE na ação sacrifício para +2d20 aos aliados; em furtividade, reduzir visibilidade em -2.' },
+    { id: 'ciente_das_cicatrizes', name: 'Ciente das Cicatrizes', req: 'Treinado em Luta ou Pontaria', desc: 'Usa Luta ou Pontaria para pistas sobre armas, ferimentos ou necropsia.' },
+    { id: 'correria_desesperada', name: 'Correria Desesperada', req: null, desc: '+3m de deslocamento e +1d20 em testes para fugir em perseguições.' },
+    { id: 'engolir_o_choro', name: 'Engolir o Choro', req: null, desc: 'Não sofre penalidades por condições em testes para fugir e Furtividade.' },
+    { id: 'instinto_de_fuga', name: 'Instinto de Fuga', req: 'Treinado em Intuição', desc: '+2 em todos os testes de perícia durante cenas de perseguição.' },
+    { id: 'mochileiro', name: 'Mochileiro', req: 'Vig 2', desc: 'Limite de carga aumenta em +5 espaços e beneficia-se de uma vestimenta adicional.' },
+    { id: 'paranoia_defensiva', name: 'Paranoia Defensiva', req: null, desc: '1x/cena, gaste 1 rodada e 3 PE para dar +5 Defesa no próximo ataque ou +5 em 1 teste para o grupo.' },
+    { id: 'sacrificar_os_joelhos', name: 'Sacrificar os Joelhos', req: 'Treinado em Atletismo', desc: '1x/cena de perseguição, gaste 2 PE em esforço extra para passar automaticamente.' },
+    { id: 'sem_tempo_irmao', name: 'Sem Tempo, Irmão', req: null, desc: '1x/cena de investigação, passa automaticamente em facilitar investigação, mas rola evento de investigação.' },
+    { id: 'valentao', name: 'Valentão', req: null, desc: 'Usa Força no lugar de Presença para Intimidação; 1x/cena gaste 1 PE para assustar como ação livre.' }
+  );
+
+  D.CLASSES.combatente.tracks.push(
+    {
+      id: 'agente_secreto',
+      name: 'Agente Secreto',
+      abilities: {
+        '10': { name: 'Carteirada', desc: 'Treinamento/+2 em Diplomacia ou Enganação e documentos oficiais que dão acesso e porte legal.' },
+        '40': { name: 'O Sorriso', desc: '+2 em Diplomacia e Enganação; gaste 2 PE para repetir rolagem falha; 1x/cena acalma a si mesmo com Diplomacia.' },
+        '65': { name: 'Método Investigativo', desc: 'Urgência de investigação +1 rodada; gaste 2 PE para anular evento de investigação.' },
+        '99': { name: 'Multifacetado', desc: '1x/cena gaste 5 SAN para receber habilidades até NEX 65% de outra trilha de combatente ou especialista.' }
+      }
+    },
+    {
+      id: 'cacador',
+      name: 'Caçador',
+      abilities: {
+        '10': { name: 'Rastrear o Paranormal', desc: 'Treinamento/+2 em Sobrevivência e usa para identificar criaturas, rastros e pistas paranormais.' },
+        '40': { name: 'Estudar Fraquezas', desc: 'Em interlúdio com pista do alvo, descobre fraqueza e ganha +1 por pista em testes contra o ser.' },
+        '65': { name: 'Atacar das Sombras', desc: 'Sem penalidade de movimento em Furtividade; ataque silencioso reduz penalidade para -1d20; visibilidade inicial -1.' },
+        '99': { name: 'Estudar a Presa', desc: 'Transforma um tipo de criatura em presa: +1d20 em perícias, +1 margem/multiplicador crítico e RD 5.' }
+      }
+    },
+    {
+      id: 'monstruoso',
+      name: 'Monstruoso',
+      abilities: {
+        '10': { name: 'Ser Amaldiçoado', desc: 'Treinamento/+2 em Ocultismo. Escolha 1 elemento e cumpra etapa diária para ganhar RD 5 e bônus elementais.' },
+        '40': { name: 'Ser Macabro', desc: 'RD aumenta para 10; ganha atributo alternativo para PE e poderes elementais avançados.' },
+        '65': { name: 'Ser Assustador', desc: 'RD 15, -1 PRE permanente, e manifestações físicas extremas (mordida, regeneração no crítico, etc.).' },
+        '99': { name: 'Ser Aterrorizante', desc: 'RD 20, conta como criatura paranormal, efeitos permanentes e ritual supremo do elemento.' }
+      }
+    }
+  );
+
+  D.CLASSES.especialista.powers.push(
+    { id: 'acolher_o_terror', name: 'Acolher o Terror', req: null, desc: 'Pode se entregar para o medo uma vez adicional por sessão.' },
+    { id: 'contatos_oportunos', name: 'Contatos Oportunos', req: 'Treinado em Crime', desc: 'Em interlúdio, recruta um aliado temporário até o fim da missão.' },
+    { id: 'disfarce_sutil', name: 'Disfarce Sutil', req: 'Pre 2, treinado em Enganação', desc: 'Gaste 1 PE para disfarce em ação completa sem kit (+5 com kit).' },
+    { id: 'esconderijo_desesperado', name: 'Esconderijo Desesperado', req: null, desc: 'Sem penalidade em Furtividade ao se mover normal; esconder-se reduz visibilidade em -2.' },
+    { id: 'especialista_diletante', name: 'Especialista Diletante', req: 'NEX 30%', desc: 'Aprende 1 poder que não pertença à sua classe (exceto trilha/paranormal).' },
+    { id: 'flashback', name: 'Flashback', req: null, desc: 'Recebe o poder de uma segunda origem à sua escolha.' },
+    { id: 'leitura_fria', name: 'Leitura Fria', req: 'Treinado em Intuição', desc: 'Em interlúdio, faz 3 perguntas a um NPC; ganha +2 PE temp por pergunta não respondida.' },
+    { id: 'maos_firmes', name: 'Mãos Firmes', req: 'Treinado em Furtividade', desc: 'Gaste 2 PE para +1d20 em Furtividade ao esconder-se ou manipular objetos.' },
+    { id: 'plano_de_fuga', name: 'Plano de Fuga', req: null, desc: 'Usa Intelecto para criar obstáculos em perseguição; 1x/cena gaste 2 PE para sucesso automático.' },
+    { id: 'remoer_memorias', name: 'Remoer Memórias', req: 'Int 1', desc: '1x/cena gaste 2 PE para substituir teste de INT/PRE por teste de Intelecto DT 15.' },
+    { id: 'resistir_a_pressao', name: 'Resistir à Pressão', req: 'Treinado em Investigação', desc: '1x/cena de investigação gaste 5 PE para +1 rodada de urgência e +2 em perícias para todos.' }
+  );
+
+  D.CLASSES.especialista.tracks.push(
+    {
+      id: 'bibliotecario',
+      name: 'Bibliotecário',
+      abilities: {
+        '10': { name: 'Conhecimento Prático', desc: 'Gaste 2 PE (1 PE com Conhecimento Aplicado) para usar Intelecto em qualquer perícia exceto Luta/Pontaria.' },
+        '40': { name: 'Leitor Contumaz', desc: 'Dados de interlúdio Ler viram 1d8 e aplicam-se a qualquer perícia (+1d8 por 2 PE).' },
+        '65': { name: 'Rato de Biblioteca', desc: '1x/cena em local com livros, recebe benefícios de Ler ou Revisar Caso em minutos/1 rodada.' },
+        '99': { name: 'A Força do Saber', desc: '+1 Intelecto, soma INT no total de PE e muda atributo-base de 1 perícia para INT.' }
+      }
+    },
+    {
+      id: 'perseverante',
+      name: 'Perseverante',
+      abilities: {
+        '10': { name: 'Soluções Improvisadas', desc: 'Gaste 2 PE para rolar novamente 1 dado de um teste recém-realizado.' },
+        '40': { name: 'Fuga Obstinada', desc: '+1d20 em testes para fugir; em perseguição suporta até 4 falhas.' },
+        '65': { name: 'Determinação Inquestionável', desc: '1x/cena gaste 5 PE e ação padrão para remover condição de medo, mental ou paralisia.' },
+        '99': { name: 'Só Mais um Passo...', desc: '1x/rodada, ao cair a 0 PV, gaste 5 PE para ficar com 1 PV (exceto dano massivo).' }
+      }
+    },
+    {
+      id: 'muambeiro',
+      name: 'Muambeiro',
+      abilities: {
+        '10': { name: 'Mascate', desc: 'Treinamento em Profissão (armeiro, engenheiro ou químico), +5 espaços de carga e -10 DT em itens improvisados.' },
+        '40': { name: 'Fabricação Própria', desc: 'Leva metade do tempo para fabricar itens mundanos em campo.' },
+        '65': { name: 'Laboratório de Campo', desc: 'Treinamento/+5 em Profissão e pode fabricar/consertar itens paranormais (3 ações de interlúdio).' },
+        '99': { name: 'Achado Conveniente', desc: 'Gaste ação completa e 5 PE para produzir item até Cat III (exceto paranormal) até o fim da cena.' }
+      }
+    }
+  );
+
+  D.CLASSES.ocultista.powers.push(
+    { id: 'deixe_os_sussurros', name: 'Deixe os Sussurros Guiarem', req: null, desc: '1x/cena gaste 2 PE e 1 rodada para +2 em investigação, mas perde 1 SAN ao falhar em testes.' },
+    { id: 'dominio_esoterico', name: 'Domínio Esotérico', req: 'Int 3', desc: 'Pode combinar os efeitos de até dois catalisadores ritualísticos ao lançar um ritual.' },
+    { id: 'estalos_macabros', name: 'Estalos Macabros', req: null, desc: 'Gaste 1 PE para usar Ocultismo ao distrair/fintar (+5 contra pessoas ou animais).' },
+    { id: 'minha_dor_impulsiona', name: 'Minha Dor me Impulsiona', req: 'Vig 2', desc: 'Se tiver sofrido ao menos 5 de dano, gaste 1 PE para +1d6 em Acrobacia, Atletismo ou Furtividade.' },
+    { id: 'nos_olhos_do_monstro', name: 'Nos Olhos do Monstro', req: null, desc: 'Gaste 1 rodada e 3 PE encarando uma criatura para +5 em testes contra ela (exceto ataque).' },
+    { id: 'olhar_sinistro', name: 'Olhar Sinistro', req: 'Pre 1', desc: 'Usa Presença para Ocultismo e pode usar Ocultismo para coagir.' },
+    { id: 'sentido_premonitorio', name: 'Sentido Premonitório', req: null, desc: 'Gaste 3 PE (+1 PE/rodada) fora de combate para prever eventos de investigação/furtividade/perseguição.' },
+    { id: 'sincronia_paranormal', name: 'Sincronia Paranormal', req: 'Pre 2', desc: 'Gaste ação padrão e 2 PE (+1 PE/rodada) para distribuir PRE dados de bônus em testes de INT/PRE aos aliados.' },
+    { id: 'tracado_conjuratorio', name: 'Traçado Conjuratório', req: null, desc: 'Gaste 1 PE e ação completa para traçar símbolo no chão: +2 Ocultismo, resistência e DT de rituais.' }
+  );
+
+  D.CLASSES.ocultista.tracks.push(
+    {
+      id: 'exorcista',
+      name: 'Exorcista',
+      abilities: {
+        '10': { name: 'Revelação do Mal', desc: 'Treinamento/+2 em Religião e usa no lugar de Investigação, Percepção e Ocultismo para rastros/seres paranormais.' },
+        '40': { name: 'Poder da Fé', desc: 'Veterano/+1d20 em Religião; gaste 2 PE ao falhar em resistência para repetir usando Religião.' },
+        '65': { name: 'Parareligiosidade', desc: 'Ao conjurar um ritual, gaste +2 PE para adicionar efeito de um catalisador ritualístico.' },
+        '99': { name: 'Chagas da Resistência', desc: 'Quando SAN é reduzida a 0, pode gastar 10 PV para ficar com SAN 1.' }
+      }
+    },
+    {
+      id: 'possuido',
+      name: 'Possuído',
+      abilities: {
+        '10': { name: 'Poder Não Desejado', desc: 'Recebe Transcender no lugar de poderes de ocultista e ganha Pontos de Possessão (3 + 2 por Transcender) para curar PV/PE.' },
+        '40': { name: 'As Sombras Dentro de Mim', desc: 'Recupera 2 PP por dormir; gaste 2 PE para +1d20 em Acrobacia/Atletismo/Furtividade.' },
+        '65': { name: 'Ele Me Ensina', desc: 'Escolha entre Transcender ou 1º poder de outra trilha de ocultista.' },
+        '99': { name: 'Tornamo-nos Um', desc: 'Recebe dádiva suprema conforme sua afinidade elemental (Obsessão, Tempo, Saber ou Espaço).' }
+      }
+    },
+    {
+      id: 'parapsicologo',
+      name: 'Parapsicólogo',
+      abilities: {
+        '10': { name: 'Terapia', desc: 'Usa Profissão (psicólogo) como Diplomacia e gaste 2 PE para substituir resistência mental falha em alcance curto.' },
+        '40': { name: 'Palavras-chave', desc: 'Ao acalmar, gaste até seu limite de PE para curar 1 SAN (ou 1 PD) por PE gasto.' },
+        '65': { name: 'Reprogramação Mental', desc: 'Gaste 5 PE e interlúdio para conceder 1 poder geral, de classe ou 10% de trilha a um aliado voluntário.' },
+        '99': { name: 'A Sanidade Está Lá Fora', desc: 'Gaste movimento e 5 PE para remover todas as condições de medo/mentais de um alvo adjacente.' }
+      }
+    }
+  );
+
+  // 4. Seção de Poderes Gerais (34 novos + 4 do livro básico)
+  D.GENERAL_POWERS = [
+    { id: 'acrobatico', name: 'Acrobático', req: 'Agi 2', desc: 'Treinado/+2 Acrobacia; terreno difícil não reduz deslocamento nem impede investidas.' },
+    { id: 'as_do_volante', name: 'Ás do Volante', req: 'Agi 2', desc: 'Treinado/+2 Pilotagem; 1x/rodada evita dano ao veículo com teste de Pilotagem.' },
+    { id: 'atletico', name: 'Atlético', req: 'For 2', desc: 'Treinado/+2 Atletismo e recebe +3m em seu deslocamento.' },
+    { id: 'atraente', name: 'Atraente', req: 'Pre 2', desc: '+5 em Artes, Diplomacia, Enganação e Intimidação contra alvos potencialmente atraídos.' },
+    { id: 'dedos_ageis', name: 'Dedos Ágeis', req: 'Agi 2', desc: 'Treinado/+2 Crime; arromba com ação padrão, furta com livre (1x/rodada) e sabota com completa.' },
+    { id: 'detector_de_mentiras', name: 'Detector de Mentiras', req: 'Pre 2', desc: 'Treinado/+2 Intuição; outros seres sofrem -10 em Enganação para mentir para você.' },
+    { id: 'especialista_emergencias', name: 'Especialista em Emergências', req: 'Int 2', desc: 'Treinado/+2 Medicina; aplica cicatrizantes/medicamentos com ação de movimento.' },
+    { id: 'estigmado', name: 'Estigmado', req: null, desc: 'Pode converter dano mental de efeitos de medo em perda de PV.' },
+    { id: 'foco_em_pericia', name: 'Foco em Perícia', req: 'Treinado na perícia', desc: 'Escolha uma perícia (exceto Luta/Pontaria): rola +1d20 nela. Repetível.' },
+    { id: 'inventario_organizado', name: 'Inventário Organizado', req: 'Int 2', desc: 'Soma seu Intelecto ao limite de espaços de carga; itens de 0,5 espaço passam a ocupar 0,25.' },
+    { id: 'informado', name: 'Informado', req: 'Int 2', desc: 'Treinado/+2 Atualidades; pode usar Atualidades para testes de informação.' },
+    { id: 'interrogador', name: 'Interrogador', req: 'For 2', desc: 'Treinado/+2 Intimidação; coagir como ação padrão (1x/cena por pessoa).' },
+    { id: 'mentiroso_nato', name: 'Mentiroso Nato', req: 'Pre 2', desc: 'Treinado/+2 Enganação; reduz penalidade por mentiras implausíveis para -1d20.' },
+    { id: 'observador', name: 'Observador', req: 'Int 2', desc: 'Treinado/+2 Investigação e soma seu Intelecto em Intuição.' },
+    { id: 'pai_de_pet', name: 'Pai de Pet', req: 'Pre 2', desc: 'Treinado/+2 Adestramento e possui pet aliado que dá +2 em duas perícias.' },
+    { id: 'palavras_de_devocao', name: 'Palavras de Devoção', req: 'Pre 2', desc: 'Treinado/+2 Religião; 1x/cena gaste 3 PE e ação completa para dar RD mental 5 até 2x PRE alvos.' },
+    { id: 'parceiro', name: 'Parceiro', req: 'Treinado em Diplomacia, NEX 30%', desc: 'Possui um parceiro aliado fiel de um tipo à sua escolha.' },
+    { id: 'pensamento_tatico', name: 'Pensamento Tático', req: 'Int 2', desc: 'Treinado/+2 Tática; analisar terreno dá ação de movimento extra na 1ª rodada ao grupo.' },
+    { id: 'personalidade_esoterica', name: 'Personalidade Esotérica', req: 'Int 2', desc: 'Recebe +3 PE (ou PD) e treinamento/+2 em Ocultismo.' },
+    { id: 'persuasivo', name: 'Persuasivo', req: 'Pre 2', desc: 'Treinado/+2 Diplomacia; reduz penalidade por pedidos perigosos/custosos em -5.' },
+    { id: 'pesquisador_cientifico', name: 'Pesquisador Científico', req: 'Int 2', desc: 'Treinado/+2 Ciências; usa Ciências para identificar criaturas e animais.' },
+    { id: 'proativo', name: 'Proativo', req: 'Agi 2', desc: 'Treinado/+2 Iniciativa; ao tirar 19 ou 20 na Iniciativa, ganha 1 ação padrão extra no 1º turno.' },
+    { id: 'provisoes_emergencia', name: 'Provisões de Emergência', req: null, desc: '1x/missão em interlúdio, recupera esconderijo com novos equipamentos da sua patente.' },
+    { id: 'racionalidade_inflexivel', name: 'Racionalidade Inflexível', req: 'Int 3', desc: 'Usa Intelecto no lugar de Presença em Vontade e para calcular seus PE (ou PD).' },
+    { id: 'rato_de_computador', name: 'Rato de Computador', req: 'Int 2', desc: 'Treinado/+2 Tecnologia; hackeia como ação completa e procura pistas no PC sem gastar rodada.' },
+    { id: 'resposta_rapida', name: 'Resposta Rápida', req: 'Agi 2', desc: 'Treinado/+2 Reflexos; gaste 2 PE ao falhar em Percepção para evitar desprevenido usando Reflexos.' },
+    { id: 'talentoso', name: 'Talentoso', req: 'Pre 2', desc: 'Treinado/+2 Artes; +1 bônus em impressionar a cada 5 pontos acima da DT.' },
+    { id: 'teimosia_obstinada', name: 'Teimosia Obstinada', req: 'Pre 2', desc: 'Treinado/+2 Vontade; gaste 2 PE para +5 contra condição mental ou mudança de atitude.' },
+    { id: 'tenacidade', name: 'Tenacidade', req: 'Vig 2', desc: 'Treinado/+2 Fortitude; morrendo mas consciente, testa Fortitude DT 20+10 como livre para encerrar morrendo.' },
+    { id: 'sentidos_agucados', name: 'Sentidos Aguçados', req: 'Pre 2', desc: 'Treinado/+2 Percepção; não fica desprevenido contra invisíveis e rerrola falha de camuflagem.' },
+    { id: 'sobrevivencialista', name: 'Sobrevivencialista', req: 'Int 2', desc: 'Treinado/+2 Sobrevivência; +2 contra clima e terreno difícil natural não atrapalha.' },
+    { id: 'sorrateiro', name: 'Sorrateiro', req: 'Agi 2', desc: 'Treinado/+2 Furtividade; sem penalidade ao se mover normal furtivo ou seguir.' },
+    { id: 'vitalidade_reforcada', name: 'Vitalidade Reforçada', req: 'Vig 2', desc: 'Recebe +1 PV para cada 5% de NEX (ou nível) e +2 em Fortitude.' },
+    { id: 'vontade_inabalavel', name: 'Vontade Inabalável', req: 'Pre 2', desc: 'Recebe +1 PE (ou PD) para cada 10% de NEX e +2 em Vontade.' }
+  ];
+
+  // 5. Novos Poderes Paranormais (8)
+  D.PARANORMAL_POWERS.push(
+    { id: 'espreitar_da_besta', name: 'Espreitar da Besta', element: 'sangue', req: null, repeatable: false, desc: '+5 em Furtividade; em perseguição como caçador usa Furtividade; ações discretas sem -1d20.', affinity: 'Bônus em Furtividade aumenta para +10.' },
+    { id: 'instintos_sanguinarios', name: 'Instintos Sanguinários', element: 'sangue', req: null, repeatable: false, desc: 'Recebe visão no escuro e faro.', affinity: 'Não pode ser flanqueado nem fica desprevenido; +5 contra armadilhas.' },
+    { id: 'antecipar_vitalidade', name: 'Antecipar Vitalidade', element: 'morte', req: null, repeatable: false, desc: 'Acumula cargas (máx. VIG) para +1d20 em testes; perde 1 carga em vez de curar PV ao dormir.', affinity: 'Limite +2 cargas; perde 2 cargas por ação dormir.' },
+    { id: 'aura_de_pavor', name: 'Aura de Pavor', element: 'morte', req: null, repeatable: false, desc: 'Gaste 2 PE e movimento para deixar 1 alvo em alcance médio apavorado (Von DT PRE reduz para abalado).', affinity: 'DT +5 e afeta quaisquer alvos escolhidos no alcance.' },
+    { id: 'absorver_conhecimento', name: 'Absorver Conhecimento', element: 'conhecimento', req: null, repeatable: false, desc: 'Gaste 1 PE e completa com fonte escrita para resposta automática; aumenta dado de Ler em 1 passo.', affinity: 'Rituais de Conhecimento em 1 pessoa ao toque custam -1 PE.' },
+    { id: 'apatia_herege', name: 'Apatia Herege', element: 'conhecimento', req: 'Conhecimento 1', repeatable: false, desc: 'Gaste 2 PE para rolar novamente teste contra condição de medo.', affinity: 'Pode decidir após saber o resultado e escolhe a melhor rolagem.' },
+    { id: 'conexao_empatica', name: 'Conexão Empática', element: 'energia', req: 'Energia 1', repeatable: false, desc: 'Gaste ação completa e 2 PE para conversar com objeto elétrico ligado.', affinity: '+5 em perícias de INT ou PRE com o item.' },
+    { id: 'valer_se_do_caos', name: 'Valer-se do Caos', element: 'energia', req: null, repeatable: false, desc: 'Adiciona +1d20 ao teste, mas se falhar ou dado extra <= 5, perde 1d4 SAN.', affinity: 'Só perde SAN se falhar ou dado extra for 1 ou 2.' }
+  );
+
+  // 6. Novos Rituais (16)
+  D.RITUAIS.push(
+    { id: 'esfolar', name: 'Esfolar', circle: 1, element: 'sangue', exec: 'Padrão', range: 'Curto', target: '1 ser', duration: 'Instantânea', res: 'Reflexos parcial', desc: 'Agulhas rubras causam 3d4+3 corte e deixam sangrando.', discente: '+2 PE: médio, 5d4+5, explosão 6m. Requer 2º círculo.', verdadeiro: '+5 PE: longo, 10d4+10, explosão 6m, não evita sangrando. Requer 3º círculo.' },
+    { id: 'sede_de_adrenalina', name: 'Sede de Adrenalina', circle: 2, element: 'sangue', exec: 'Reação', range: 'Pessoal', target: 'Você', duration: 'Instantânea', res: 'Nenhuma', desc: 'Repete falha em Acrobacia/Atletismo usando PRE, ou reduz dano de impacto em 20 (fica 1 rodada atordoado).', discente: '+3 PE: reduz impacto em 40.', verdadeiro: '+7 PE: reduz impacto em 70. Requer 4º círculo e afinidade.' },
+    { id: 'odor_da_cacada', name: 'Odor da Caçada', circle: 3, element: 'sangue', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Cena', res: 'Nenhuma', desc: 'Recebe faro e +5 em Atletismo em perseguições sem perder PV em esforço extra. Sofre fome/sede na próxima cena.', discente: '+4 PE: toque, 1 ser.', verdadeiro: '+9 PE: curto, até 5 seres. Requer afinidade.' },
+    { id: 'martirio_de_sangue', name: 'Martírio de Sangue', circle: 4, element: 'sangue', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Veja texto', res: 'Nenhuma', desc: 'Sacrifício supremo: +10 ataque/dano CaC e Defesa, cura acelerada 10, 30 PV temp. Ao fim da cena, vira criatura de Sangue.', discente: '+5 PE: +20 bônus e 50 PV temp. Requer afinidade.', verdadeiro: null },
+    { id: 'apagar_as_luzes', name: 'Apagar as Luzes', circle: 1, element: 'morte', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Instantânea', res: 'Nenhuma', desc: 'Apaga fontes de luz em alcance curto e concede visão no escuro até o fim da cena.', discente: '+2 PE: alcance longo. Requer 2º círculo.', verdadeiro: '+5 PE: longo + até 5 aliados ganham visão no escuro. Requer 3º círculo.' },
+    { id: 'lingua_morta', name: 'Língua Morta', circle: 2, element: 'morte', exec: 'Padrão', range: 'Toque', target: '1 cadáver', duration: 'Sustentada', res: 'Nenhuma', desc: 'Cadáver responde 1 pergunta por rodada (até 3 rodadas), depois vira Esqueleto de Lodo.', discente: '+3 PE: 4 rodadas, vira Enraizado.', verdadeiro: '+7 PE: 5 rodadas, vira Marionete. Requer 4º círculo e afinidade.' },
+    { id: 'fedor_putrido', name: 'Fedor Pútrido', circle: 3, element: 'morte', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Sustentada', res: 'Nenhuma', desc: '+5 Furtividade, +10 Enganação para fingir de morto, -3d20 Diplomacia. Sofre 1d4 Morte/rodada.', discente: '+4 PE: toque, 1 ser voluntário.', verdadeiro: '+9 PE: curto, até 5 voluntários. Requer afinidade.' },
+    { id: 'singularidade_temporal', name: 'Singularidade Temporal', circle: 4, element: 'morte', exec: 'Padrão', range: 'Curto', target: '1 objeto Médio', duration: 'Instantânea', res: 'Fortitude anula (se em uso)', desc: 'Avança decomposição temporal de objeto, danificando-o (-5) ou destruindo-o.', discente: '+5 PE: objeto Grande.', verdadeiro: '+10 PE: objeto Enorme.' },
+    { id: 'desfazer_sinapses', name: 'Desfazer Sinapses', circle: 1, element: 'conhecimento', exec: 'Padrão', range: 'Curto', target: '1 ser', duration: 'Instantânea', res: 'Vontade parcial', desc: 'Causa 2d6+2 Conhecimento e deixa frustrado por 1 rodada.', discente: '+2 PE: longo, 3d6+3, até 5 seres. Requer 2º círculo.', verdadeiro: '+5 PE: extremo, 8d6+8, esmorecido (frustrado se passar). Requer 3º círculo.' },
+    { id: 'aurora_da_verdade', name: 'Aurora da Verdade', circle: 2, element: 'conhecimento', exec: 'Padrão', range: 'Curto', target: 'Esfera 3m', duration: 'Sustentada', res: 'Vontade parcial', desc: 'Todos na área são obrigados a falar a verdade e seres escondidos/invisíveis são revelados.', discente: '+3 PE: médio, 9m, exclui conjurador.', verdadeiro: '+7 PE: longo, cena, ouve tudo à distância. Requer 4º círculo e afinidade.' },
+    { id: 'relembrar_fragmento', name: 'Relembrar Fragmento', circle: 3, element: 'conhecimento', exec: 'Padrão', range: 'Toque', target: '1 objeto escrito', duration: 'Instantânea', res: 'Nenhuma', desc: 'Restaura texto danificado enquanto você o tocar.', discente: '+4 PE: restaurado até o fim da missão.', verdadeiro: '+9 PE: altera o texto de forma imperceptível até o fim da missão. Requer afinidade.' },
+    { id: 'pronunciar_sigilo', name: 'Pronunciar Sigilo', circle: 4, element: 'conhecimento', exec: 'Padrão', range: 'Curto', target: '1 ser', duration: 'Instantânea', res: 'Vontade parcial', desc: 'Pronuncia Sigilo causando Esquecer (atordoado 1d4+1), Cegar ou Inexistir (desaparece 1d4+1 rodadas).', discente: '+5 PE: extremo.', verdadeiro: '+10 PE: até 5 seres. Requer afinidade.' },
+    { id: 'overclock', name: 'Overclock', circle: 1, element: 'energia', exec: 'Reação', range: 'Pessoal', target: 'Você', duration: 'Instantânea', res: 'Nenhuma', desc: 'Ao falhar em Tecnologia, força aparelho a entregar informação via desafio de estátua, inutilizando-o depois.', discente: '+2 PE: tolera 1 erro. Requer 2º círculo.', verdadeiro: '+5 PE: tolera 2 erros. Requer 3º círculo.' },
+    { id: 'tremeluzir', name: 'Tremeluzir', circle: 2, element: 'energia', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Sustentada', res: 'Nenhuma', desc: 'Atravessa objetos sólidos (25% falha); sofre 1d4 Energia por rodada.', discente: '+3 PE: toque, 1 voluntário.', verdadeiro: '+7 PE: curto, até 5 voluntários. Requer 4º círculo.' },
+    { id: 'mutar', name: 'Mutar', circle: 3, element: 'energia', exec: 'Padrão', range: 'Pessoal', target: 'Você', duration: 'Cena', res: 'Nenhuma', desc: 'Inibe emissão e recepção de sons; +10 Furtividade e reduz ganho de visibilidade em 1.', discente: '+4 PE: toque, 1 ser.', verdadeiro: '+9 PE: curto, até 5 seres. Requer afinidade.' },
+    { id: 'milagre_ionizante', name: 'Milagre Ionizante', circle: 3, element: 'energia', exec: 'Completa', range: 'Toque', target: '1 ser', duration: 'Instantânea', res: 'Nenhuma', desc: 'Cura uma condição negativa, doença ou veneno. Alvo testa Fortitude DT 30 ou contrai infectcídio.', discente: null, verdadeiro: null }
+  );
+
+  // 7. Novas Armas, Equipamentos, Modificações e Itens Amaldiçoados
+  D.ITEMS_CATALOG.push(
+    // Armas Simples
+    { id: 'pregador_pneumatico', name: 'Pregador Pneumático', type: 'arma', subtype: 'arma_fogo', prof: 'simples', cat: 0, spaces: 1, dmg: '1d4', crit: 'x4', range: 'Curto', dmgType: 'Perfuração', desc: 'Dispara pregos (300/rolo). Conta como arma de fogo para poderes.' },
+    { id: 'estilingue', name: 'Estilingue', type: 'arma', subtype: 'arma_disparo', prof: 'simples', cat: 0, spaces: 1, dmg: '1d4', crit: 'x2', range: 'Curto', dmgType: 'Impacto', desc: 'Soma FOR no dano. Pode arremessar granadas em alcance longo.' },
+    { id: 'revolver_compacto', name: 'Revólver Compacto', type: 'arma', subtype: 'arma_fogo', prof: 'simples', cat: 1, spaces: 1, dmg: '2d4', crit: '19/x3', range: 'Curto', dmgType: 'Perfuração', desc: 'Se treinado em Crime, não ocupa espaço.' },
+    // Armas Táticas
+    { id: 'baioneta', name: 'Baioneta', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 0, spaces: 1, dmg: '1d4', crit: '19', range: 'Corpo a corpo', dmgType: 'Perfuração', agile: true, desc: 'Fixada em arma de fogo 2M vira ágil 1d6 (-1d20 nos tiros).' },
+    { id: 'faca_tatica', name: 'Faca Tática', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 1, spaces: 1, dmg: '1d6', crit: '19', range: 'Curto', dmgType: 'Corte', agile: true, desc: '+2 em contra-ataque; sacrifique + 2 PE para +20 RD no bloqueio.' },
+    { id: 'gancho_de_carne', name: 'Gancho de Carne', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 0, spaces: 1, dmg: '1d4', crit: 'x4', range: 'Corpo a corpo', dmgType: 'Perfuração', desc: 'Com corda/corrente ganha alcance 4,5m e ocupa 2 espaços.' },
+    { id: 'bastao_policial', name: 'Bastão Policial', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 1, spaces: 1, dmg: '1d6', crit: 'x2', range: 'Corpo a corpo', dmgType: 'Impacto', agile: true, desc: 'Ágil. +1 na Defesa ao usar esquiva.' },
+    { id: 'picareta', name: 'Picareta', type: 'arma', subtype: 'arma_cac', prof: 'tatica', cat: 0, spaces: 1, dmg: '1d6', crit: 'x4', range: 'Corpo a corpo', dmgType: 'Perfuração', desc: 'Ferramenta de mineração pesada improvisada para combate.' },
+    { id: 'shuriken', name: 'Shuriken', type: 'arma', subtype: 'arma_disparo', prof: 'tatica', cat: 1, spaces: 0.5, dmg: '1d4', crit: 'x2', range: 'Curto', dmgType: 'Perfuração', agile: true, desc: 'Se veterano em Pontaria, gaste 1 PE para ataque extra no mesmo alvo.' },
+    { id: 'pistola_pesada', name: 'Pistola Pesada', type: 'arma', subtype: 'arma_fogo', prof: 'tatica', cat: 1, spaces: 1, dmg: '2d8', crit: '18', range: 'Curto', dmgType: 'Balístico', desc: '-1d20 em ataque com 1 mão; 2 mãos anula penalidade.' },
+    { id: 'espingarda_cano_duplo', name: 'Espingarda de Cano Duplo', type: 'arma', subtype: 'arma_fogo', prof: 'tatica', cat: 2, spaces: 2, dmg: '4d6', crit: 'x3', range: 'Curto', dmgType: 'Balístico', desc: 'Dispare os 2 canos (-1d20) para 6d6 dano. Recarga movimento.' },
+    // Novos Acessórios, Explosivos, Operacionais & Paranormais
+    { id: 'amuleto_sagrado', name: 'Amuleto Sagrado', type: 'acessorio', cat: 0, spaces: 1, desc: 'Item vestido: +2 em Religião e Vontade.' },
+    { id: 'celular', name: 'Celular', type: 'acessorio', cat: 0, spaces: 1, desc: 'Com internet dá +2 em testes de informação; lanterna cone 4,5m.' },
+    { id: 'chave_fenda_universal', name: 'Chave de Fenda Universal', type: 'acessorio', cat: 0, spaces: 1, desc: '+2 para criar/reparar objetos ou apoio técnico.' },
+    { id: 'documentos_falsos', name: 'Documentos Falsos', type: 'acessorio', cat: 1, spaces: 1, desc: '+2 em Diplomacia, Enganação e Intimidação para se passar pela identidade.' },
+    { id: 'manual_operacional', name: 'Manual Operacional', type: 'acessorio', cat: 1, spaces: 1, desc: 'Ler em interlúdio permite usar 1 perícia como treinado até o próximo interlúdio.' },
+    { id: 'notebook', name: 'Notebook', type: 'acessorio', cat: 0, spaces: 2, desc: '+2 para informação com internet; +1 SAN ao relaxar no interlúdio.' },
+    { id: 'dinamite', name: 'Dinamite', type: 'explosivo', cat: 1, spaces: 1, desc: 'Raio 6m: 4d6 impacto + 4d6 fogo e em chamas (Ref DT Agi).' },
+    { id: 'explosivo_plastico', name: 'Explosivo Plástico', type: 'explosivo', cat: 1, spaces: 1, desc: 'Raio 3m: 16d6 impacto (dobro e ignora RD em objetos por especialista).' },
+    { id: 'granada_sonifero', name: 'Granada de Gás Sonífero', type: 'explosivo', cat: 1, spaces: 1, desc: 'Raio 6m: deixa alvos inconscientes ou exaustos/fatigados.' },
+    { id: 'granada_pem', name: 'Granada de PEM', type: 'explosivo', cat: 1, spaces: 1, desc: 'Raio 18m: desativa eletrônicos; 6d6 impacto e paralisia em criaturas de Energia.' },
+    { id: 'alimento_energetico', name: 'Alimento Energético', type: 'operacional', cat: 2, spaces: 1, desc: 'Ação padrão: recupera 1d4 PE.' },
+    { id: 'bracadeira_reforcada', name: 'Braçadeira Reforçada', type: 'operacional', cat: 1, spaces: 1, desc: 'Aumenta em +2 a RD recebida ao bloquear.' },
+    { id: 'cao_adestrado', name: 'Cão Adestrado', type: 'operacional', cat: 1, spaces: 0, desc: 'Aliado: +2 em Investigação e Percepção; 1 PE dá +2 Defesa por 1 rodada.' },
+    { id: 'coldre_saque_rapido', name: 'Coldre Saque Rápido', type: 'operacional', cat: 1, spaces: 1, desc: '1x/rodada saca/guarda arma de fogo leve como ação livre.' },
+    { id: 'oculos_visao_noturna', name: 'Óculos de Visão Noturna', type: 'operacional', cat: 1, spaces: 1, desc: 'Visão no escuro, mas -1d20 contra ofuscado e luz.' },
+    { id: 'catalisador_ampliador', name: 'Catalisador Ritualístico (Ampliador)', type: 'paranormal', cat: 1, spaces: 0.5, desc: 'Consumível: aumenta alcance do ritual em 1 passo ou dobra área.' },
+    { id: 'catalisador_perturbador', name: 'Catalisador Ritualístico (Perturbador)', type: 'paranormal', cat: 1, spaces: 0.5, desc: 'Consumível: aumenta a DT do ritual em +2.' },
+    { id: 'catalisador_potencializador', name: 'Catalisador Ritualístico (Potencializador)', type: 'paranormal', cat: 1, spaces: 0.5, desc: 'Consumível: +1 dado de dano do mesmo tipo.' },
+    { id: 'catalisador_prolongador', name: 'Catalisador Ritualístico (Prolongador)', type: 'paranormal', cat: 1, spaces: 0.5, desc: 'Consumível: dobra duração do ritual (não instantâneo/sustentado).' },
+    // Novos Itens Amaldiçoados (Tabela 1.6)
+    { id: 'ampulheta_tempo_sofrido', name: 'Ampulheta do Tempo Sofrido', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Morte. Gaste 5 PE para receber imediatamente os benefícios de 1 ação de interlúdio.' },
+    { id: 'arreio_neural', name: 'Arreio Neural', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Energia. Ao sofrer 5+ dano de eletricidade/Energia, recupera 1 PE (máx. 2x VIG/dia).' },
+    { id: 'camera_obscura', name: 'Câmera Obscura', type: 'especial_amaldicoado', cat: 3, spaces: 1, desc: 'Conhecimento. Revela invisíveis/incorpóreos (DT +10) e causa 6d6 frio se falhar.' },
+    { id: 'centrifugador_existencial', name: 'Centrifugador Existencial', type: 'especial_amaldicoado', cat: 3, spaces: 1, desc: 'Energia. 3 PE: ganha um turno adicional na rodada.' },
+    { id: 'conector_membros', name: 'Conector de Membros', type: 'especial_amaldicoado', cat: 3, spaces: 1, desc: 'Sangue. Reconecta membro/cabeça decepada em até 3 rodadas.' },
+    { id: 'dose_praga', name: "Dose d'A Praga", type: 'especial_amaldicoado', cat: 3, spaces: 1, desc: 'Sangue. Concede Arma de Sangue, Sangue de Ferro e Sangue Vivo até o fim da cena.' },
+    { id: 'enxame_fantasmagorico', name: 'Enxame Fantasmagórico', type: 'especial_amaldicoado', cat: 3, spaces: 1, desc: 'Conhecimento. Manto que deixa invisível, mas causa 1 dano mental/turno.' },
+    { id: 'espelho_refletor', name: 'Espelho Refletor', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Energia. +1d20 Percepção fora de visão; sacrifique para refletir dano de Energia.' },
+    { id: 'fuzil_alheio', name: 'Fuzil Alheio', type: 'arma', subtype: 'arma_fogo', prof: 'tatica', cat: 4, spaces: 2, dmg: '2d10', crit: '19/3x', range: 'Longo', dmgType: 'Energia', desc: 'Energia. Fuzil de precisão com mira telescópica e laser; causa dano de Energia sem munição.' },
+    { id: 'injecao_lodo', name: 'Injeção de Lodo', type: 'especial_amaldicoado', cat: 2, spaces: 0.5, desc: 'Morte. Vulnerabilidade a balístico/Energia, mas evita cair a 0 PV 1x na cena (fica com 1 PV).' },
+    { id: 'instantaneo_mortal', name: 'Instantâneo Mortal', type: 'especial_amaldicoado', cat: 2, spaces: 0.5, desc: 'Morte. Gaste 1 PE para +1d20 em investigação ligada à foto.' },
+    { id: 'mandibula_agonizante', name: 'Mandíbula Agonizante', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Sangue. Sucesso automático ao distrair e atrai criaturas de Sangue (Von DT 35).' },
+    { id: 'primeira_adaga', name: 'A Primeira Adaga', type: 'especial_amaldicoado', cat: 3, spaces: 1, desc: 'Medo. Componente que aplica os 4 catalisadores e conjuração 1 rodada ao custo de metade dos PV totais.' },
+    { id: 'projetil_lodo_curto', name: 'Projétil de Lodo (Curto)', type: 'especial_amaldicoado', cat: 1, spaces: 1, desc: 'Morte. Converte dano de arma curta para Morte (arma se desfaz ao fim da cena).' },
+    { id: 'projetil_lodo_longo', name: 'Projétil de Lodo (Longo)', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Morte. Converte dano de arma longa para Morte (arma se desfaz ao fim da cena).' },
+    { id: 'radio_chiador', name: 'Rádio Chiador', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Morte. Detecta criaturas paranormais em alcance extremo por estática.' },
+    { id: 'repositorio_fracasso', name: 'Repositório do Fracasso', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Conhecimento. Acumula até 6 cargas em 1 natural de criaturas; gaste para +1d4 PE.' },
+    { id: 'retalho_tenebroso', name: 'Retalho Tenebroso', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Sangue. Faro e visão no escuro, +1 dano cumulativo/dia.' },
+    { id: 'tabula_saber_custoso', name: 'Tábula do Saber Custoso', type: 'especial_amaldicoado', cat: 2, spaces: 1, desc: 'Conhecimento. Concede treinamento em 1 perícia por 1 teste ao custo de SAN igual ao atributo.' }
+  );
+
+  // 8. Novas Modificações
+  D.MODIFICACOES.arma_fogo.push({ id: 'carregador_rapido', name: 'Carregador Rápido', effect: 'Recarrega arma de fogo como ação livre 1x/rodada.' });
+  D.MODIFICACOES.acessorio.push(
+    { id: 'bateria_potente', name: 'Bateria Potente', effect: 'Dobra duração/alcance de lanternas, celulares, notebooks ou taser (+5 DT, 1d8 dano).' },
+    { id: 'lente_revelacao', name: 'Lente de Revelação', effect: 'Para câmera de aura: vê invisíveis/incorpóreos e remove camuflagem/incorporeidade (1 PE, Von DT PRE).' }
+  );
 })();
