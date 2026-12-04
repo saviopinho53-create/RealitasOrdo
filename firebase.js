@@ -363,18 +363,42 @@
     return camp;
   }
 
+  function extractInviteToken(rawInput) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) return { id: '', code: '' };
+    if (raw.includes('camp=')) {
+      try {
+        const u = new URL(raw.startsWith('http') ? raw : 'https://x.local/' + raw.replace(/^\?/, '?'));
+        const c = u.searchParams.get('camp') || '';
+        const cid = u.searchParams.get('cid') || '';
+        return { id: cid.trim(), code: c.trim().toUpperCase() };
+      } catch (e) {
+        const m = raw.match(/camp=([A-Za-z0-9_-]+)/);
+        if (m) return { id: '', code: m[1].toUpperCase() };
+      }
+    }
+    if (raw.startsWith('camp_')) return { id: raw, code: '' };
+    return { id: '', code: raw.toUpperCase() };
+  }
+
   async function joinCampaignByCode(rawCode) {
-    const code = String(rawCode || '').trim().toUpperCase();
-    if (!code) return { ok: false, reason: 'Informe um código de campanha válido.' };
+    const { id: targetId, code } = extractInviteToken(rawCode);
+    if (!targetId && !code) return { ok: false, reason: 'Cole o link de convite ou o código da campanha.' };
     const actor = getActor();
 
     let found = null;
     if (mode === 'firebase' && db && currentUser && currentUser.uid) {
       try {
-        const snap = await db.collection('ordem_campaigns').where('code', '==', code).limit(1).get();
-        if (!snap.empty) {
-          const doc = snap.docs[0];
-          found = { id: doc.id, ...doc.data() };
+        if (targetId) {
+          const doc = await db.collection('ordem_campaigns').doc(targetId).get();
+          if (doc.exists) found = { id: doc.id, ...doc.data() };
+        }
+        if (!found && code) {
+          const snap = await db.collection('ordem_campaigns').where('code', '==', code).limit(1).get();
+          if (!snap.empty) {
+            const doc = snap.docs[0];
+            found = { id: doc.id, ...doc.data() };
+          }
         }
       } catch (e) {
         console.warn('[OrdemFirebase] joinCampaignByCode firestore err:', e);
@@ -383,10 +407,11 @@
 
     const local = readLocalJson(CAMPAIGNS_KEY);
     if (!found) {
-      found = local.find((c) => (c.code || '').toUpperCase() === code) || null;
+      found = local.find((c) => (targetId && c.id === targetId) || (code && (c.code || '').toUpperCase() === code)) || null;
     }
     if (!found) {
-      return { ok: false, reason: 'Campanha não encontrada com este código (verifique o código ou o login Google).' };
+      const hint = !currentUser ? ' Entre com sua conta Google primeiro para ingressar em campanhas online.' : ' Verifique se o link/código está correto.';
+      return { ok: false, reason: 'Campanha não encontrada.' + hint };
     }
 
     if (!(found.memberUids || []).includes(actor.uid)) {
