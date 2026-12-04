@@ -2590,7 +2590,11 @@
   // =========================================================================
   // ABA 2: HABILIDADES, PODERES GERAIS & TRANSCENDER
   // =========================================================================
-  function promptPowerChoice(ch, id, onDone) {
+  function isRepeatablePower(pw) {
+    return Boolean(pw && (pw.repeatable || (pw.desc || '').toLowerCase().includes('repetível')));
+  }
+
+  function promptPowerChoice(ch, id, onDone, isAppend = false) {
     if (!ch.customChoices) ch.customChoices = {};
     if (id === 'flashback') {
       openChoiceModal({
@@ -2612,14 +2616,15 @@
         onConfirm: async (vals) => { ch.customChoices.perito = vals; await saveActiveChar(true); onDone(); }
       });
     } else if (id === 'treinamento_pericia') {
+      const existing = Array.isArray(ch.customChoices.treinamento_pericia) ? ch.customChoices.treinamento_pericia : [];
       openChoiceModal({
         title: 'Treinamento em Perícia — Escolher 2 Perícias',
         subtitle: 'As perícias escolhidas sobem automaticamente para o grau permitido pelo seu NEX/Nível.',
         options: D.PERICIAS.map((p) => ({ value: p.id, label: p.name, tag: p.attr })),
         maxSelect: 2,
-        initial: ch.customChoices.treinamento_pericia || [],
+        initial: isAppend ? [] : existing.slice(-2),
         onConfirm: async (vals) => {
-          ch.customChoices.treinamento_pericia = vals;
+          ch.customChoices.treinamento_pericia = isAppend ? [...existing, ...vals] : vals;
           const dNow = computeDerived(ch);
           const targetTier = dNow.effNex >= 70 ? 15 : dNow.effNex >= 35 ? 10 : 5;
           for (const sid of vals) {
@@ -2632,13 +2637,23 @@
         }
       });
     } else if (id === 'foco_em_pericia') {
+      const prev = ch.customChoices.foco_em_pericia;
+      const existing = Array.isArray(prev) ? prev : prev ? [prev] : [];
       openChoiceModal({
         title: 'Foco em Perícia — Escolher Perícia (+1d20)',
-        subtitle: 'Escolha uma perícia (exceto Luta e Pontaria) para rolar +1d20.',
-        options: D.PERICIAS.filter((p) => p.id !== 'luta' && p.id !== 'pontaria').map((p) => ({ value: p.id, label: p.name, tag: p.attr })),
+        subtitle: 'Escolha uma perícia (exceto Luta e Pontaria) para rolar +1d20 (repetível para múltiplas perícias).',
+        options: D.PERICIAS.filter((p) => p.id !== 'luta' && p.id !== 'pontaria').map((p) => ({
+          value: p.id,
+          label: p.name,
+          tag: existing.includes(p.id) ? `${p.attr} · Já focado` : p.attr
+        })),
         maxSelect: 1,
-        initial: ch.customChoices.foco_em_pericia ? [ch.customChoices.foco_em_pericia] : [],
-        onConfirm: async (val) => { ch.customChoices.foco_em_pericia = val; await saveActiveChar(true); onDone(); }
+        initial: isAppend ? [] : existing.slice(-1),
+        onConfirm: async (val) => {
+          ch.customChoices.foco_em_pericia = isAppend ? [...existing, val] : (existing.length > 1 ? [...existing.slice(0, -1), val] : [val]);
+          await saveActiveChar(true);
+          onDone();
+        }
       });
     } else if (id === 'acostumado_maldicao') {
       openChoiceModal({
@@ -2765,19 +2780,22 @@
                 .filter((pw) => !ownedOnly || (ch.classPowers || []).includes(pw.id))
                 .sort((a, b) => ((ch.classPowers || []).includes(b.id) ? 1 : 0) - ((ch.classPowers || []).includes(a.id) ? 1 : 0))
                 .map((pw) => {
-                  const owned = (ch.classPowers || []).includes(pw.id);
+                  const count = (ch.classPowers || []).filter((x) => x === pw.id).length;
+                  const owned = count > 0;
+                  const rep = isRepeatablePower(pw);
                   const cVal = ch.customChoices?.[pw.id];
                   const cLabel = Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal;
                   const hasChoice = ['treinamento_pericia', 'acostumado_maldicao', 'flashback'].includes(pw.id);
                   return `
                     <div class="ability-card" style="opacity:${owned ? 1 : 0.78};">
                       <div class="ability-card-head">
-                        <h4>${esc(pw.name)}</h4>
+                        <h4>${esc(pw.name)}${count > 1 ? ` <span class="tag tag-accent">${count}x</span>` : ''}</h4>
                         <div style="display:flex;gap:6px;align-items:center;">
                           ${pw.req ? `<span class="tag">${esc(pw.req)}</span>` : ''}
                           ${owned && hasChoice ? `<button class="btn btn-xs" data-choice-pw="${pw.id}">⚙</button>` : ''}
+                          ${rep && owned ? `<button class="btn btn-xs btn-accent-outline" data-add-cp="${pw.id}">+1</button>` : ''}
                           <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-cp="${pw.id}">
-                            ${owned ? 'Remover' : '+ Adquirir'}
+                            ${owned ? (rep && count > 1 ? '−1' : 'Remover') : '+ Adquirir'}
                           </button>
                         </div>
                       </div>
@@ -2949,19 +2967,24 @@
         .filter((g) => !state.filters.powersOwnedOnly || (ch.generalPowers || []).includes(g.id))
         .sort((a, b) => ((ch.generalPowers || []).includes(b.id) ? 1 : 0) - ((ch.generalPowers || []).includes(a.id) ? 1 : 0));
       wrap.innerHTML = list.map((gp) => {
-        const owned = (ch.generalPowers || []).includes(gp.id);
+        const count = (ch.generalPowers || []).filter((x) => x === gp.id).length;
+        const owned = count > 0;
+        const rep = isRepeatablePower(gp);
         const cVal = ch.customChoices?.[gp.id];
-        const cLabel = gp.id === 'foco_em_pericia' && cVal ? skillName(cVal) : cVal;
+        const cLabel = gp.id === 'foco_em_pericia'
+          ? (Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal ? skillName(cVal) : '')
+          : cVal;
         const hasChoice = ['flashback', 'foco_em_pericia', 'parceiro'].includes(gp.id);
         return `
           <div class="ability-card" style="opacity:${owned ? 1 : 0.82};">
             <div class="ability-card-head">
-              <h4>${esc(gp.name)}</h4>
+              <h4>${esc(gp.name)}${count > 1 ? ` <span class="tag tag-accent">${count}x</span>` : ''}</h4>
               <div style="display:flex;gap:6px;align-items:center;">
                 ${gp.req ? `<span class="tag">${esc(gp.req)}</span>` : ''}
                 ${owned && hasChoice ? `<button class="btn btn-xs" data-choice-pw="${gp.id}">⚙</button>` : ''}
+                ${rep && owned ? `<button class="btn btn-xs btn-accent-outline" data-add-gp="${gp.id}">+1</button>` : ''}
                 <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-gp="${gp.id}">
-                  ${owned ? 'Remover' : '+ Adquirir'}
+                  ${owned ? (rep && count > 1 ? '−1' : 'Remover') : '+ Adquirir'}
                 </button>
               </div>
             </div>
@@ -2971,19 +2994,38 @@
         `;
       }).join('');
       wrap.querySelectorAll('[data-choice-pw]').forEach((btn) => {
-        btn.onclick = () => promptPowerChoice(ch, btn.dataset.choicePw, () => renderSheet());
+        btn.onclick = () => promptPowerChoice(ch, btn.dataset.choicePw, () => renderSheet(), false);
+      });
+      wrap.querySelectorAll('[data-add-gp]').forEach((btn) => {
+        btn.onclick = async () => {
+          const id = btn.dataset.addGp;
+          if (!ch.generalPowers) ch.generalPowers = [];
+          ch.generalPowers.push(id);
+          await saveActiveChar(true);
+          renderSheet();
+          if (['flashback', 'foco_em_pericia', 'parceiro'].includes(id)) {
+            promptPowerChoice(ch, id, () => renderSheet(), true);
+          }
+        };
       });
       wrap.querySelectorAll('[data-toggle-gp]').forEach((btn) => {
         btn.onclick = async () => {
           const id = btn.dataset.toggleGp;
           if (!ch.generalPowers) ch.generalPowers = [];
-          const adding = !ch.generalPowers.includes(id);
-          if (adding) ch.generalPowers.push(id);
-          else ch.generalPowers = ch.generalPowers.filter((x) => x !== id);
+          const idx = ch.generalPowers.lastIndexOf(id);
+          const adding = idx === -1;
+          if (adding) {
+            ch.generalPowers.push(id);
+          } else {
+            ch.generalPowers.splice(idx, 1);
+            if (id === 'foco_em_pericia' && Array.isArray(ch.customChoices?.foco_em_pericia)) {
+              ch.customChoices.foco_em_pericia.pop();
+            }
+          }
           await saveActiveChar(true);
           renderSheet();
           if (adding && ['flashback', 'foco_em_pericia', 'parceiro'].includes(id)) {
-            promptPowerChoice(ch, id, () => renderSheet());
+            promptPowerChoice(ch, id, () => renderSheet(), true);
           }
         };
       });
@@ -3056,17 +3098,31 @@
       b.onclick = () => promptPowerChoice(ch, b.dataset.choicePw, () => renderSheet());
     });
 
+    root.querySelectorAll('[data-add-cp]').forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.addCp;
+        if (!ch.classPowers) ch.classPowers = [];
+        ch.classPowers.push(id);
+        await saveActiveChar(true);
+        renderSheet();
+        if (['treinamento_pericia', 'acostumado_maldicao', 'flashback'].includes(id)) {
+          promptPowerChoice(ch, id, () => renderSheet(), true);
+        }
+      };
+    });
+
     root.querySelectorAll('[data-toggle-cp]').forEach((btn) => {
       btn.onclick = async () => {
         const id = btn.dataset.toggleCp;
         if (!ch.classPowers) ch.classPowers = [];
-        const adding = !ch.classPowers.includes(id);
+        const idx = ch.classPowers.lastIndexOf(id);
+        const adding = idx === -1;
         if (adding) ch.classPowers.push(id);
-        else ch.classPowers = ch.classPowers.filter((x) => x !== id);
+        else ch.classPowers.splice(idx, 1);
         await saveActiveChar(true);
         renderSheet();
         if (adding && ['treinamento_pericia', 'acostumado_maldicao', 'flashback'].includes(id)) {
-          promptPowerChoice(ch, id, () => renderSheet());
+          promptPowerChoice(ch, id, () => renderSheet(), true);
         }
       };
     });
@@ -4336,7 +4392,8 @@
         const pid = body.querySelector('#up-cp-select').value;
         if (!pid) return toast('Selecione um poder de classe.');
         if (!ch.classPowers) ch.classPowers = [];
-        if (!ch.classPowers.includes(pid)) ch.classPowers.push(pid);
+        const pwObj = (cls.powers || []).find((x) => x.id === pid);
+        if (!ch.classPowers.includes(pid) || isRepeatablePower(pwObj)) ch.classPowers.push(pid);
         if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
         await saveActiveChar(true);
         toast('Poder de Classe adquirido!');
@@ -4350,7 +4407,8 @@
         const pid = body.querySelector('#up-gp-select').value;
         if (!pid) return toast('Selecione um poder geral.');
         if (!ch.generalPowers) ch.generalPowers = [];
-        if (!ch.generalPowers.includes(pid)) ch.generalPowers.push(pid);
+        const gpObj = (D.GENERAL_POWERS || []).find((x) => x.id === pid);
+        if (!ch.generalPowers.includes(pid) || isRepeatablePower(gpObj)) ch.generalPowers.push(pid);
         if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
         await saveActiveChar(true);
         toast('Poder Geral adquirido!');
