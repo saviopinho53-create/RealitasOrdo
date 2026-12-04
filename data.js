@@ -2167,3 +2167,1065 @@ window.OP_DATA = {
   );
 
 })();
+
+// ============================================================================
+// AMEAÇAS COMPLETAS — ARQUIVOS SECRETOS #01, #04 E #05 (ALHEIOS/TRANSMISSÃO)
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D || !Array.isArray(D.CREATURES)) return;
+
+  const EXTRA_CREATURES = [
+    // --- ARQUIVOS SECRETOS #01 (TRANSTORNADOS & HEXATOMBE) ---
+    {
+      id: 'assecla_as1', name: 'Assecla (Transtornado)', vd: 40, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 30, def: 18,
+      attrs: { agi: 1, for: 2, int: 2, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Corrente Farpada 2d20+5, crít 19 (1d8+10 corte)',
+      abilityDetails: [
+        { name: 'Corrente Farpada', desc: 'Alcance de 3m; fornece +2 em testes para desarmar e derrubar.' },
+        { name: 'Rituais (DT 15, até 3 PE)', desc: 'Conjura Armadura de Sangue (+5 Defesa até o fim da cena) e Esfolar Discente (explosão 6m em alcance médio, 5d4+5 corte + sangrando, Ref DT 15 reduz à metade e evita condição).' }
+      ],
+      desc: 'Membro iniciante dos Transtornados armado com corrente farpada e rituais de Sangue.'
+    },
+    {
+      id: 'investido_transtornado_as1', name: 'Investido (Transtornado)', vd: 80, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 90, def: 23,
+      attrs: { agi: 1, for: 3, int: 2, pre: 2, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Cutelo CaC x2: 4d20+15, crít x3 (1d6+15 corte)',
+      abilityDetails: [
+        { name: 'Rituais (DT 20, até 6 PE)', desc: 'Armadura de Sangue Discente (+10 Defesa e RD 5 balístico/corte/impacto/perfuração), Descarnar Discente (toque, 10d8 metade corte/metade Sangue + hemorragia 4d8/turno, Fort DT 20), Esfolar Discente (5d4+5 corte + sangrando, Ref DT 20) e Transfusão Vital (perde até 50 PV para curar aliado).' }
+      ],
+      desc: 'Cultista veterano dos Transtornados focado em retalhamento e rituais de Sangue.'
+    },
+    {
+      id: 'apostolo_sangue_as1', name: 'Apóstolo do Sangue', vd: 200, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 300, def: 30,
+      attrs: { agi: 2, for: 4, int: 2, pre: 3, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Marreta Sanguinária CaC x2: 4d20+20, crít x4 (4d10+30 impacto/perfuração/Sangue)',
+      abilityDetails: [
+        { name: 'Marreta Transtornada', desc: 'Em acerto crítico, quebra um osso do alvo, deixando-o fraco (ou debilitado se já estiver fraco) até cuidados prolongados em interlúdio (Fort DT 29 evita).' },
+        { name: 'Rituais Acelerados (Livre, 1x/rodada)', desc: 'Muda a execução de um ritual (ação completa ou menor) para ação livre.' },
+        { name: 'Rituais (DT 29, até 10 PE)', desc: 'Armadura de Sangue Discente, Descarnar Discente (10d8 + hemorragia 4d8), Esfolar Verdadeiro (10d4+10 corte + sangrando em alcance longo), Hemofagia Discente (+6d6 Sangue e cura metade do dano total), Transfusão Vital e Vomitar Pestes Discente (enxame 5d12 Sangue + agarrado).' }
+      ],
+      desc: 'Líder fanático dos Transtornados capaz de acelerar rituais devastadores em combate.'
+    },
+    {
+      id: 'giovanni_opspor_as1', name: 'Giovanni Opspor', vd: 80, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 70, def: 23,
+      attrs: { agi: 2, for: 1, int: 4, pre: 3, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Revólver Curto x2: 2d20+5, crít 19 (2d6+10 balístico) · Faca CaC: 2d20+5, crít 19 (1d4+10 perfuração)',
+      abilityDetails: [
+        { name: 'Rituais (DT 20, até 6 PE)', desc: 'Distorcer Aparência (+10 Enganação disfarce, Von DT 20), Esconder dos Olhos (invisível e +15 Furtividade), Espelho (cópia de carne e sangue, Intuição/Ocultismo/Percepção/Von DT 20 identifica), Fortalecimento Sensorial Discente (+1d20 em Investigação/Luta/Percepção/Pontaria e -1d20 contra ele) e Terceiro Olho.' }
+      ],
+      desc: 'Estrategista manipulador ligado aos Transtornados no Hexatombe.'
+    },
+    {
+      id: 'mosto_as1', name: 'Mosto', vd: 60, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 100, def: 20,
+      attrs: { agi: 1, for: 4, int: 1, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Cutelo CaC: 4d20+10, crít 19/x3 (1d6+10 corte) · Desarmado CaC: 4d20+10 (1d4+10 impacto)',
+      abilityDetails: [
+        { name: 'Rosto Desfigurado', desc: 'Se o saco que cobre seu rosto for retirado, fica furioso (+1d8 nas rolagens de dano e libera Trocação Justa).' },
+        { name: 'Surra Brutal (Completa)', desc: 'Faz dois ataques (cutelo e desarmado), mas abre a guarda e não pode bloquear até seu próximo turno.' },
+        { name: 'Trocação Justa (Completa)', desc: 'Se o alvo retrucar, ambos rolam dano CaC alternadamente sem bloqueio até alguém cair ou recuar; se tentar defender, Fort DT 20 (passa: 1d6+10; falha: 1d6+1d4+20).' }
+      ],
+      desc: 'Brutamontes encapuzado dos Transtornados obcecado por trocação franca.'
+    },
+    {
+      id: 'tarrafa_as1', name: 'Tarrafa', vd: 60, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 80, def: 21,
+      attrs: { agi: 3, for: 2, int: 1, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'RD 5 (quando machucado)',
+      attacks: 'Arpão do Pescador (Curto): 3d20+10, crít x3 (1d6+10 perfuração + 1d6 Sangue) · Faca CaC x2: 3d20+10, crít 19 (1d4+10 perfuração)',
+      abilityDetails: [
+        { name: 'Perfuração Permanente', desc: 'Ao acertar o arpão, o alvo fica lento até gastar ação padrão e passar em Atletismo ou Luta (DT 20) para removê-lo.' },
+        { name: 'Prazer na Dor', desc: 'Enquanto estiver machucado, recebe resistência a dano 5.' },
+        { name: 'Engolir Metal (Padrão)', desc: 'Engole objeto de metal Pequeno ou menor: perde 1d6 PV e recebe +2 em testes de FOR e AGI (acumula até 3 itens).' }
+      ],
+      desc: 'Transtornado sádico que engole lâminas e caça suas presas com um arpão.'
+    },
+    {
+      id: 'carrara_as1', name: 'Carrara', vd: 60, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 70, def: 18,
+      attrs: { agi: 2, for: 1, int: 2, pre: 2, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Soco com Pregos CaC x2: 1d20+10 (1d4+10 impacto) · Pregador Pneumático Curto x2: 2d20+10, crít x4 (3d4+10 perfuração + 1d6 Sangue)',
+      abilityDetails: [
+        { name: 'Sangue Maldito', desc: 'Qualquer munição banhada em seu sangue causa +1d6 de dano de Sangue uma única vez.' },
+        { name: 'Pregos de Sangue (Completa)', desc: 'Remove pregos do próprio corpo e recarrega seu pregador pneumático para aplicar Sangue Maldito.' }
+      ],
+      desc: 'Transtornado de meia-idade com pregos cravados no crânio, pescoço e braços.'
+    },
+    {
+      id: 'nando_salles_as1', name: 'Nando Salles', vd: 20, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 35, def: 16,
+      attrs: { agi: 2, for: 1, int: 2, pre: 2, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Curto: 2d20+5, crít 18 (1d12+5 balístico)',
+      abilityDetails: [
+        { name: 'Arrogância Diabólica (Completa)', desc: 'Em alcance longo, alvo faz Vontade DT 25: se falhar, executa uma ação imprudente no próximo turno; se recusar, sofre 2d6 de dano mental inevitável.' }
+      ],
+      desc: 'Sacrifício original dos Transtornados, influenciador cínico marcado pela Coroa de Espinhos.'
+    },
+    {
+      id: 'anulado_as1', name: 'Anulado', vd: 100, element: 'sangue', elements: ['sangue'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 190, def: 25,
+      attrs: { agi: 2, for: 3, int: 1, pre: 1, vig: 3 },
+      presenca: 'DT 20 (4d6 mental) · NEX 45%+ imune', resistances: 'Nenhuma listada',
+      attacks: 'Braços Grotescos CaC x2: 3d20+15 (1d8+10 impacto) · Mordida Asquerosa CaC: 3d20+15 (1d10+10 Sangue)',
+      abilityDetails: [
+        { name: 'Corpo Oscilante', desc: 'Na primeira vez que um ser olhar diretamente para o Anulado, sofre 2d6 de dano mental. Agir sem olhar evita o dano, mas impõe –1d20 nos testes.' },
+        { name: 'Golpes Anulados', desc: 'Pode distribuir seus ataques em até três alvos diferentes.' },
+        { name: 'Quero o Seu Corpo', desc: 'Quem errar um ataque contra ele faz Reflexos DT 25 ou fica agarrado. No início do turno do Anulado, o ser agarrado sofre 4d10 de Sangue e o Anulado cura metade do dano.' }
+      ],
+      desc: 'Aberração de Sangue instável que suga órgãos de quem erra seus golpes.'
+    },
+    {
+      id: 'cleo_brisa_as1', name: 'Cleo Brisa', vd: 60, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 80, def: 20,
+      attrs: { agi: 2, for: 2, int: 2, pre: 2, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Curto x2: 2d20+10, crít 18 (1d12+10 balístico) · Pé de Cabra CaC x2: 2d20+10 (1d8+10 impacto)',
+      abilityDetails: [
+        { name: 'Empurrar e Atirar (Completa)', desc: 'Empurra o alvo 3m com o pé de cabra (Fort DT 20 evita) e dispara com a pistola; se empurrar, recebe +1d20 no ataque e +1d12 de dano.' }
+      ],
+      desc: 'Policial de Inquisidor do Vale capturada e forçada a integrar os Transtornados.'
+    },
+    {
+      id: 'cristino_as1', name: 'Cristino', vd: 180, element: 'realidade', elements: ['realidade'], source: 'as1',
+      size: 'Médio', move: '9m', pv: 240, def: 36,
+      attrs: { agi: 3, for: 3, int: 2, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Peixeira CaC x2: 3d20+20, crít 19 (3d8+30 corte) · Coronha CaC x2: 3d20+20, crít x3 (3d6+30 perfuração) · Espingarda Curto x2: 3d20+20, crít x3 (4d6+30 balístico)',
+      abilityDetails: [
+        { name: 'Combinação Cruel', desc: 'Pode fazer dois ataques por rodada combinando tipos diferentes (ex.: tiro de espingarda e coronhada).' },
+        { name: 'Luzernas (Padrão)', desc: 'Posiciona lamparina que ilumina em alcance curto (percebe automaticamente quem estiver na luz). Atirar nela explode em 6d6 fogo + em chamas (Ref DT 28 reduz à metade e evita condição).' },
+        { name: 'Emboscada do Cangaço (Completa)', desc: 'Escondido (Percepção DT 30), se ninguém notar, faz 2 tiros de espingarda + 1 coronhada com alvos desprevenidos e sem reações.' }
+      ],
+      desc: 'Cangaceiro enigmático e implacável que caça o Quibungo na Coroa de Espinhos.'
+    },
+
+    // --- ARQUIVOS SECRETOS #04 (PRODUÇÃO DO ANFITRIÃO & SIMULACRO) ---
+    {
+      id: 'assistente_producao_as4', name: 'Assistente de Produção', vd: 40, element: 'realidade', elements: ['realidade'], source: 'as4',
+      size: 'Médio', move: '9m', pv: 20, def: 14,
+      attrs: { agi: 1, for: 1, int: 3, pre: 2, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pancada CaC: 1d20+5 (1d4+5 impacto) · Pistola Curto: 1d20+5, crít 18 (1d12+5 balístico)',
+      abilityDetails: [
+        { name: 'Máscara de Gás', desc: '+10 em testes de Fortitude contra efeitos que dependam de respiração.' },
+        { name: 'Rituais (DT 15, até 3 PE)', desc: 'Amaldiçoar Tecnologia (adiciona 1 modificação), Coincidência Forçada (+2 em perícias) e Eletrocussão (3d6 eletricidade + vulnerável 1 rodada, dobro em eletrônicos).' }
+      ],
+      desc: 'Técnico da Produção do Anfitrião especializado em suporte tecnológico e Energia.'
+    },
+    {
+      id: 'produtor_as4', name: 'Produtor', vd: 80, element: 'realidade', elements: ['realidade'], source: 'as4',
+      size: 'Médio', move: '9m', pv: 100, def: 20,
+      attrs: { agi: 2, for: 2, int: 2, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Tela de Ruído Discente (60 PV temp. ou RD 30 reação, 3x/cena)',
+      attacks: 'Martelo Meteoro USB CaC x2: 2d20+10, crít x3 (1d12+10 impacto ou Energia)',
+      abilityDetails: [
+        { name: 'Martelo Meteoro USB', desc: 'Celular com cabo USB usado como arma com alcance CaC de 6m e +2 em manobras de combate.' },
+        { name: 'Máscara de Gás', desc: '+10 em testes de Fortitude contra efeitos respiratórios.' },
+        { name: 'Rituais (DT 20, até 6 PE)', desc: 'Chamas do Caos (Chamejar +1d6 fogo), Eletrocussão Discente (6d6 Energia em linha de 30m, Fort metade) e Tela de Ruído Discente.' }
+      ],
+      desc: 'Operador de campo da Produção do Anfitrião equipado com armamento improvisado de Energia.'
+    },
+    {
+      id: 'diretor_as4', name: 'Diretor', vd: 200, element: 'realidade', elements: ['realidade'], source: 'as4',
+      size: 'Médio', move: '9m', pv: 280, def: 28,
+      attrs: { agi: 3, for: 3, int: 3, pre: 4, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Tela de Ruído Discente (60 PV temp. ou RD 30 reação, 3x/cena)',
+      attacks: 'Murro Eletrificado CaC x3: 3d20+20 (4d8+20 eletricidade) · Carga Eletrificada Curto x3: 3d20+20 (4d8+20 eletricidade)',
+      abilityDetails: [
+        { name: 'Máscara de Gás', desc: '+10 em testes de Fortitude contra efeitos respiratórios.' },
+        { name: 'Rituais (DT 29, até 10 PE)', desc: 'Coincidência Forçada Verdadeiro (+5 perícias para aliados), Dissonância Acústica (surdos e impede rituais em 6m), Eletrocussão Verdadeiro (8d6 Energia em alvos à escolha), Salto Fantasma e Tela de Ruído Discente.' }
+      ],
+      desc: 'Comandante de espetáculos mortais dentro de um covil da Produção do Anfitrião.'
+    },
+    {
+      id: 'simulacro_as4', name: 'Simulacro (Troyan)', vd: 32, element: 'energia', elements: ['energia', 'conhecimento'], source: 'as4',
+      size: 'Minúsculo', move: '0m', pv: 70, def: 10,
+      attrs: { agi: 1, for: 0, int: 1, pre: 1, vig: 1 },
+      presenca: 'DT 15 (2d6 mental) · NEX 30%+ imune', resistances: 'Imune a dano (exceto Conhecimento) · Vulnerável a Conhecimento',
+      attacks: 'Perturbação Digital (Padrão): 2d6 mental (Von DT 3d10 metade)',
+      abilityDetails: [
+        { name: 'Forma Evolutiva', desc: 'Evolui conforme a história: Krypto (VD 64, 100 PV, Def 20, Pequeno, 3d6 mental DT 4d10), Vvorm (VD 128, 200 PV, Def 30, Médio, 4d6 mental DT 5d10) e Botnetz (VD 256, 500 PV, Def 40, Grande, 6d8 mental DT 6d10).' },
+        { name: 'Intangibilidade Digital', desc: 'Incorpóreo e intangível; só é afetado por efeitos de Conhecimento. Detectar em aparelhos exige Ocultismo (DT 4d10).' },
+        { name: 'Saltar (Movimento)', desc: 'Teleporta-se para outro aparelho eletrônico em alcance curto (médio/longo/extremo ao evoluir).' },
+        { name: 'Exorcismo Digital', desc: 'Exige 2 personagens treinados em Ocultismo ou Religião e nenhum outro aparelho ligado; teste estendido de Ocultismo (DT 4d10, 3 sucessos).' }
+      ],
+      desc: 'Vírus paranormal que habita dispositivos eletrônicos e drena a sanidade através das telas.'
+    },
+
+    // --- ARQUIVOS SECRETOS #05 (ALHEIOS / TRANSMISSÃO) ---
+    {
+      id: 'hospedeiro_parasitado_as5', name: 'Hospedeiro Parasitado', vd: 20, element: 'realidade', elements: ['realidade'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 10, def: 15,
+      attrs: { agi: 1, for: 1, int: 1, pre: 1, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pancada CaC: 1d20+5 (1d4+5 impacto)',
+      abilityDetails: [
+        { name: 'Parasitado', desc: 'Infectado por um interflorado (sangue verde ácido, daltonismo, pisca um olho de cada vez). Expelir sem matar exige choque térmico forte sem deixá-lo consciente/ameaçado, ou o parasita aflora.' }
+      ],
+      desc: 'Pessoa viva hospedando um interflorado em seu cérebro e coluna vertebral.'
+    },
+    {
+      id: 'hospedeiro_aflorado_as5', name: 'Hospedeiro Aflorado', vd: 60, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 100, def: 25,
+      attrs: { agi: 2, for: 2, int: 1, pre: 2, vig: 3 },
+      presenca: 'DT 19 (3d6 mental) · NEX 35%+ imune', resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração · RD 10 Conhecimento/Energia/Químico · Vulnerável a Fogo/Frio/Sangue',
+      attacks: 'Pancada CaC x2: 2d20+10 (1d6+5 impacto + 2d6 químico)',
+      abilityDetails: [
+        { name: 'Aflorado', desc: 'Cadáver controlado pelo interflorado em estado agressivo; matar o corpo mata o parasita.' },
+        { name: 'Disparada Errante (Movimento)', desc: 'Corre o dobro do deslocamento, mas precisa passar em Acrobacia DT 20 ou fica caído.' },
+        { name: 'Guincho Gutural (Padrão)', desc: '5d10 (metade Conhecimento, metade Energia) em 9m de raio. Reação tapar ouvidos reduz à metade e deixa surdo 1 rodada (senão dano inteiro + surdo 1d4+1 rodadas).' }
+      ],
+      desc: 'Cadáver reanimado violentamente pela eclosão parcial de um interflorado.'
+    },
+    {
+      id: 'interflorado_as5', name: 'Interflorado', vd: 40, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Pequeno', move: '9m', pv: 70, def: 19,
+      attrs: { agi: 2, for: 2, int: 1, pre: 1, vig: 1 },
+      presenca: 'DT 15 (2d8 mental) · NEX 30%+ imune', resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração · RD 10 Conhecimento/Energia/Químico · Vulnerável a Fogo/Frio/Sangue',
+      attacks: 'Investida Sufocante (Completa): manobra agarrar 2d20+10 (deixa agarrado, cego, surdo e asfixiado)',
+      abilityDetails: [
+        { name: 'Contorcer Perturbador (Movimento)', desc: '2d8 mental + apavorado e trêmulo até fim da cena (Von DT 15 reduz à metade e muda para abalado).' },
+        { name: 'Guincho Gutural (Padrão)', desc: '5d10 (metade Conhecimento/Energia) em 9m; tapar ouvidos como reação reduz à metade.' },
+        { name: 'Incubar (Completa, 1x/dia)', desc: 'Incuba 1 ovo no hospedeiro (limite 2d4 ovos; cada ovo reduz SAN máx. em 1d6 permanente; ao atingir limite ou SAN 0, ovos eclodem matando-o).' }
+      ],
+      desc: 'Alheio parasita verde-musgo que invade cérebros e incuba ovas letais.'
+    },
+    {
+      id: 'fummu_as5', name: 'Fummu', vd: 100, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 200, def: 25,
+      attrs: { agi: 3, for: 2, int: 2, pre: 2, vig: 2 },
+      presenca: 'DT 21 (4d6 mental) · NEX 45%+ imune', resistances: 'Imune a Fogo · RD 10 Balístico/Corte/Impacto/Perfuração · RD 20 Conhecimento/Energia/Químico · Vulnerável a Sangue',
+      attacks: 'Toque Ácido CaC x2: 3d20+15 (2d10+10 químico)',
+      abilityDetails: [
+        { name: 'Camuflagem Alheia', desc: 'Invisível (camuflagem total, +15 Furtividade, +2d20 contra não-cegos). Gás ou fumaça no ambiente remove a invisibilidade (vira camuflagem leve).' },
+        { name: 'Chamas Ferventes', desc: 'Qualquer ser agarrando Fummu sofre 2d10 de dano de fogo por rodada.' },
+        { name: 'Cintilação Estelar (Movimento)', desc: '1x/rodada, se não agarrado, teleporta-se para espaço desocupado em 9m.' },
+        { name: 'Acionar Explosão & Chama Viridente (Padrão)', desc: 'Detona objetos inflamáveis em alcance médio (2d6+ fogo, Ref DT 4d10) ou projeta chama verde de 4d10+20 fogo + em chamas (Ref DT 21).' }
+      ],
+      desc: 'Alheio camuflado pirocinético cercado por fumaça esverdeada e odor de enxofre.'
+    },
+    {
+      id: 'doppelganger_civil_as5', name: 'Doppelganger Civil', vd: 20, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 14, def: 14,
+      attrs: { agi: 1, for: 1, int: 3, pre: 2, vig: 1 },
+      presenca: 'DT 15 (1d6 mental) · NEX 20%+ imune', resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração · RD 10 Conhecimento/Energia · Vulnerável a Sangue',
+      attacks: 'Pancada CaC: 1d20+5 (1d4+2 impacto) · Pistola de Plasma Curto: 1d20+5, crít 18 (2d6+2 Energia)',
+      abilityDetails: [
+        { name: 'Disfarce Alheio & Somos Todos Um', desc: 'Rola 2x em Enganação ficando com o melhor resultado; sabe a posição de outros Doppelgangers.' },
+        { name: 'Assumir Forma Monstruosa (Movimento)', desc: 'Recebe +10 PV máx./atuais, +2 Defesa, +5 em testes e rolagens de dano, e +2 em DTs.' }
+      ],
+      desc: 'Alheio infiltrador que imita com falhas robóticas a fisionomia de um civil morto.'
+    },
+    {
+      id: 'doppelganger_combatente_as5', name: 'Doppelganger Combatente', vd: 60, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 70, def: 19,
+      attrs: { agi: 2, for: 2, int: 3, pre: 2, vig: 1 },
+      presenca: 'DT 20 (3d6 mental) · NEX 35%+ imune', resistances: 'RD 10 Balístico/Corte/Impacto/Perfuração · RD 20 Conhecimento/Energia · Vulnerável a Sangue',
+      attacks: 'Pancada CaC x2: 2d20+10 (1d10+5 impacto) · Pistola de Plasma Curto x2: 2d20+10, crít 18 (2d6+5 Energia)',
+      abilityDetails: [
+        { name: 'Close Quarter Combat', desc: '+1d20 em ataques CaC (inclusive com armas à distância) e manobras; mira, recarrega e saca como ação livre.' },
+        { name: 'Especialista em Manobras & Proteger', desc: 'Livre (1x/rodada): ao acertar desarmado, tenta agarrar/derrubar/desarmar (2d20+12). Reação: absorve dano/efeito direcionado a aliado adjacente.' },
+        { name: 'Assumir Forma Monstruosa (Movimento)', desc: 'Recebe +10 PV, +2 Defesa, +5 testes/dano e +2 DT.' }
+      ],
+      desc: 'Alheio tático treinado para combate em espaços fechados e proteção de aliados.'
+    },
+    {
+      id: 'doppelganger_cultista_as5', name: 'Doppelganger Cultista', vd: 160, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 240, def: 28,
+      attrs: { agi: 3, for: 2, int: 3, pre: 4, vig: 2 },
+      presenca: 'DT 25 (4d8 mental) · NEX 55%+ imune', resistances: 'RD 10 Balístico/Corte/Impacto/Perfuração · RD 20 Conhecimento/Energia · Vulnerável a Sangue · Tela de Ruído Discente',
+      attacks: 'Pancada CaC x2: 2d20+10 (1d4+5 impacto) · Pistola de Plasma Curto x2: 3d20+10, crít 18 (2d6+10 Energia)',
+      abilityDetails: [
+        { name: 'Rituais (DT 23, até 6 PE)', desc: 'Enfeitiçar (Discente), Invadir Mente Discente (10d6 Conhecimento + atordoado), Perturbação Discente e Tela de Ruído Discente (60 PV temp. ou RD 30 reação, 3x/cena).' },
+        { name: 'Assumir Forma Monstruosa (Movimento)', desc: 'Recebe +10 PV, +2 Defesa, +5 testes/dano e +2 DT.' }
+      ],
+      desc: 'Alheio que mimetiza um ocultista experiente para conjurar rituais de Conhecimento e Energia.'
+    },
+    {
+      id: 'bilu_as5', name: 'Bilu', vd: 42, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 42, def: 12,
+      attrs: { agi: 3, for: 2, int: 3, pre: 4, vig: 2 },
+      presenca: 'DT 15 (1d4 mental) · NEX 30%+ imune', resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração · RD 10 Conhecimento/Energia/Químico · Vulnerável a Sangue',
+      attacks: 'Fala Enigmática (Padrão): 3d6 mental + frustrado (Von DT 15) · Embaralhamento Mental (Reação): 4d10 mental + esmorecido (Von DT 20)',
+      abilityDetails: [
+        { name: 'Até Breve (Reação)', desc: 'Se ficar machucado, teleporta-se para um espaço extradimensional.' },
+        { name: 'Comer Cimento & Salto para a Frente (Movimento)', desc: 'Come cimento adjacente para recuperar 10 PV, ou salta até 12m (revelar-se pela 1ª vez causa 4d4 mental + abalado, Von DT 15).' },
+        { name: 'Luz Própria (Padrão)', desc: 'Liga/desliga todos os eletrônicos em 9m de raio ou emite luz verde.' }
+      ],
+      desc: 'Alheio carismático e não hostil que busca diálogo, mas revida com ondas neurais se ameaçado.'
+    },
+    {
+      id: 'rastropoda_as5', name: 'Rastropoda', vd: 140, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '12m', pv: 200, def: 31,
+      attrs: { agi: 2, for: 2, int: 1, pre: 3, vig: 4 },
+      presenca: 'DT 24 (4d8 mental) · NEX 50%+ imune', resistances: 'Imune a gases · RD 10 Balístico/Corte/Impacto/Perfuração · RD 20 Conhecimento/Energia/Fogo/Químico · Vulnerável a Sangue',
+      attacks: 'Toque Ácido CaC x2: 2d20+15 (5d8+15 químico) · Gosma Plasmática Curto x2: 2d20+15 (4d10+15 Energia)',
+      abilityDetails: [
+        { name: 'Camuflagem Alheia & Ácidos Ferventes', desc: 'Invisível (+15 Furtividade, +2d20 contra não-cegos), mas visível em câmeras digitais. Agarrar ou tocá-lo causa 2d10 químico/rodada.' },
+        { name: 'Agarrão Corrosivo & Rastro Pestilento (Livre)', desc: 'Ao acertar toque ácido, agarra (2d20+17; 2d10 químico/rodada). Ao mover-se, deixa rastro ácido (2d10 químico, Ref DT 24).' },
+        { name: 'Fumocinese & Telecinese de Plasma (Padrão)', desc: 'Absorve gases em 9m e libera gás alucinógeno (4d8 SAN + confuso, Fort DT 24) ou move alvos/objetos a 6m/rodada (Von DT 24).' }
+      ],
+      desc: 'Alheio camuflado corrosivo responsável por abduções e manipulação de gases tóxicos.'
+    },
+    {
+      id: 'memofligico_as5', name: 'Memoflígico', vd: 200, element: 'energia', elements: ['conhecimento', 'energia'], source: 'as5',
+      size: 'Médio', move: '9m', pv: 400, def: 38,
+      attrs: { agi: 3, for: 0, int: 3, pre: 4, vig: 2 },
+      presenca: 'DT 29 (6d6 mental) · NEX 65%+ imune', resistances: 'Incorpóreo · RD 10 Balístico/Corte/Impacto/Perfuração · RD 20 Conhecimento/Energia · Vulnerável a Sangue',
+      attacks: 'Toque Psicônico CaC x2: 3d20+25 (6d6 mental) · Raio Psicônico Curto x2: 3d20+25 (6d6 mental)',
+      abilityDetails: [
+        { name: 'Incorporeidade & Camuflagem Alheia', desc: 'Invisível e incorpóreo (só afetado por itens amaldiçoados, rituais ou seres incorpóreos; usa AGI nos ataques).' },
+        { name: 'Círculo de Transmissão', desc: 'Aprisionado em um círculo de eletrônicos funcionando (10m de raio), perde a invisibilidade e a incorporeidade.' },
+        { name: 'Teletransporte & Manipulação Psicônica', desc: 'Movimento: teleporta-se 18m se incorpóreo/invisível. Padrão: 8 efeitos mentais (6d6 mental + alquebrado/cego e surdo/apavorado/confuso/esmorecido/pasmo/–5 Vontade, Von DT 29).' }
+      ],
+      desc: 'Alheio psicônico incorpóreo que explora memórias e traumas através de sinais eletrônicos.'
+    }
+  ];
+
+  const existingIds = new Set(D.CREATURES.map(c => c.id));
+  for (const c of EXTRA_CREATURES) {
+    if (!existingIds.has(c.id)) {
+      D.CREATURES.push(c);
+      existingIds.add(c.id);
+    }
+  }
+})();
+
+// ============================================================================
+// AMEAÇAS COMPLETAS — SOBREVIVENDO AO HORROR & LIVRO BÁSICO (RESTANTES)
+// ============================================================================
+(function () {
+  const D = window.OP_DATA;
+  if (!D || !Array.isArray(D.CREATURES)) return;
+
+  // Atualizar Amigo Imaginário para a ficha oficial completa de Sobrevivendo ao Horror (p. 156-157)
+  const amigo = D.CREATURES.find(c => c.id === 'amigo_imaginario_sah');
+  if (amigo) {
+    Object.assign(amigo, {
+      vd: 360,
+      element: 'morte',
+      elements: ['morte', 'sangue', 'medo'],
+      size: 'Grande',
+      move: '12m',
+      pv: 1000,
+      def: 56,
+      attrs: { agi: 5, for: 5, int: 3, pre: 5, vig: 4 },
+      presenca: 'DT 40 (8d8 mental)',
+      resistances: 'Imune a Morte e Sangue · RD 20 Balístico/Corte/Impacto/Perfuração · Vulnerável a Energia',
+      attacks: 'Garras CaC x2: 5d20+40 (4d10+10 corte) · Tentáculos Médio: 5d20+40 (4d10+20 impacto)',
+      abilities: 'Quadros, O Sino, Frenesi de Sangue, Agarrão, Derreter, Dissolver.',
+      abilityDetails: [
+        { name: 'Quadros', desc: 'Observar uma das 7 pinturas exige Vontade DT 40 ou o alvo "Entra no Quadro" (8d8 mental, DT 40 evita), deteriorando a Membrana.' },
+        { name: 'O Sino', desc: 'No início do turno em alcance extremo, quem ouvir fica pasmo por 1 rodada (Von DT 40 evita e imuniza). Quem falhou e Entrou em um Quadro não pode se afastar.' },
+        { name: 'Frenesi de Sangue', desc: 'Quando machucado (500 PV): VIG muda para 5, Fortitude 5d20+30, Escalada 15m, ganha 2 ações padrão e 2 de movimento, e O Sino obriga a morder o ser mais próximo.' },
+        { name: 'Agarrão (Reação)', desc: 'Ao acertar tentáculos, agarra (5d20+42). O tentáculo tem Def 30, 50 PV, imune a Morte/Sangue, vulnerável a Energia; destruí-lo tira 50 PV do Amigo Imaginário.' },
+        { name: 'Derreter & Dissolver (Completa)', desc: 'Derreter: alvo agarrado sofre 4d10+10 Morte + 4d10+10 Sangue (Fort DT 40 metade). Dissolver: 4d10+20 químico (Fort DT 40 metade) e cura PV igual ao dano.' }
+      ],
+      desc: 'Entidade nascida da obsessão artística e dos sete quadros de Tipora, ligada ao Sino de Tenebris.'
+    });
+  }
+
+  const NEW_CREATURES = [
+    // --- SOBREVIVENDO AO HORROR: CRIATURAS PARANORMAIS ---
+    {
+      id: 'sepultado_sah', name: 'Sepultado', vd: 20, element: 'morte', elements: ['morte'], source: 'sah',
+      size: 'Médio', move: '9m · Escalada 9m', pv: 50, def: 16,
+      attrs: { agi: 1, for: 3, int: 0, pre: 1, vig: 3 },
+      presenca: 'DT 15 (2d4 mental) · NEX 25%+ imune',
+      resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração · RD 10 Morte · Vulnerável a Energia',
+      attacks: 'Dedos Ósseos CaC x3: 3d20+5 (1d6+5 corte)',
+      abilityDetails: [
+        { name: 'Membros Longos', desc: 'Braços e pernas se esticam, garantindo alcance natural de 3m.' },
+        { name: 'Parte do Cenário', desc: 'Em forma de caixão em cemitérios/mausoléus, recebe +10 em Furtividade (Ocultismo DT 20 como reação nota a ameaça).' },
+        { name: 'Agarrão (Livre)', desc: 'Ao acertar dedos ósseos, pode tentar agarrar (3d20+5).' },
+        { name: 'Bater Desesperado (Padrão)', desc: 'Ouvido a 90m; seres a até 9m ficam atordoados 1 rodada (Von DT 14 reduz para abalado 1 rodada e imuniza na cena).' },
+        { name: 'Tragar (Completa)', desc: 'Traga um ser Médio ou menor agarrado para dentro do caixão: fica agarrado/imóvel e sofre 2d4 mental/turno (Von DT 14 metade). Só é liberto destruindo o Sepultado.' }
+      ],
+      desc: 'Sarcófago amaldiçoado de onde brotam membros ósseos de condenados enterrados vivos.'
+    },
+    {
+      id: 'mescla_sah', name: 'Mescla', vd: 60, element: 'sangue', elements: ['sangue'], source: 'sah',
+      size: 'Grande', move: '12m · Escalada 12m · Voo 9m', pv: 100, def: 21,
+      attrs: { agi: 3, for: 3, int: 1, pre: 1, vig: 2 },
+      presenca: 'DT 20 (3d6 mental) · NEX 35%+ imune',
+      resistances: 'Imune a Químico · RD 10 Balístico/Corte/Perfuração · RD 20 Sangue · Vulnerável a Morte/Fogo/Frio',
+      attacks: 'Garras CaC x2: 3d20+10 (2d6+5 corte) · Cuspe Ácido Curto: 3d20+10 (3d12 Sangue)',
+      abilityDetails: [
+        { name: 'Fluidos Repugnantes & Percepção Multifacetada', desc: 'Causar dano CaC/curto nela ou sofrer Sangue dela deixa enjoado 1 rodada (Fort DT 20 evita). Não pode ser flanqueada nem surpreendida.' },
+        { name: 'Vomitar Ácido (Livre) & Agarrão (Reação)', desc: 'Se acertar as 2 garras, vomita ácido (1d12 Sangue) e pode tentar agarrar (3d20+12).' },
+        { name: 'Camuflagem Sobrenatural (Completa)', desc: 'Sem ser vista, mistura-se ao ambiente ficando sob camuflagem total e +10 Furtividade.' },
+        { name: 'Incubar Ovos (Completa)', desc: 'Em alvo agarrado, ferrão (3d20+10) incuba 1d4 ovos (Fort DT 5 + 5/ovo evita); Estágio IV de Sangue Quente gera nova Mescla matando a vítima.' },
+        { name: 'Investida Insectoide (Completa)', desc: 'De local elevado em alcance médio, salta em investida realizando os dois ataques de garra.' }
+      ],
+      desc: 'Fusão repugnante entre humano e insetos parasitários movida pelo impulso de proliferar.'
+    },
+    {
+      id: 'espectro_inesquecido_sah', name: 'Espectro Inesquecido', vd: 220, element: 'energia', elements: ['energia', 'conhecimento', 'morte'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 340, def: 27,
+      attrs: { agi: 2, for: 1, int: 3, pre: 3, vig: 2 },
+      presenca: 'DT 35 (6d8 mental) · NEX 75%+ imune',
+      resistances: 'RD 15 Balístico/Corte/Impacto/Perfuração/Conhecimento/Morte · RD 25 Energia · Vulnerável a Conhecimento',
+      attacks: 'Lâmina Espectral CaC: 2d20+10, crít 19 (1d4+31 Energia) · Pistola Sinalizadora Espectral Curto: 3d20+15 (2d6+32 Energia)',
+      abilityDetails: [
+        { name: 'Eco de um Marcado (66 PE)', desc: 'Baseado na ficha de um Marcado (VD = 4 x NEX). Mantém poderes do Marcado (Conhecimento Aplicado, Eclético, Perito, Paramédico, Equipe de Trauma).' },
+        { name: 'Aterrorizar (Completa)', desc: 'Pessoas e animais em alcance curto sofrem dano mental conforme Tabela 3.1 (Von DT 35 no exemplo / DT da tabela metade).' },
+        { name: 'Enigma de Medo', desc: 'Dissipá-lo envolve desvendar e confrontar as condições únicas da morte anacrônica daquele Marcado.' }
+      ],
+      desc: 'Representação espectral anacrônica de um Marcado que morreu em um passado incerto.'
+    },
+    {
+      id: 'derretido_sah', name: 'Derretido', vd: 80, element: 'sangue', elements: ['sangue', 'energia'], source: 'sah',
+      size: 'Enorme', move: '9m · Escalada 9m', pv: 140, def: 23,
+      attrs: { agi: 1, for: 4, int: 0, pre: 1, vig: 4 },
+      presenca: 'DT 20 (4d6 mental) · NEX 40%+ imune',
+      resistances: 'Imune a Balístico/Corte/Impacto/Perfuração · RD 20 Sangue · Vulnerável a Morte/Fogo/Químico',
+      attacks: 'Matéria Nociva (área): 6d6 Sangue + lento/enjoado (Fort DT 20) · Arrastar Repulsivo: 4d6 Sangue + caído',
+      abilityDetails: [
+        { name: 'Amorfo & Liberdade de Espaço', desc: 'Passa por qualquer fresta onde água passaria (fica lento ao espremer-se) e invade espaços ocupados por outras criaturas (terreno difícil).' },
+        { name: 'Matéria Nociva', desc: 'Entrar ou iniciar turno em sua área causa 6d6 Sangue + lento e enjoado 1 rodada (Fort DT 20 reduz metade e evita lento).' },
+        { name: 'Arrastar Repulsivo & Rastro Corrosivo (Padrão)', desc: 'Arrasta seres em sua área (Atletismo DT 20 evita; 4d6 Sangue + caído) ou deixa rastro ácido (1d6 ácido, terreno difícil).' },
+        { name: 'Simular Corpo (Padrão)', desc: 'Em penumbra/escuridão, molda silhueta humana/animal/objeto (+10 Furtividade e Enganação).' },
+        { name: 'Consumir & Deslizar Nojento (Completa)', desc: 'Consome ser inconsciente com 0 PV em sua área (recupera 20 PV e dissolve a vítima) ou desliza o triplo do deslocamento.' }
+      ],
+      desc: 'Massa gelatinosa de carne derretida e ácido púrpura que se esgueira por tubulações.'
+    },
+    {
+      id: 'o_uivar_sah', name: 'O Uivar', vd: 100, element: 'energia', elements: ['energia'], source: 'sah',
+      size: 'Médio', move: 'Voo 12m', pv: 100, def: 20,
+      attrs: { agi: 3, for: 0, int: 3, pre: 3, vig: 1 },
+      presenca: 'DT 20 (4d6 mental) · NEX 45%+ imune',
+      resistances: 'Imune a Dano (incorpóreo)',
+      attacks: 'Beijo Gélido CaC: 6d6 Energia + lento (Fort DT 20 metade) · Congelar 90m: 2d8 frio (Fort DT 20 metade)',
+      abilityDetails: [
+        { name: 'Alterações Climáticas & Vibrações Térmicas', desc: 'Altera o clima em 90m (frio extremo, neblina, neve, vento forte). É invisível e incorpóreo.' },
+        { name: 'Granizo Perfurante (Movimento) & Congelar (Padrão)', desc: 'Se usar ambos na mesma rodada, seres sem cobertura sofrem 2d8 perfuração (Ref DT 20 metade) além de 2d8 frio e gelo no cenário.' },
+        { name: 'Beijo Gélido (Padrão)', desc: '6d6 Energia + lento (Fort DT 20 metade). Reduzir a 0 PV petrifica em estátua de gelo (20 PV, RD 20/fogo) e cura 20 PV do Uivar; destruir a estátua tira 10 PV dele.' }
+      ],
+      desc: 'Anomalia climática invisível e gélida que transforma vítimas em esculturas de gelo.'
+    },
+    {
+      id: 'melancolia_sah', name: 'Melancolia', vd: 140, element: 'conhecimento', elements: ['conhecimento', 'sangue', 'morte'], source: 'sah',
+      size: 'Minúsculo', move: '9m', pv: 200, def: 29,
+      attrs: { agi: 4, for: 0, int: 4, pre: 3, vig: 1 },
+      presenca: 'DT 25 (4d8 mental) · NEX 50%+ imune',
+      resistances: 'Imune a Dano (invisível e incorpórea até resolver Enigma)',
+      attacks: 'Parasitose Melancólica (Contato, Vontade DT 25 → 30 → 35 → 40)',
+      abilityDetails: [
+        { name: 'Parasita Invisível', desc: 'Invisível e incorpórea; escala uma vítima sem ser notada (Von DT 25 evita infecção).' },
+        { name: 'Parasitose Melancólica (4 Estágios)', desc: 'Estágio I (Medo, DT 25): abalado. Estágio II (Sangue, DT 30): alquebrado e frustrado. Estágio III (Morte, DT 35): esmorecido. Estágio IV (Conhecimento, DT 40): todas as ações visam tirar a própria vida.' },
+        { name: 'Enigma de Medo', desc: 'Vítima precisa perceber o parasita (falhar por <=5 ou aliados passarem em Intuição/Medicina/Ocultismo/Psicólogo). Apoio com pequenos rituais (Ocultismo na DT atual) reduz DT em 5 por sucesso; ao chegar a 0, perde imunidade/invisibilidade/incorporeidade e fica vulnerável a tudo.' }
+      ],
+      desc: 'Parasita invisível que corrói a mente do hospedeiro com tristeza extrema e tatuagens dorsais.'
+    },
+    {
+      id: 'quibungo_sah', name: 'Quibungo', vd: 160, element: 'sangue', elements: ['sangue'], source: 'sah',
+      size: 'Grande', move: '15m · Escalada 15m · Natação 15m', pv: 320, def: 34,
+      attrs: { agi: 4, for: 4, int: 1, pre: 3, vig: 4 },
+      presenca: 'DT 25 (4d8 mental) · NEX 55%+ imune',
+      resistances: 'RD 20 Balístico/Impacto/Perfuração/Sangue · Vulnerável a Morte',
+      attacks: 'Garras CaC x4: 4d20+20 (2d6+10 corte) · Mordida CaC: 4d20+20 (3d12+10 perfuração)',
+      abilityDetails: [
+        { name: 'Besta da Mata & Regeneração Acelerada', desc: 'Em mata fechada recebe +10 Furtividade e camuflagem total além de 9m. Possui Cura Acelerada 10/Morte.' },
+        { name: 'Agarrão (Reação) & Dilacerar (Livre)', desc: 'Ao acertar garra, agarra (4d20+22). Se acertar 2 garras no mesmo alvo, causa +1d12+10 perfuração.' },
+        { name: 'Instintos Bestiais (Reação, 1x/rodada)', desc: 'Esquiva completamente de um ataque à distância ou efeito em área.' },
+        { name: 'Bocarra Torturadora (Completa)', desc: 'Coloca alvo agarrado na boca dorsal (1d12+10 Sangue/turno; escapar: agarrar/Acrobacia ou 25 de dano). A 0 PV fica consciente gritando (4d8 mental/turno em quem vê, Von DT 25 metade) até ser engolido (+25 PV).' },
+        { name: 'Investida Brutal (Completa)', desc: 'Corre o dobro do deslocamento (não precisa ser em linha reta) e faz dois ataques de garra.' }
+      ],
+      desc: 'Predador selvagem de Sangue com quatro braços e uma bocarra torturadora nas costas.'
+    },
+    {
+      id: 'profundo_sah', name: 'Profundo', vd: 200, element: 'energia', elements: ['energia', 'sangue'], source: 'sah',
+      size: 'Enorme', move: '6m · Natação 15m', pv: 380, def: 34,
+      attrs: { agi: 4, for: 4, int: 2, pre: 2, vig: 2 },
+      presenca: 'DT 30 (6d6 mental) · NEX 65%+ imune',
+      resistances: 'RD 20 Balístico/Corte/Impacto/Perfuração/Energia/Sangue · Vulnerável a Conhecimento',
+      attacks: 'Mordida CaC: 4d20+25 (4d10+20 perfuração) · Tentáculos CaC x6: 4d20+25 (2d10+10 impacto, máx 2/alvo)',
+      abilityDetails: [
+        { name: 'Camuflagem Submersa & Regeneração Acelerada', desc: 'Submerso tem camuflagem a 1,5m, camuflagem total além disso e +10 Furtividade. Cura Acelerada 20/Morte e fogo.' },
+        { name: 'Agarrão (Reação) & Mastigar (Livre)', desc: 'Ao acertar tentáculo, agarra (4d20+30) sem perder ataques. Se acertar 2 tentáculos no mesmo ser, faz mordida adicional.' },
+        { name: 'Engolir (Completa)', desc: 'Agarra (4d20+30) e engole (cego, cobertura total, 2d10 Sangue + 2d10 perfuração/turno; escapar: agarrar/Acrobacia ou 30 de dano).' },
+        { name: 'Onda Energética (Completa)', desc: 'Enlouquece eletrônicos em 90m (portadores evitam com Von DT 25).' }
+      ],
+      desc: 'Lula humanoide translúcida das profundezas abissais com tentáculos de até 8 metros.'
+    },
+    {
+      id: 'memento_mori_sah', name: 'Memento Mori', vd: 260, element: 'morte', elements: ['morte', 'conhecimento', 'medo'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 650, def: 44,
+      attrs: { agi: 1, for: 1, int: 3, pre: 3, vig: 3 },
+      presenca: 'DT 35 (8d6 mental) · NEX 80%+ imune',
+      resistances: 'RD 20 Balístico/Corte/Impacto/Perfuração/Morte · Vulnerável a Energia',
+      attacks: 'Garras CaC x2: 5d20+30 (4d10+30 corte) · Encarar o Abismo (Padrão): 4d10+30 Morte (Von DT 35 metade)',
+      abilityDetails: [
+        { name: 'A Ampulheta da Morte', desc: 'Sempre persegue um alvo marcado. Portar sua ampulheta (1 espaço, indestrutível) permite gastar padrão + 2 PE + 2 SAN para ver o nome e tempo de vida estimado.' },
+        { name: 'Ininterrupto & Inevitável Fim', desc: 'Nunca corre (só 1 ação de deslocamento/rodada), mas é imune a qualquer redução/impedimento de movimento. Ao chegar a 0 PV, apenas desaparece até retornar depois.' },
+        { name: 'Visagem (Movimento, 3x/cena)', desc: 'Teleporta-se em alcance extremo ou fica invisível até agir.' },
+        { name: 'Revelar & Atrair a Ampulheta', desc: 'Padrão: todos em 36m que vejam a ampulheta sofrem 8d6 mental (Von DT 35 metade). Completa: teleporta a ampulheta de volta se estiver em alcance curto.' },
+        { name: 'Enigma de Medo', desc: 'Roubar a ampulheta faz ele priorizar recuperá-la em vez de perseguir o alvo; mitos falam de um ritual capaz de destruí-la.' }
+      ],
+      desc: 'Ave da Morte encapuzada que marcha sem cessar em direção ao alvo marcado em sua ampulheta.'
+    },
+    {
+      id: 'rascunho_sah', name: 'Rascunho', vd: 300, element: 'conhecimento', elements: ['conhecimento', 'energia'], source: 'sah',
+      size: 'Médio', move: '15m', pv: 750, def: 48,
+      attrs: { agi: 2, for: 2, int: 5, pre: 5, vig: 2 },
+      presenca: 'DT 35 (7d8 mental) · NEX 90%+ imune',
+      resistances: 'RD 20 Balístico/Corte/Impacto/Perfuração/Conhecimento/Energia · Vulnerável a Sangue',
+      attacks: 'Possuir Objeto (Movimento): 4d6 impacto (dobro se muito pesado, Ref DT 35 metade) · Aterrorizar (Padrão): 7d8 mental em 9m (Von DT 35 metade)',
+      abilityDetails: [
+        { name: 'Ele Não Existe', desc: 'É invisível, inaudível e incorpóreo enquanto qualquer ser estiver olhando diretamente para ele (mesmo por espelhos); perde essas características se ninguém o observar diretamente.' },
+        { name: 'Vulnerabilidade à Luz', desc: 'Sob luz que o ilumine por completo, sofre –10 na Defesa, perde todas as RD e tenta fugir.' },
+        { name: 'Piscar (Completa, 3x/cena)', desc: 'Teleporta-se em alcance extremo sem linha de visão; se surgir adjacente a um ser, usa Aterrorizar como ação livre.' }
+      ],
+      desc: 'Paradoxo rabiscado do esquecimento que só existe na visão periférica e foge da luz.'
+    },
+    {
+      id: 'medusa_sah', name: 'Medusa', vd: 320, element: 'conhecimento', elements: ['conhecimento', 'morte'], source: 'sah',
+      size: 'Grande', move: '12m · Escalada 12m · Natação 12m', pv: 380, def: 50,
+      attrs: { agi: 5, for: 5, int: 4, pre: 5, vig: 3 },
+      presenca: 'DT 40 (9d6 mental) · NEX 95%+ imune',
+      resistances: 'Imune a Conhecimento · RD 20 Corte/Impacto/Perfuração/Morte · Vulnerável a Sangue',
+      attacks: 'Garras CaC x2: 5d20+35 (8d8+20 corte) · Cauda Curto: 5d20+35 (8d8+40 impacto) · Jato Venenoso Longo: 5d20+35 (8d12 Morte)',
+      abilityDetails: [
+        { name: 'Olhar Petrificante & Sugestões Irresistíveis', desc: 'Olhar nos olhos exige Reflexos DT 40 ou fica petrificado no tempo até matá-la (lutar sem olhar impõe penalidades de cego). Padrão: Von DT 40 força a olhar.' },
+        { name: 'Recuperação Acelerada & Conhecimento de Eras', desc: 'Cura Acelerada 20 (não cura acertos críticos ou cortes no pescoço, Defesa 60). Expert em todas as perícias (4d20+20).' },
+        { name: 'Veneno Mortal & Dilacerar', desc: 'Garras/Jato aplicam veneno (Fort DT 40 no início do turno ou 4d10 Morte). Acertar 2 garras causa +8d8 corte.' },
+        { name: 'Sussurrar Maléfico & Rastejar Imparável', desc: 'Padrão: 6d10 mental (Von DT 40 metade). Completa: percorre o dobro do deslocamento ignorando terreno difícil e ataca como ação livre.' }
+      ],
+      desc: 'Górgona sombria e centenária que congela vítimas no tempo com seu olhar único.'
+    },
+    {
+      id: 'o_terminal_sah', name: 'O Terminal', vd: 260, element: 'morte', elements: ['morte', 'medo'], source: 'sah',
+      size: 'Colossal', move: '0m (imóvel)', pv: 700, def: 28,
+      attrs: { agi: 0, for: 5, int: 2, pre: 4, vig: 5 },
+      presenca: 'DT 30 (8d6 mental) · NEX 85%+ imune',
+      resistances: 'RD 10 Balístico/Impacto/Perfuração · RD 20 Morte · Vulnerável a Energia',
+      attacks: 'Tentáculos CaC (9m) x2: 5d20+30 (3d6 impacto + 3d6 Morte)',
+      abilityDetails: [
+        { name: 'Corpo Tentacular', desc: 'Não se move, falha em Reflexos, mas realiza 3 ações padrão por rodada.' },
+        { name: 'Lamúrio Melancólico & Surto de Negação', desc: 'Terminar turno a <=9m: Von DT 30 ou 1d6 mental + frustrado. Reação (1x/rodada): nega 1 efeito negativo de habilidade/ritual.' },
+        { name: 'Troca Equivalente & Úlcera Raivosa', desc: 'Inicia com 8 casulos (20 PV cada); transfere 10 de cada dano sofrido para um casulo. Sofrer 50+ dano na rodada gera bolha (Def 20, 100 PV) que explode em 2 rodadas gerando 2d4 esqueletos de Lodo.' },
+        { name: 'Enigma de Medo', desc: 'Protegido por neblina intransponível; exige realizar o ritual das quatro ações ligadas aos estágios do luto da Linha Magenta.' }
+      ],
+      desc: 'Massa colossal de tentáculos de Lodo e rostos angustiados que aprisionou a Linha Magenta.'
+    },
+
+    // --- SOBREVIVENDO AO HORROR: AMEAÇAS DA REALIDADE & ANIMAIS ---
+    {
+      id: 'bebado_local_sah', name: 'Bêbado Local', vd: 10, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '6m', pv: 6, def: 12,
+      attrs: { agi: 1, for: 1, int: 0, pre: 0, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Químico 1',
+      attacks: 'Soco CaC: 1d20 (1d3+1 impacto)',
+      abilityDetails: [
+        { name: 'Causos e Histórias & Espião Involuntário', desc: '+5 em Investigação para interrogá-lo (DT <= 20). Interagir exige Intuição ou Vontade DT 15 ou revela pistas que dão +5 na DT do mestre.' },
+        { name: 'Invisibilidade Social', desc: 'Percepção DT 15 para notar sua presença se não chamar atenção.' }
+      ],
+      desc: 'Figura folclórica de bares e ruas que sabe de tudo, mas pode vazar informações sem querer.'
+    },
+    {
+      id: 'burocrata_sah', name: 'Burocrata', vd: 10, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 6, def: 11,
+      attrs: { agi: 1, for: 1, int: 2, pre: 2, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Soco CaC: 1d20 (1d3+1 impacto)',
+      abilityDetails: [
+        { name: 'Atendimento Protocolar & Burocracia Frustrante', desc: 'Atitude inicial indiferente impõe –5 em INT/PRE contra ele; falhar nesses testes causa 1 de dano mental.' },
+        { name: 'Morosidade & Preencha o Formulário', desc: 'Diplomacia DT 15 ao encontrá-lo ou perde 1 rodada. Interrogar exige a perícia específica da área dele.' }
+      ],
+      desc: 'Guardião implacável de protocolos, carimbos e formulários que atrasa investigações urgentes.'
+    },
+    {
+      id: 'fazendeiro_isolado_sah', name: 'Fazendeiro Isolado', vd: 20, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 16, def: 16,
+      attrs: { agi: 1, for: 2, int: 1, pre: 2, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Peixeira CaC: 2d20+5, crít 19 (1d8+5 corte) · Espingarda Curto: 1d20+5, crít x3 (4d6 balístico)',
+      abilityDetails: [
+        { name: 'De Sol a Sol & Resiliência do Campo', desc: 'Não fica inconsciente ao chegar a 0 PV; usa Profissão (fazendeiro) no lugar de perícias de FOR ou PRE.' },
+        { name: 'Atiçar os Cães (Movimento)', desc: 'Próximo ataque acertado causa +1d8 perfuração e deixa caído (Luta DT 15 evita).' }
+      ],
+      desc: 'Morador rural desconfiado e resistente, habituado a proteger sua terra à força.'
+    },
+    {
+      id: 'investigador_sah', name: 'Investigador', vd: 40, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 68, def: 18,
+      attrs: { agi: 2, for: 1, int: 2, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Revólver Curto: 2d20+10, crít 19/x3 (2d6+6 balístico) · Soco CaC: 1d20+10 (1d3+1 impacto)',
+      abilityDetails: [
+        { name: 'Fonte de Informações', desc: 'Se amigável, concede +5 em uma ação de revisar caso por interlúdio.' },
+        { name: 'Olhar do Investigador (Movimento)', desc: 'Investigação DT 15 contra alvo em alcance médio concede +1d6 de dano nos ataques até o fim da cena.' }
+      ],
+      desc: 'Detetive ou agente da lei especializado em trabalho investigativo de campo.'
+    },
+    {
+      id: 'medico_sah', name: 'Médico', vd: 20, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 14, def: 13,
+      attrs: { agi: 1, for: 1, int: 2, pre: 2, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Bisturi CaC: 2d20+5, crít 18 (1d4+1 corte)',
+      abilityDetails: [
+        { name: 'Conhecimento Anatômico', desc: 'Atingido pelo bisturi fica atordoado 1 rodada e sangrando (Fort DT 15 evita; atordoado 1x/cena).' },
+        { name: 'Tratar Ferimentos (Padrão, 1x/dia por ser)', desc: 'Cura 2d10+2 PV de si mesmo ou de um ser adjacente.' }
+      ],
+      desc: 'Profissional de saúde capaz de salvar vidas ou infligir precisão cirúrgica letal.'
+    },
+    {
+      id: 'religioso_sah', name: 'Religioso', vd: 40, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 32, def: 15,
+      attrs: { agi: 1, for: 1, int: 2, pre: 3, vig: 1 },
+      presenca: 'Nenhuma', resistances: '+10 Vontade contra efeitos paranormais',
+      attacks: 'Pancada CaC: 1d20+5 (1d3+1 impacto)',
+      abilityDetails: [
+        { name: 'Fé Inabalável, Potência da Voz & Seguidores', desc: '+10 Von contra paranormal; microfone aumenta alcance e DT (+5); acompanhado de 1d4+1 iniciados.' },
+        { name: 'Voz Guia, Voz Acusadora & Sacrifício Sagrado', desc: 'Padrão: concede +1d20 a aliado ou causa 3d6 mental + alquebrado (Von DT 15 metade). Reação: troca de lugar com seguidor ao sofrer dano.' }
+      ],
+      desc: 'Líder carismático seguido por devotos fervorosos e protegido por sua fé.'
+    },
+    {
+      id: 'predador_sofisticado_sah', name: 'Predador Sofisticado', vd: 60, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 60, def: 21,
+      attrs: { agi: 3, for: 3, int: 2, pre: 3, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Navalha CaC x2: 3d20+10, crít 19/x3 (1d8+13 corte) · Machado CaC x2: 3d20+10, crít x3 (2d8+13 corte) · Pistola Silenciada Curto x2: 3d20+10, crít x3 (1d12+13 balístico)',
+      abilityDetails: [
+        { name: 'Escondido em Plena Vista & Sorriso Sedutor', desc: 'Em locais movimentados usa Enganação no lugar de Furtividade. Quem não sabe que é assassino fica desprevenido e sofre –1d20 contra ele.' },
+        { name: 'Ataque Furtivo (Livre) & Guarda-Costas (Padrão, 1x/cena)', desc: '+3d6 de dano contra alvos desprevenidos ou flanqueados. Chama 1d4+1 capangas.' }
+      ],
+      desc: 'Assassino em série de alta classe que usa carisma, luxo e influência para caçar.'
+    },
+    {
+      id: 'cacador_de_gente_sah', name: 'Caçador de Gente', vd: 80, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 80, def: 23,
+      attrs: { agi: 2, for: 3, int: 1, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 10/paranormal enquanto machucado',
+      attacks: 'Pancada CaC x2: 3d20+15 (1d4+15 impacto) · Machado CaC x2: 3d20+15, crít x3 (2d8+15 corte) · Motosserra CaC x2: 3d20+15, crít x4 (3d6+15 corte)',
+      abilityDetails: [
+        { name: 'Abrutalhado, Área de Caça & Faro para Humanos', desc: 'Usa itens de 2 mãos com 1 mão e armas Grandes sem penalidade; +1d20 em perícias na sua área de caça e +2d20 em Sobrevivência para humanos.' },
+        { name: 'Ataque Furtivo (+4d6), Imparável, Assustar & Fatalidade', desc: 'Anula redução de deslocamento; Assustar causa 4d6 mental (Von DT 20 metade); Fatalidade causa ferimento debilitante.' }
+      ],
+      desc: 'Serial killer brutal e isolado que caça humanos com machado e motosserra.'
+    },
+    {
+      id: 'artista_da_morte_sah', name: 'Artista da Morte', vd: 140, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 150, def: 27,
+      attrs: { agi: 3, for: 1, int: 3, pre: 3, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Bisturi CaC x2: 3d20+15, crít 19/x4 (1d4+17 corte)',
+      abilityDetails: [
+        { name: 'Matar é uma Arte & Cenas Imprevisíveis', desc: 'Usa Artes no lugar de qualquer perícia sobre mentes/corpos. Cenas deixadas como marca causam 4d8 mental + enjoado (Von DT 25 metade e evita).' },
+        { name: 'Ataque Furtivo (+7d6) & Discurso Artístico (Padrão)', desc: 'Causa +7d6 furtivo; Discurso Artístico causa 4d8 mental + alquebrado e frustrado (Von DT 25 metade e evita frustrado).' }
+      ],
+      desc: 'Assassino meticuloso que transforma cada homicídio em uma encenação artística perturbadora.'
+    },
+    {
+      id: 'ariranha_sah', name: 'Ariranha', vd: 20, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '12m · Natação 9m', pv: 32, def: 16,
+      attrs: { agi: 2, for: 1, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Evasão',
+      attacks: 'Mordida CaC: 2d20+5 (2d4+2 corte)',
+      abilityDetails: [
+        { name: 'Evasão & Táticas Familiares', desc: 'Não sofre dano ao passar em Reflexos que reduz à metade. +2 ataque e dano por cada outra ariranha atacando o mesmo alvo.' }
+      ],
+      desc: 'Predador aquático coordenado que ataca em bandos familiares.'
+    },
+    {
+      id: 'cavalo_sah', name: 'Cavalo', vd: 10, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Grande', move: '15m', pv: 12, def: 13,
+      attrs: { agi: 1, for: 3, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Cascos CaC: 3d20+5 (2d4+3 impacto)',
+      abilityDetails: [
+        { name: 'Montaria', desc: 'Com Adestramento, atua como aliado aumentando deslocamento para 15m e concedendo 1 ação extra de deslocamento/rodada.' }
+      ],
+      desc: 'Animal de montaria veloz capaz de desferir coices pesados.'
+    },
+    {
+      id: 'enxame_tocandiras_sah', name: 'Enxame de Tocandiras', vd: 20, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '6m · Escalar 6m', pv: 22, def: 16,
+      attrs: { agi: 1, for: 0, int: 0, pre: 1, vig: 0 },
+      presenca: 'Nenhuma', resistances: 'Metade de dano de armas · Imune a manobras · +50% dano de área',
+      attacks: 'Enxame (automático no espaço): 4d4 perfuração',
+      abilityDetails: [
+        { name: 'Dor Debilitante & Por Dentro das Roupas', desc: 'Quem sofre dano sofre –1d20 em todos os testes (Fort DT 20 evita; remove dormindo ou antídoto) e segue sofrendo 2d4/turno ao sair até gastar ação de movimento.' }
+      ],
+      desc: 'Aglomeração amazônica de formigas-bala cuja ferroada causa dor paralisante.'
+    },
+    {
+      id: 'gorila_sah', name: 'Gorila', vd: 40, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Grande', move: '9m · Escalar 9m', pv: 70, def: 19,
+      attrs: { agi: 2, for: 3, int: 0, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pancada CaC x2: 2d20+10 (1d6+3 impacto)',
+      abilityDetails: [
+        { name: 'Morder (Livre)', desc: 'Se acertar as duas pancadas no mesmo alvo, faz ataque adicional de mordida (2d20+10, 1d6+4 corte).' }
+      ],
+      desc: 'Primata imponente e territorialista de força brutal.'
+    },
+    {
+      id: 'leao_sah', name: 'Leão', vd: 60, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Grande', move: '15m', pv: 80, def: 18,
+      attrs: { agi: 3, for: 3, int: 0, pre: 2, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Garras CaC x2: 3d20+10, crít 19 (1d6+4 corte) · Mordida CaC: 3d20+10 (1d8+4 corte)',
+      abilityDetails: [
+        { name: 'Agarrão (Livre) & Bote (Completa)', desc: 'Ao acertar mordida em Médio ou menor, agarra (3d20+12). Bote faz investida atacando com garras e mordida contra o mesmo alvo.' }
+      ],
+      desc: 'Grande felino predador capaz de derrubar e imobilizar presas em um único bote.'
+    },
+    {
+      id: 'lobo_sah', name: 'Lobo', vd: 20, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '12m', pv: 18, def: 15,
+      attrs: { agi: 3, for: 3, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Mordida CaC: 3d20+5 (1d6+4 corte)',
+      abilityDetails: [
+        { name: 'Táticas de Alcateia & Derrubar (Livre)', desc: 'Ao flanquear, recebe +1d20 adicional (total +2d20) e +1d6 de dano. Ao acertar mordida, pode derrubar (3d20+5).' }
+      ],
+      desc: 'Caçador de alcateia veloz e coordenado.'
+    },
+    {
+      id: 'touro_sah', name: 'Touro', vd: 20, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Grande', move: '12m', pv: 38, def: 15,
+      attrs: { agi: 1, for: 3, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Chifres CaC: 3d20+5 (2d6+6 perfuração)',
+      abilityDetails: [
+        { name: 'Atropelamento (Completa, Recarga: movimento)', desc: 'Percorre até 24m em linha reta passando por seres menores: 2d6+6 impacto e caído (Ref DT 15 metade e evita).' }
+      ],
+      desc: 'Bovino musculoso de temperamento imprevisível e investida arrasadora.'
+    },
+    {
+      id: 'urso_pardo_sah', name: 'Urso Pardo', vd: 60, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Grande', move: '12m', pv: 90, def: 19,
+      attrs: { agi: 1, for: 3, int: 0, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 2 Balístico/Corte/Impacto/Perfuração',
+      attacks: 'Garras CaC x2: 3d20+10, crít 19 (1d6+4 corte) · Mordida CaC: 3d20+10 (1d8+4 corte)',
+      abilityDetails: [
+        { name: 'Agarrão (Livre)', desc: 'Se acertar mordida em ser Médio ou menor, pode tentar agarrar (3d20+12).' }
+      ],
+      desc: 'Predador florestal massivo de garras cortantes e couro espesso.'
+    },
+    {
+      id: 'antonella_blanchard_sah', name: 'Antonella Blanchard (Amanda)', vd: 30, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 30, def: 16,
+      attrs: { agi: 3, for: 1, int: 3, pre: 3, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Pistola Curto: 3d20+5, crít 18 (1d12 balístico) · Tapa CaC: 1d20 (1d3+1 impacto)',
+      abilityDetails: [
+        { name: 'Executiva da AIA (Nível 3 · NEX 10%)', desc: 'Carrega o Caderno de Antonella (permite conjurar Ódio Incontrolável via conjuração complexa).' }
+      ],
+      desc: 'Executiva ambiciosa da Ancestral Investment Authority infiltrada no Park Shopping Arcádia.'
+    },
+    {
+      id: 'vigia_ensandecido_sah', name: 'Vigia Ensandecido', vd: 10, element: 'realidade', elements: ['realidade'], source: 'sah',
+      size: 'Médio', move: '9m', pv: 11, def: 14,
+      attrs: { agi: 1, for: 2, int: 1, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Bastão CaC: 2d20+5 (1d6+2 impacto)',
+      abilityDetails: [
+        { name: 'Surto Psicótico (Nível 1 · NEX 2%)', desc: 'Marcado pelo símbolo de Ódio Incontrolável após presenciar o massacre no shopping.' }
+      ],
+      desc: 'Segurança de shopping levado à loucura pelos experimentos da AIA.'
+    },
+
+    // --- LIVRO BÁSICO: CRIATURAS PARANORMAIS FALTANTES ---
+    {
+      id: 'aniquilacao', name: 'Aniquilação', vd: 380, element: 'sangue', elements: ['sangue', 'medo'], source: 'basico',
+      size: 'Colossal', move: '15m', pv: 1200, def: 58,
+      attrs: { agi: 4, for: 5, int: 3, pre: 4, vig: 5 },
+      presenca: 'DT 45 (9d8 mental)',
+      resistances: 'RD 50 · Vulnerável a Morte',
+      attacks: 'Garras CaC x2: 5d20+40 (4d10+30 Sangue) · Tentáculos Espinhentos CaC x2: 5d20+40 (2d12+30 Sangue) · Disparo de Espinhos Médio x3: 4d20+40 (2d10+20 Sangue)',
+      abilityDetails: [
+        { name: 'Agarrão (Reação) & Instinto Aniquilador (Reação)', desc: 'Ao acertar tentáculos, agarra até 4 alvos (5d20+50). Quem se mover >3m em alcance curto sofre ataque de tentáculo.' },
+        { name: 'Apertar e Destruir (Livre) & Bater as Asas (Movimento)', desc: 'Agarrados sofrem 40 de Sangue/turno. Bater as asas causa 8d6 mental + empurra 6m + atordoado 1 rodada em alcance longo (Fort DT 40).' },
+        { name: 'Estrangulamento Final (Movimento) & Tempestade de Espinhos (Completa, 1x/cena)', desc: 'Desloca 15m agarrando e asfixiando adjacentes (Ref DT 30 evita). Tempestade causa 20d6+20 Sangue em alcance médio (Ref DT 40 metade).' },
+        { name: 'Enigma de Medo', desc: 'Desconhecido; quando resolvido, perde sua resistência a dano e Tempestade de Espinhos.' }
+      ],
+      desc: 'A maior criatura registrada na Realidade, descrita como um apocalipse paranormal vivo.'
+    },
+    {
+      id: 'dama_de_sangue', name: 'Dama de Sangue', vd: 60, element: 'sangue', elements: ['sangue', 'morte', 'medo'], source: 'basico',
+      size: 'Enorme', move: '12m', pv: 105, def: 20,
+      attrs: { agi: 2, for: 3, int: 1, pre: 2, vig: 2 },
+      presenca: 'DT 20 (3d6 mental) · NEX 35%+ imune',
+      resistances: 'RD 10 Balístico/Impacto/Perfuração · RD 20 Sangue · Vulnerável a Morte',
+      attacks: 'Tentáculo CaC x2: 3d20+10 (2d6+5 impacto)',
+      abilityDetails: [
+        { name: 'Consumir & Enigma das Sete Flores', desc: 'Consome 7 cadáveres para desabrochar suas 7 flores na ordem (Rosa, Vermelha, Amarela, Roxa, Azul, Verde, Laranja), cada uma com uma fraqueza específica.' },
+        { name: 'Flores Rosa, Vermelha & Amarela (Movimento)', desc: 'Arremessar (2d6 impacto + caído, Ref DT 15; murcha com fertilizante → –1d20 Luta); Chuva de Ácido (4d4 químico, Fort DT 15; agrotóxico → –5 RD); Espinhos (2d8 perfuração em 3 alvos, Ref DT 15; 10 fogo → –1d20 Ref).' },
+        { name: 'Flores Roxa, Azul, Verde & Laranja', desc: 'Grito Devastador (confuso, Von DT 15; bulbo roxo → –1d20 Von); Miasma Fétido (enjoado, Fort DT 15; Energia → –6m desl.); Prisão de Tentáculos (20 PV; água corrente → –5 Def); Visão Macabra (1d6 mental, Von DT 15; 10 corte → –20 PV).' }
+      ],
+      desc: 'Aberração floral de Sangue que desabrocha poderes ao devorar sete vítimas.'
+    },
+    {
+      id: 'parasita_de_culpa', name: 'Parasita de Culpa', vd: 60, element: 'conhecimento', elements: ['conhecimento', 'sangue', 'morte', 'medo'], source: 'basico',
+      size: 'Médio', move: '6m', pv: 90, def: 15,
+      attrs: { agi: 2, for: 0, int: 4, pre: 4, vig: 1 },
+      presenca: 'DT 20 (2d6 mental) · NEX 35%+ imune',
+      resistances: 'Imune a Dano (exceto causado pelo hospedeiro)',
+      attacks: 'Pancada CaC: 1d20 (1d4 impacto)',
+      abilityDetails: [
+        { name: 'Devorar Culpa & Fixar (Completa)', desc: 'Fixa-se em alvo dormindo (Percepção –2d20 vs Furtividade 2d20+15), prendendo todos em alcance médio num sonho compartilhado.' },
+        { name: 'Atormentar & Cópias do Hospedeiro (Completa)', desc: 'No início de cada cena do sonho causa 2d6 mental (Von DT 20 metade). Cria até 4 cópias do hospedeiro (20 PV, dano de Conhecimento/mental).' },
+        { name: 'Enigma de Medo', desc: 'Os agentes devem descobrir que estão em um sonho e identificar o hospedeiro, que precisa enfrentar e derrotar as manifestações sozinho dentro do sonho.' }
+      ],
+      desc: 'Entidade onírica que aprisiona vítimas adormecidas em pesadelos alimentados por remorso.'
+    },
+    {
+      id: 'anomalia', name: 'Anomalia', vd: 380, element: 'energia', elements: ['energia', 'medo'], source: 'basico',
+      size: 'Médio', move: '0m', pv: 1000, def: 99,
+      attrs: { agi: 0, for: 0, int: 5, pre: 5, vig: 0 },
+      presenca: 'DT 45 (9d8 mental)',
+      resistances: 'Imune a Dano e todas as condições · Vulnerável a Conhecimento',
+      attacks: 'Romper Consciência (Livre): 10d6 mental (Von DT 41 metade) · Manipular Ondas (Livre): 2d12 Energia/objeto (Ref DT 30)',
+      abilityDetails: [
+        { name: 'Imaterial & Existência Impossível', desc: 'Sem Defesa/AGI/FOR/VIG; existe apenas dentro de um objeto com porta aberta. Persegue quem a manifestou através de qualquer porta.' },
+        { name: 'Manifestar o Impossível (Completa)', desc: 'Invoca criaturas de Energia cujo VD total some até 240 em alcance curto.' },
+        { name: 'Enigma de Medo', desc: 'É preciso mergulhar na anomalia para entendê-la no Outro Lado; ao resolver, transforma-se em ser/objeto aleatório por 2d4 rodadas, perdendo imunidades.' }
+      ],
+      desc: 'Colapso probabilístico indescritível que espreita por trás de portas e compartimentos.'
+    },
+    {
+      id: 'anomiatico', name: 'Anomiático', vd: 240, element: 'energia', elements: ['energia'], source: 'basico',
+      size: 'Médio', move: '18m', pv: 600, def: 41,
+      attrs: { agi: 5, for: 3, int: 1, pre: 4, vig: 3 },
+      presenca: 'DT 30 (6d8 mental) · NEX 75%+ imune',
+      resistances: 'RD 10 Balístico/Corte/Perfuração · RD 20 Energia · Vulnerável a Conhecimento',
+      attacks: 'Garra Desintegradora CaC x2: 5d20+30 (4d12+20 Energia)',
+      abilityDetails: [
+        { name: 'Comportamento Errático (Livre, 3x/turno)', desc: 'Rola 1d6 três vezes: 1-2 salta 18m e agride; 3 teleporta a alvo aleatório; 4 explode (4d12+20 médio / 6d12+20 curto / 8d12+20 adj., Ref DT 30, perde 50 PV); 5 desprevenido e sem esquiva; 6 toque de 10d12+20 Energia (Fort DT 30 metade).' }
+      ],
+      desc: 'Espectro caótico de Energia pura gerado por exposição extrema.'
+    },
+    {
+      id: 'sukkalgir', name: 'Sukkalgir', vd: 160, element: 'energia', elements: ['energia', 'conhecimento'], source: 'basico',
+      size: 'Médio', move: 'Voo 18m', pv: 220, def: 34,
+      attrs: { agi: 3, for: 2, int: 3, pre: 3, vig: 2 },
+      presenca: 'DT 25 (4d8 mental) · NEX 55%+ imune',
+      resistances: 'Imune a Balístico/Corte/Perfuração · RD 10 Impacto/Energia · Vulnerável a Conhecimento',
+      attacks: 'Mordida do Outro Lado CaC x2: 3d20+15 (2d12 mental)',
+      abilityDetails: [
+        { name: 'Aura Desesperada & Espírito Plasmático', desc: 'Começar turno em alcance curto causa 2d12 mental (Von DT 25 metade). Parcialmente intangível, atravessa paredes.' },
+        { name: 'Agarrão (Livre) & Grito de Desespero (Completa)', desc: 'Ao acertar mordida, agarra (3d20+15). Grito causa 3d12 mental em alcance médio (Von DT 20 metade; cobertura dá +5).' }
+      ],
+      desc: 'Alma suméria torturada por fogo paranormal que emite um grito enlouquecedor contínuo.'
+    },
+    {
+      id: 'viajante', name: 'Viajante', vd: 200, element: 'energia', elements: ['energia', 'conhecimento', 'medo'], source: 'basico',
+      size: 'Médio', move: '9m · Escalada 9m', pv: 360, def: 34,
+      attrs: { agi: 4, for: 2, int: 3, pre: 4, vig: 2 },
+      presenca: 'DT 20 (6d6 mental) · NEX 60%+ imune',
+      resistances: 'RD 10 Balístico/Corte/Perfuração · RD 20 Energia · Vulnerável a Conhecimento',
+      attacks: 'Pancada CaC x2: 4d20+15 (2d12+10 impacto)',
+      abilityDetails: [
+        { name: 'Invisibilidade Permanente & Agarrão (Livre)', desc: 'Totalmente invisível (+15 Furtividade, alvos desprevenidos). Ao acertar pancada, agarra (2d20+15).' },
+        { name: 'Devorar Memória (Completa)', desc: 'Em alvo agarrado, causa 4d12 mental e apaga a memória de uma pessoa (Von DT 29 metade/evita); +1d12 de dano por ser perturbado.' },
+        { name: 'Enigma de Medo', desc: 'Só pode ser visto ao ser fotografado por dispositivos de captura de imagem, perdendo Invisibilidade Permanente até o próximo turno de quem fotografou.' }
+      ],
+      desc: 'O Viajante das Polaroids: predador invisível que se move por fotografias e devora memórias.'
+    },
+
+    // --- LIVRO BÁSICO: AMEAÇAS DA REALIDADE & ANIMAIS FALTANTES ---
+    {
+      id: 'bandido_basico', name: 'Bandido', vd: 10, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 8, def: 14,
+      attrs: { agi: 2, for: 2, int: 1, pre: 1, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Faca CaC: 2d20+5 (1d4+2 perfuração)',
+      abilityDetails: [
+        { name: 'Ataque Furtivo (Livre, 1x/rodada)', desc: '+1d6 de dano contra alvos desprevenidos ou flanqueados.' }
+      ],
+      desc: 'Criminoso comum armado com faca e táticas oportunistas.'
+    },
+    {
+      id: 'soldado_aluguel_basico', name: 'Soldado de Aluguel', vd: 40, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 25, def: 18,
+      attrs: { agi: 2, for: 2, int: 1, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Machete CaC: 2d20+10, crít 19 (1d6+9 corte) · Fuzil de Assalto Médio: 2d20+10, crít 19/x3 (2d8+9 balístico)',
+      abilityDetails: [
+        { name: 'Ataque em Movimento (Completa)', desc: 'Percorre seu deslocamento e ataca em qualquer ponto durante o movimento.' }
+      ],
+      desc: 'Combatente profissional equipado com fuzil de assalto.'
+    },
+    {
+      id: 'assassino_basico', name: 'Assassino', vd: 80, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 90, def: 26,
+      attrs: { agi: 4, for: 2, int: 3, pre: 3, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Evasão',
+      attacks: 'Faca CaC x2: 4d20+17, crít 19 (1d4+11 corte) · Pistola Curto x2: 4d20+15, crít 16/x4 (1d12+14 balístico)',
+      abilityDetails: [
+        { name: 'Ataque Furtivo (+4d6) & Mão na Boca (Livre)', desc: 'Ao acertar furtivo CaC em desprevenido, agarra (2d20+15) impedindo a vítima de falar.' },
+        { name: 'Assassinar (Movimento)', desc: 'Dobra os dados extras do próximo Ataque Furtivo contra o alvo analisado.' }
+      ],
+      desc: 'Matador discreto e letal especializado em emboscadas silenciosas.'
+    },
+    {
+      id: 'comandante_mercenario_basico', name: 'Comandante Mercenário', vd: 120, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '6m', pv: 145, def: 29,
+      attrs: { agi: 3, for: 3, int: 2, pre: 2, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração',
+      attacks: 'Machete CaC x2: 3d20+17, crít 19 (1d6+15 corte) · Metralhadora Médio x2: 2d20+17, crít 19/x3 (3d12+15 balístico)',
+      abilityDetails: [
+        { name: 'Sadismo & Ataque em Movimento (Completa)', desc: 'Ao causar dano, próximo ataque ganha +1d20 e +1 dado de dano. Ataca durante o movimento.' },
+        { name: 'Ordens (Movimento)', desc: 'Aliados em alcance médio recebem +1d20 em perícias e +1 dado de dano até o fim da cena.' }
+      ],
+      desc: 'Oficial veterano de forças mercenárias que potencializa seus subordinados.'
+    },
+    {
+      id: 'investido_basico', name: 'Investido', vd: 40, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 35, def: 17,
+      attrs: { agi: 2, for: 1, int: 2, pre: 2, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Faca CaC: 2d20+5, crít 19 (1d4+1 corte) · Revólver Curto: 2d20, crít 19/x3 (2d6 balístico)',
+      abilityDetails: [
+        { name: 'Conjurador (DT 17, até 5 PE)', desc: 'Conjura 2 rituais de 1º círculo e 2 de 2º círculo de até dois elementos sem gastar PE.' }
+      ],
+      desc: 'Cultista intermediário comprometido com os ritos de sua entidade.'
+    },
+    {
+      id: 'lider_de_culto_basico', name: 'Líder de Culto', vd: 140, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 150, def: 27,
+      attrs: { agi: 2, for: 1, int: 3, pre: 3, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Faca CaC: 2d20+10, crít 19 (1d4+1 corte) · Revólver Curto: 2d20+5, crít 19/x3 (2d6 balístico)',
+      abilityDetails: [
+        { name: 'Conjurador (DT 25, até 10 PE)', desc: 'Conjura 2 rituais de 1º, 2 de 2º e 2 de 3º círculo de até dois elementos sem gastar PE.' }
+      ],
+      desc: 'Mestre ocultista experiente que comanda células cultistas sob disfarce social.'
+    },
+    {
+      id: 'policial_basico', name: 'Policial', vd: 20, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 15, def: 19,
+      attrs: { agi: 2, for: 2, int: 1, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Bastão CaC: 2d20+5 (1d8+7 impacto) · Pistola Curto: 2d20+5, crít 18 (1d12+5 balístico)',
+      abilityDetails: [
+        { name: 'Patrulha Padrão', desc: 'Representa policiais, vigias e seguranças armados.' }
+      ],
+      desc: 'Agente da lei padrão equipado com pistola e bastão.'
+    },
+    {
+      id: 'policial_elite_basico', name: 'Policial de Elite', vd: 60, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '6m', pv: 40, def: 27,
+      attrs: { agi: 3, for: 3, int: 1, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'RD 5 Balístico/Corte/Impacto/Perfuração · Fortificação 50%',
+      attacks: 'Bastão CaC x2: 3d20+10 (1d8+13 impacto) · Fuzil de Assalto Médio: 3d20+10, crít 17/x3 (2d8+13 balístico)',
+      abilityDetails: [
+        { name: 'Fortificação & Lança-Granadas (Padrão, 1x/cena)', desc: '50% de chance de ignorar dano extra de crítico/furtivo. Dispara granada em 6m (8d6 impacto, Ref DT 19 metade).' },
+        { name: 'Empurrar e Atirar (Completa)', desc: 'Empurra 3m (Fort DT 19) e dispara fuzil (+1d20 e +2d8 dano se empurrar).' }
+      ],
+      desc: 'Operador tático fortemente blindado para ocorrências de alto risco.'
+    },
+    {
+      id: 'chefe_policia_basico', name: 'Chefe de Polícia', vd: 100, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m', pv: 105, def: 25,
+      attrs: { agi: 2, for: 3, int: 2, pre: 3, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Bastão CaC x2: 3d20+15 (1d8+8 impacto) · Espingarda Curto x2: 2d20+17, crít x3 (4d6+12 balístico)',
+      abilityDetails: [
+        { name: 'Teimoso (Reação, 1x/cena)', desc: 'Ignora um efeito que exija teste de resistência ou reduz um dano recém-sofrido à metade.' }
+      ],
+      desc: 'Delegado ou coronel experiente difícil de intimidar.'
+    },
+    {
+      id: 'cao_de_guarda_basico', name: 'Cão de Guarda', vd: 10, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '12m', pv: 12, def: 14,
+      attrs: { agi: 2, for: 2, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Mordida CaC: 2d20+5 (1d6+2 corte)',
+      abilityDetails: [
+        { name: 'Derrubar (Livre)', desc: 'Ao acertar mordida, pode tentar derrubar o alvo (2d20+5).' }
+      ],
+      desc: 'Cão treinado para guarda, patrulha policial ou caça.'
+    },
+    {
+      id: 'enxame_abelhas_basico', name: 'Enxame de Abelhas', vd: 10, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '3m · Voo 9m', pv: 10, def: 15,
+      attrs: { agi: 1, for: 0, int: 0, pre: 1, vig: 0 },
+      presenca: 'Nenhuma', resistances: 'Metade dano de armas · Imune a manobras · +50% dano área',
+      attacks: 'Enxame (automático no espaço): 2d6 perfuração',
+      abilityDetails: [
+        { name: 'Zumbido Nauseante', desc: 'Quem sofre dano do enxame fica enjoado por 1 rodada (Fort DT 15 evita).' }
+      ],
+      desc: 'Nuvem agressiva de abelhas protegendo sua colmeia.'
+    },
+    {
+      id: 'enxame_ratos_basico', name: 'Enxame de Ratos', vd: 10, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '9m · Escalar/Nadar 6m', pv: 15, def: 13,
+      attrs: { agi: 1, for: 0, int: 0, pre: 1, vig: 1 },
+      presenca: 'Nenhuma', resistances: 'Metade dano de armas · Imune a manobras · +50% dano área',
+      attacks: 'Enxame (automático no espaço): 2d6 perfuração',
+      abilityDetails: [
+        { name: 'Doença', desc: 'Quem sofre dano contrai febre hemorrágica (Fort DT 15 evita).' }
+      ],
+      desc: 'Horda faminta de roedores movida por pânico ou energia paranormal.'
+    },
+    {
+      id: 'jacare_basico', name: 'Jacaré', vd: 40, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Grande', move: '6m · Nadar 9m', pv: 40, def: 16,
+      attrs: { agi: 1, for: 3, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Mordida CaC: 3d20+5 (1d8+8 corte) · Cauda CaC: 3d20+5 (1d12 impacto)',
+      abilityDetails: [
+        { name: 'Agarrão (Livre) & Giro da Morte', desc: 'Ao acertar mordida, agarra (3d20+7). Se causar dano de agarrar dentro da água, causa +2d8 de dano.' }
+      ],
+      desc: 'Réptil predador de grande porte perigoso dentro da água.'
+    },
+    {
+      id: 'javaporco_basico', name: 'Javaporco', vd: 20, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Médio', move: '12m', pv: 35, def: 14,
+      attrs: { agi: 1, for: 2, int: 0, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Mordida CaC: 2d20+5 (1d8+4 corte)',
+      abilityDetails: [
+        { name: 'Ferocidade & Mordida Final (Reação)', desc: 'Ao sofrer dano, ganha +1d20 em ataques e +1 dado de dano até o fim da cena. A 0 PV faz 1 mordida antes de morrer.' }
+      ],
+      desc: 'Híbrido voraz e agressivo encontrado em zonas rurais.'
+    },
+    {
+      id: 'onca_pintada_basico', name: 'Onça-Pintada', vd: 40, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Grande', move: '12m · Escalar/Nadar 6m', pv: 55, def: 16,
+      attrs: { agi: 3, for: 3, int: 0, pre: 1, vig: 2 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Mordida CaC: 3d20+10 (1d8+5 corte) · Garras CaC x2: 3d20+10, crít 19 (1d6+5 corte)',
+      abilityDetails: [
+        { name: 'Agarrão (Livre) & Bote (Completa)', desc: 'Agarra ao acertar mordida (3d20+7). Bote faz investida atacando com mordida e garras no mesmo alvo.' }
+      ],
+      desc: 'Maior felino das Américas, predador furtivo das selvas brasileiras.'
+    },
+    {
+      id: 'sucuri_basico', name: 'Sucuri', vd: 40, element: 'realidade', elements: ['realidade'], source: 'basico',
+      size: 'Grande', move: '6m · Escalar/Nadar 9m', pv: 68, def: 16,
+      attrs: { agi: 2, for: 3, int: 0, pre: 1, vig: 3 },
+      presenca: 'Nenhuma', resistances: 'Nenhuma',
+      attacks: 'Mordida CaC: 3d20+10 (1d6+8 corte)',
+      abilityDetails: [
+        { name: 'Agarrão (Livre) & Constrição (Livre)', desc: 'Ao acertar mordida, agarra (3d20+12). No início de seus turnos, causa 2d6+8 impacto a quem estiver agarrando.' }
+      ],
+      desc: 'Grande serpente constritora capaz de esmagar presas com facilidade.'
+    }
+  ];
+
+  const existingIds = new Set(D.CREATURES.map(c => c.id));
+  for (const c of NEW_CREATURES) {
+    if (!existingIds.has(c.id)) {
+      D.CREATURES.push(c);
+      existingIds.add(c.id);
+    }
+  }
+})();
