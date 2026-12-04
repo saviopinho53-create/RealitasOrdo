@@ -160,15 +160,16 @@
     const monEl = char.customChoices?.monstruosoElement || '';
     const monAttrMap = { sangue: 'for', morte: 'vig', conhecimento: 'int', energia: 'agi' };
     const monAttrKey = monEl && monAttrMap[monEl] ? monAttrMap[monEl] : null;
+    const monSwapAttr = Boolean(char.customChoices?.monstruosoSwapAttr);
     const effectiveAffinity = isMonstruoso && monEl && nex >= 50 ? monEl : char.affinity;
     const hasAffinity = (el) => effectiveAffinity === el;
 
     const validTranscended = (char.transcendedNex || []).filter((n) => n <= nex);
     const transcendedCount = validTranscended.length;
 
-    // Racionalidade Inflexível / Monstruoso: troca atributo base de PE/PD
+    // Racionalidade Inflexível / Monstruoso: troca opcional do atributo base de PE/PD
     let peAttrKey = hasGeneralPower('racionalidade_inflexivel') ? 'int' : 'pre';
-    if (monAttrKey) {
+    if (monAttrKey && monSwapAttr) {
       if (char.trackId === 'monstruoso' && effNex >= 40) peAttrKey = monAttrKey;
       else if ((char.trackId === 'monstruoso_es' || char.trackId === 'monstruoso_oc') && effNex >= 10) peAttrKey = monAttrKey;
     }
@@ -269,7 +270,7 @@
     peLimit = Math.max(1, peLimit + Number(char.bonusPeLimit || 0));
 
     // DT de Rituais
-    const dtAttrKey = char.trackId === 'monstruoso_oc' && effNex >= 10 && monAttrKey ? monAttrKey : 'pre';
+    const dtAttrKey = char.trackId === 'monstruoso_oc' && effNex >= 10 && monAttrKey && monSwapAttr ? monAttrKey : 'pre';
     let ritualDT = 10 + basePeLimit + (attrs[dtAttrKey] ?? attrs.pre);
     if (char.classId === 'ocultista' && char.trackId === 'graduado' && effNex >= 65) ritualDT += 5;
     if (char.trackId === 'monstruoso_oc' && effNex >= 65) ritualDT += 2;
@@ -492,6 +493,8 @@
       resistances,
       isMonstruoso,
       monEl,
+      monAttrKey,
+      monSwapAttr,
       peAttrKey,
       dtAttrKey,
       effectiveAffinity
@@ -3003,6 +3006,7 @@
               <h3 class="panel-title">Habilidades de Classe & Trilha</h3>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                 ${d.isMonstruoso ? `<button class="btn btn-xs btn-accent-outline" id="pw-monstruoso-el">☣ Elemento: ${d.monEl ? esc(D.ELEMENTS[d.monEl]?.name) : 'Escolher'}</button>` : ''}
+                ${d.isMonstruoso && d.monAttrKey ? `<button class="btn btn-xs ${d.monSwapAttr ? 'btn-accent' : 'btn-accent-outline'}" id="pw-monstruoso-swap" title="Opcional: usar ${d.monAttrKey.toUpperCase()} no lugar de PRE para atributos derivados (PE/PD${ch.trackId === 'monstruoso_oc' ? ' e DT' : ''})">⇄ Atributo Derivado: ${d.monSwapAttr ? d.monAttrKey.toUpperCase() : 'Padrão'}</button>` : ''}
                 ${
                   tracks.length > 0
                     ? `<select id="pw-track-select" style="width:auto;max-width:210px;">
@@ -3305,7 +3309,7 @@
     function openMonstruosoElementModal() {
       openChoiceModal({
         title: 'Trilha Monstruoso — Elemento do Outro Lado',
-        subtitle: 'Define seu elemento de Monstruoso (e afinidade automática ao atingir NEX 50%), além do atributo alternativo usado para PE/PD (e DT em Ocultista).',
+        subtitle: 'Define seu elemento de Monstruoso (e afinidade automática ao atingir NEX 50%) e libera a troca opcional do atributo usado para PE/PD (e DT em Ocultista).',
         options: [
           { value: 'sangue', label: 'Sangue', tag: 'Força (FOR)', desc: 'Usa FOR para PE/PD (e DT se Ocultista).' },
           { value: 'morte', label: 'Morte', tag: 'Vigor (VIG)', desc: 'Usa VIG para PE/PD (e DT se Ocultista).' },
@@ -3327,6 +3331,19 @@
 
     const monElBtn = root.querySelector('#pw-monstruoso-el');
     if (monElBtn) monElBtn.onclick = () => openMonstruosoElementModal();
+
+    const monSwapBtn = root.querySelector('#pw-monstruoso-swap');
+    if (monSwapBtn) {
+      monSwapBtn.onclick = async () => {
+        if (!ch.customChoices) ch.customChoices = {};
+        ch.customChoices.monstruosoSwapAttr = !ch.customChoices.monstruosoSwapAttr;
+        await saveActiveChar(true);
+        renderSheet();
+        toast(ch.customChoices.monstruosoSwapAttr
+          ? `Atributos derivados agora usam ${d.monAttrKey?.toUpperCase() || 'o atributo do elemento'}.`
+          : 'Atributos derivados restaurados para o padrão (PRE/INT).');
+      };
+    }
 
     const trSel = root.querySelector('#pw-track-select');
     if (trSel) {
