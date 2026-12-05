@@ -5559,11 +5559,15 @@
                             ${!isProficientWithItem(ch, item) ? `<span class="tag tag-danger" style="margin-left:4px;">⚠ Sem Proficiência</span>` : ''}
                             ${
                               canConfig
-                                ? skillObj
-                                  ? item.catalogId === 'kit_pericia'
-                                    ? `<span class="tag" style="margin-left:4px;">Kit: ${esc(skillObj.name)}</span>`
-                                    : `<span class="tag tag-accent" style="margin-left:4px;">+${isAprimorado ? 5 : 2} ${esc(skillObj.name)}</span>`
-                                  : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher perícia</span>`
+                                ? item.catalogId === 'componentes_ritualisticos'
+                                  ? (item.elementId && D.ELEMENTS[item.elementId]
+                                      ? `<span class="tag" style="margin-left:4px;border-color:${D.ELEMENTS[item.elementId].color};color:${D.ELEMENTS[item.elementId].color};">Componente: ${esc(D.ELEMENTS[item.elementId].name)}</span>`
+                                      : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher elemento</span>`)
+                                  : skillObj
+                                    ? item.catalogId === 'kit_pericia'
+                                      ? `<span class="tag" style="margin-left:4px;">Kit: ${esc(skillObj.name)}</span>`
+                                      : `<span class="tag tag-accent" style="margin-left:4px;">+${isAprimorado ? 5 : 2} ${esc(skillObj.name)}</span>`
+                                    : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher perícia</span>`
                                 : ''
                             }
                             ${hasFuncAdic && secSkillObj ? `<span class="tag tag-accent" style="margin-left:4px;">+2 ${esc(secSkillObj.name)}</span>` : ''}
@@ -5825,7 +5829,7 @@
     });
   }
 
-  const CONFIGURABLE_ACCESSORY_IDS = new Set(['kit_pericia', 'utensilio', 'vestimenta']);
+  const CONFIGURABLE_ACCESSORY_IDS = new Set(['kit_pericia', 'utensilio', 'vestimenta', 'componentes_ritualisticos']);
 
   function getEquipSkillBonus(char, skillId) {
     let bonus = 0;
@@ -5883,6 +5887,7 @@
     const catalogId = isEdit ? existingItem.catalogId : tpl.id;
     const baseTpl = tpl || D.ITEMS_CATALOG.find((x) => x.id === catalogId) || existingItem;
     const isKit = catalogId === 'kit_pericia';
+    const isComp = catalogId === 'componentes_ritualisticos';
     const isUtensilio = catalogId === 'utensilio';
     const isVestimenta = catalogId === 'vestimenta';
     const hasFuncAdic = isEdit && (existingItem.mods || []).includes('funcao_adicional');
@@ -5915,24 +5920,36 @@
       ${bonusSkills.map((p) => `<option value="${p.id}" ${p.id === currentSecSkillId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
     `;
 
+    const compElements = ['sangue', 'morte', 'conhecimento', 'energia'];
+    const currentElementId = (isEdit ? existingItem.elementId : '') || 'sangue';
+    const elementOptionsHtml = compElements
+      .map((el) => `<option value="${el}" ${el === currentElementId ? 'selected' : ''}>${esc(D.ELEMENTS[el].name)}</option>`)
+      .join('');
+
     const initialSkillObj = D.PERICIAS.find((p) => p.id === currentSkillId);
     const initialName = isEdit
       ? existingItem.name
+      : isComp
+        ? `Componentes Ritualísticos (${D.ELEMENTS[currentElementId]?.name || 'Sangue'})`
+        : isKit
+          ? `Kit de Perícia (${initialSkillObj ? initialSkillObj.name : 'Crime'})`
+          : baseTpl.name;
+
+    const titleText = isComp
+      ? (isEdit ? 'Editar Componentes Ritualísticos' : 'Adicionar Componentes Ritualísticos')
       : isKit
-        ? `Kit de Perícia (${initialSkillObj ? initialSkillObj.name : 'Crime'})`
-        : baseTpl.name;
+        ? (isEdit ? 'Editar Kit de Perícia' : 'Adicionar Kit de Perícia')
+        : isUtensilio
+          ? (isEdit ? 'Editar Utensílio' : 'Adicionar Utensílio')
+          : (isEdit ? 'Editar Vestimenta' : 'Adicionar Vestimenta');
 
-    const titleText = isKit
-      ? (isEdit ? 'Editar Kit de Perícia' : 'Adicionar Kit de Perícia')
-      : isUtensilio
-        ? (isEdit ? 'Editar Utensílio' : 'Adicionar Utensílio')
-        : (isEdit ? 'Editar Vestimenta' : 'Adicionar Vestimenta');
-
-    const hintText = isKit
-      ? 'Selecione a perícia específica para a qual este kit fornece as ferramentas.'
-      : isUtensilio
-        ? 'Defina o nome do utensílio e a perícia beneficiada (+2 quando equipado, ou +5 se Aprimorado; exceto Luta e Pontaria).'
-        : 'Defina o nome da vestimenta e a perícia beneficiada (+2 quando equipada, ou +5 se Aprimorada; exceto Luta e Pontaria).';
+    const hintText = isComp
+      ? 'Selecione o elemento (exceto Medo) correspondente a estes componentes ritualísticos.'
+      : isKit
+        ? 'Selecione a perícia específica para a qual este kit fornece as ferramentas.'
+        : isUtensilio
+          ? 'Defina o nome do utensílio e a perícia beneficiada (+2 quando equipado, ou +5 se Aprimorado; exceto Luta e Pontaria).'
+          : 'Defina o nome da vestimenta e a perícia beneficiada (+2 quando equipada, ou +5 se Aprimorada; exceto Luta e Pontaria).';
 
     body.innerHTML = `
       <div class="modal-header">
@@ -5951,9 +5968,9 @@
 
         <div>
           <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">
-            ${isKit ? 'Perícia do Kit' : 'Perícia Beneficiada'}
+            ${isComp ? 'Elemento dos Componentes' : isKit ? 'Perícia do Kit' : 'Perícia Beneficiada'}
           </label>
-          <select id="ic-skill">${skillOptionsHtml}</select>
+          <select id="ic-skill">${isComp ? elementOptionsHtml : skillOptionsHtml}</select>
         </div>
 
         ${
@@ -5976,10 +5993,15 @@
 
     const nameInput = body.querySelector('#ic-name');
     const skillSelect = body.querySelector('#ic-skill');
-    if (isKit && nameInput && skillSelect) {
+    if ((isKit || isComp) && nameInput && skillSelect) {
       skillSelect.onchange = () => {
         const val = nameInput.value.trim();
-        if (!val || /^Kit de Perícia(\s*\(.*\))?$/i.test(val)) {
+        if (isComp) {
+          if (!val || /^Componentes Ritualísticos(\s*\(.*\))?$/i.test(val)) {
+            const elObj = D.ELEMENTS[skillSelect.value];
+            nameInput.value = elObj ? `Componentes Ritualísticos (${elObj.name})` : 'Componentes Ritualísticos';
+          }
+        } else if (!val || /^Kit de Perícia(\s*\(.*\))?$/i.test(val)) {
           const p = D.PERICIAS.find((x) => x.id === skillSelect.value);
           nameInput.value = p ? `Kit de Perícia (${p.name})` : 'Kit de Perícia';
         }
@@ -5991,16 +6013,19 @@
     body.querySelector('#ic-cancel').onclick = closeModal;
 
     body.querySelector('#ic-save').onclick = async () => {
-      const chosenSkillId = skillSelect.value;
-      const chosenSkillObj = D.PERICIAS.find((x) => x.id === chosenSkillId);
+      const chosenVal = skillSelect.value;
+      const chosenSkillId = isComp ? '' : chosenVal;
+      const chosenElementId = isComp ? chosenVal : '';
+      const chosenSkillObj = isComp ? null : D.PERICIAS.find((x) => x.id === chosenSkillId);
       const rawName = (nameInput.value || '').trim();
-      const finalName = rawName || (isKit && chosenSkillObj ? `Kit de Perícia (${chosenSkillObj.name})` : baseTpl.name);
+      const finalName = rawName || (isComp ? `Componentes Ritualísticos (${D.ELEMENTS[chosenElementId]?.name || chosenElementId})` : (isKit && chosenSkillObj ? `Kit de Perícia (${chosenSkillObj.name})` : baseTpl.name));
       const secSel = body.querySelector('#ic-skill-sec');
       const secSkillId = secSel ? secSel.value : '';
 
       if (isEdit) {
         existingItem.name = finalName;
-        existingItem.skillId = chosenSkillId;
+        if (isComp) existingItem.elementId = chosenElementId;
+        else existingItem.skillId = chosenSkillId;
         if (hasFuncAdic) existingItem.secondarySkillId = secSkillId;
         await saveActiveChar(true);
         closeModal();
@@ -6018,9 +6043,10 @@
           cat: tpl.cat || 0,
           spaces: tpl.spaces || 0,
           qty: 1,
-          equipped: isVestimenta || isUtensilio ? false : false,
+          equipped: false,
           isFavorite: false,
           skillId: chosenSkillId,
+          elementId: chosenElementId,
           dmg: tpl.dmg || '',
           crit: tpl.crit || '',
           range: tpl.range || '',
