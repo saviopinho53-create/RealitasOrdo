@@ -23,6 +23,8 @@
     pendingCampInvite: null,
     campaignUnsub: null,
     subscribedCampaignId: null,
+    campaignPreviewAgent: null,
+    campaignPreviewCampId: null,
     activeId: null,
     rollLog: [],
     filters: {
@@ -840,12 +842,29 @@
   }
 
   function getActiveChar() {
+    if (state.campaignPreviewAgent && state.activeId === state.campaignPreviewAgent.id) {
+      return state.campaignPreviewAgent;
+    }
     return state.characters.find((c) => c.id === state.activeId) || null;
   }
 
   async function saveActiveChar(silent = false) {
     const ch = getActiveChar();
     if (!ch) return;
+    if (state.campaignPreviewAgent && state.activeId === state.campaignPreviewAgent.id && state.campaignPreviewCampId) {
+      const camp = (state.campaigns || []).find((c) => c.id === state.campaignPreviewCampId);
+      if (camp) {
+        const nextAgents = (camp.agents || []).map((a) => (a.id === ch.id ? { ...ch, syncedAt: Date.now() } : a));
+        const updated = await FB.updateCampaign(camp.id, { agents: nextAgents });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+      }
+      updateThemeForActive();
+      if (!silent) toast('Ficha atualizada na campanha.');
+      return;
+    }
     await FB.saveCharacter(ch);
     if (FB.syncAgentToCampaigns) await FB.syncAgentToCampaigns(ch);
     updateThemeForActive();
@@ -897,6 +916,13 @@
   // NAVEGAÇÃO
   // =========================================================================
   function setView(viewName) {
+    if (viewName !== 'sheet' && state.campaignPreviewAgent) {
+      if (state.activeId === state.campaignPreviewAgent.id) {
+        state.activeId = state.characters[0]?.id || null;
+      }
+      state.campaignPreviewAgent = null;
+      state.campaignPreviewCampId = null;
+    }
     state.view = viewName;
     document.querySelectorAll('.nav-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === viewName);
@@ -1978,7 +2004,7 @@
               }
               <button class="btn btn-sm" id="sh-perm-mods" title="Ajustes Permanentes em PV, PE, SAN, PD e Defesa">⚙ Máx. Perm.</button>
               <button class="btn btn-sm" id="sh-save-btn">💾 Salvar</button>
-              <button class="btn btn-sm" id="sh-back-lib">Biblioteca</button>
+              <button class="btn btn-sm" id="sh-back-lib">${state.campaignPreviewAgent && state.activeId === ch.id ? '← Voltar à Campanha' : 'Biblioteca'}</button>
             </div>
           </div>
 
@@ -2101,7 +2127,7 @@
       <div id="sheet-tab-content"></div>
     `;
 
-    container.querySelector('#sh-back-lib').onclick = () => setView('library');
+    container.querySelector('#sh-back-lib').onclick = () => setView(state.campaignPreviewAgent && state.activeId === ch.id ? 'campaigns' : 'library');
     container.querySelector('#sh-perm-mods').onclick = () => openPermanentModsModal();
     const rdBtn = container.querySelector('#sh-edit-rd');
     if (rdBtn) rdBtn.onclick = () => openCustomResistancesModal();
@@ -5353,7 +5379,12 @@
         const res = await FB.signInWithGoogle();
         if (res.ok) {
           updateSyncBadge();
-          state.characters = await FB.listCharacters();
+          const rawAuthChars = await FB.listCharacters();
+      const purgedIds = new Set(['agent_sample_arthur', 'agent_sample_dante']);
+      for (const sid of purgedIds) {
+        if (rawAuthChars.some((c) => c.id === sid)) await FB.deleteCharacter(sid);
+      }
+      state.characters = rawAuthChars.filter((c) => !purgedIds.has(c.id));
           if (state.view === 'library') renderLibrary();
           toast(`Conectado como ${res.user.displayName}!`);
           openFirebaseModal();
@@ -5961,7 +5992,7 @@
             ? `<p class="muted" style="font-size:12.5px;">Nenhum agente adicionado à campanha ainda.</p>`
             : (camp.agents || []).map((ag) => {
                 const d = computeDerived(ag);
-                const isMine = ag.ownerUid === actor.uid || (state.characters || []).some((lc) => lc.id === ag.id);
+                const isMine = ag.ownerUid ? ag.ownerUid === actor.uid : (state.characters || []).some((lc) => lc.id === ag.id);
                 const canInspect = isGM || isMine;
                 return `
                   <div class="ability-card">
@@ -5993,13 +6024,24 @@
         <div class="panel">
           <div class="panel-header">
             <h3 class="panel-title">⚔ Combate & Iniciativa</h3>
-            ${isGM ? `<span class="tag tag-accent">Rodada ${combat.round || 1}</span>` : `<span class="tag">🔒 Restrito ao Mestre</span>`}
+            <span class="tag tag-accent">Rodada ${combat.round || 1}</span>
           </div>
 
           ${!isGM
-            ? `<div style="padding:22px;text-align:center;">
-                 <p class="muted" style="font-size:13px;">🔒 As informações de ameaças, iniciativa e PV dos inimigos ficam ocultas para jogadores.</p>
-               </div>`
+            ? (combat.combatants || []).length === 0
+              ? `<p class="muted" style="font-size:12.5px;">Nenhum participante no combate ainda.</p>`
+              : (combat.combatants || []).map((cb, idx) => {
+                  const isTurn = idx === (combat.turnIdx || 0);
+                  return `
+                    <div class="combat-row ${isTurn ? 'active-turn' : ''}">
+                      <div>
+                        <strong>${cb.kind === 'threat' ? '👹' : '🕵️'} ${esc(cb.name)}</strong>
+                        <div class="mono muted" style="font-size:11px;">${cb.kind === 'threat' ? 'Ameaça' : 'Agente'}</div>
+                      </div>
+                      <span class="tag">Inic: ${cb.init || 0}</span>
+                    </div>
+                  `;
+                }).join('')
             : `
               <div style="display:grid;gap:8px;margin-bottom:12px;padding:10px;background:var(--bg-card);border-radius:var(--radius-md);border:1px solid var(--border-subtle);">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -6104,11 +6146,20 @@
       b.onclick = () => {
         const ag = (camp.agents || []).find((a) => a.id === b.dataset.campOpenAg);
         if (!ag) return;
-        const localIdx = state.characters.findIndex((c) => c.id === ag.id);
-        if (localIdx >= 0) {
-          state.characters[localIdx] = { ...ag };
+        const isMineAg = ag.ownerUid ? ag.ownerUid === actor.uid : (state.characters || []).some((lc) => lc.id === ag.id);
+        if (isMineAg) {
+          state.campaignPreviewAgent = null;
+          state.campaignPreviewCampId = null;
+          const localIdx = state.characters.findIndex((c) => c.id === ag.id);
+          if (localIdx >= 0) {
+            state.characters[localIdx] = { ...ag };
+          } else {
+            state.characters.unshift({ ...ag });
+          }
         } else {
-          state.characters.unshift({ ...ag });
+          if (!isGM) return;
+          state.campaignPreviewAgent = JSON.parse(JSON.stringify(ag));
+          state.campaignPreviewCampId = camp.id;
         }
         state.activeId = ag.id;
         state.sheetTab = 'overview';
@@ -6270,11 +6321,11 @@
     updateSyncBadge();
 
     let list = await FB.listCharacters();
-    if (!list || list.length === 0) {
-      const samples = createSampleAgents();
-      for (const s of samples) await FB.saveCharacter(s);
-      list = samples;
+    const purgedSampleIds = new Set(['agent_sample_arthur', 'agent_sample_dante']);
+    for (const sid of purgedSampleIds) {
+      if ((list || []).some((c) => c.id === sid)) await FB.deleteCharacter(sid);
     }
+    list = (list || []).filter((c) => !purgedSampleIds.has(c.id));
     state.characters = list;
     state.customCreatures = await FB.listCustomCreatures();
     state.campaigns = await FB.listCampaigns();
