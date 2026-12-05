@@ -1,0 +1,15 @@
+{
+  "name": "C.R.I.S. // Ordem Paranormal RPG",
+  "short_name": "C.R.I.S. OPRPG",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#07090e",
+  "theme_color": "#07090e",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
