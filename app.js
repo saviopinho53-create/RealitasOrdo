@@ -628,6 +628,28 @@
       else critMin = parseInt(cm[1], 10) || 20;
     }
     if (mods.includes('perigosa') || mods.includes('mira_laser')) critMin = Math.max(2, critMin - 2);
+
+    const ppList = ch.paranormalPowers || [];
+    const golpeSorte = ppList.find((x) => x.id === 'golpe_sorte');
+    if (golpeSorte) {
+      critMin = Math.max(2, critMin - 1);
+      const hasEnergiaAff = ch.affinity === 'energia' || (ch.trackId && ch.trackId.startsWith('monstruoso') && ch.customChoices?.monstruosoElement === 'energia' && ch.nex >= 50);
+      if (golpeSorte.affinity && hasEnergiaAff) {
+        critMult += 1;
+      }
+    }
+
+    const effNex = ch.classId === 'sobrevivente' ? 0 : (ch.nex || 0);
+    const hasGuerreiro10 = (ch.classId === 'combatente' && ch.trackId === 'guerreiro' && effNex >= 10) || (ch.versatility?.type === 'track_power' && ch.versatility.trackId === 'guerreiro');
+    if (!isRanged && hasGuerreiro10) {
+      critMin = Math.max(2, critMin - 2);
+    }
+
+    if (ch.classId === 'combatente' && ch.trackId === 'aniquilador' && effNex >= 99 && w.isFavorite) {
+      critMin = Math.max(2, critMin - 2);
+      count += 1;
+    }
+
     if (malds.includes('predadora')) {
       const span = Math.max(1, 21 - critMin);
       critMin = Math.max(2, 21 - span * 2);
@@ -1464,6 +1486,16 @@
       feridoElement: 'sangue',
       feridoRitualId: '',
       cultistaPowerId: '',
+      trackId: '',
+      monstruosoElement: 'sangue',
+      affinity: 'none',
+      bonusAttrs: { agi: 0, for: 0, int: 0, pre: 0, vig: 0 },
+      creatorClassPowers: [],
+      creatorGeneralPowers: [],
+      creatorParanormalPowers: [],
+      versatility: null,
+      veteranSkills: [],
+      expertSkills: [],
       customChoices: {}
     };
   }
@@ -1514,12 +1546,24 @@
     const sumAttrs = Object.values(cr.attrs).reduce((a, b) => a + b, 0);
     const pointsLeft = 5 + maxPool - sumAttrs;
 
-    const stepsMeta = [
-      { num: 1, title: 'Conceito & Origem', sub: 'Identidade e 46 origens' },
-      { num: 2, title: 'Atributos', sub: 'AGI, FOR, INT, PRE, VIG' },
-      { num: 3, title: 'Classe, NEX & Perícias', sub: 'Sobrevivente, Mundano ou Agente' },
-      { num: 4, title: 'Rituais, PD & Revisão', sub: 'Finalizar dossiê' }
-    ];
+    const hasLevelStep = cr.classId !== 'mundano' && cr.classId !== 'sobrevivente' && (cr.nex || 0) > 5;
+    const totalSteps = hasLevelStep ? 5 : 4;
+    if (cr.step > totalSteps) cr.step = totalSteps;
+
+    const stepsMeta = hasLevelStep
+      ? [
+          { num: 1, title: 'Conceito & Origem', sub: 'Identidade e origens' },
+          { num: 2, title: 'Atributos', sub: 'AGI, FOR, INT, PRE, VIG' },
+          { num: 3, title: 'Classe, NEX & Perícias', sub: 'Trilha e perícias' },
+          { num: 4, title: 'Escolhas de Nível', sub: `Evoluções até NEX ${cr.nex}%` },
+          { num: 5, title: 'Rituais, PD & Revisão', sub: 'Finalizar dossiê' }
+        ]
+      : [
+          { num: 1, title: 'Conceito & Origem', sub: 'Identidade e origens' },
+          { num: 2, title: 'Atributos', sub: 'AGI, FOR, INT, PRE, VIG' },
+          { num: 3, title: 'Classe, NEX & Perícias', sub: 'Sobrevivente, Mundano ou Agente' },
+          { num: 4, title: 'Rituais, PD & Revisão', sub: 'Finalizar dossiê' }
+        ];
 
     container.innerHTML = `
       <div class="panel">
@@ -1550,7 +1594,7 @@
           <button class="btn" id="wiz-prev" ${cr.step === 1 ? 'disabled' : ''}>← Passo Anterior</button>
           <div style="display:flex;gap:8px;">
             ${
-              cr.step < 4
+              cr.step < totalSteps
                 ? `<button class="btn btn-primary" id="wiz-next">Próximo Passo →</button>`
                 : `<button class="btn btn-primary" id="cr-submit">⚡ Gerar Ficha e Abrir Dossiê</button>`
             }
@@ -1575,7 +1619,7 @@
     const nextBtn = container.querySelector('#wiz-next');
     if (nextBtn) {
       nextBtn.onclick = () => {
-        if (cr.step < 4) {
+        if (cr.step < totalSteps) {
           cr.step += 1;
           renderCreator();
         }
@@ -1586,8 +1630,9 @@
 
     if (cr.step === 1) {
       stepBody.innerHTML = `
-        <div class="wizard-guide-box">
-          <strong>Passo 1 — Conceito & Origem:</strong> Escolha entre todas as <strong>${D.ORIGENS.length} origens</strong> (Livro Básico + Sobrevivendo ao Horror). Cada origem concede perícias treinadas e 1 poder exclusivo.
+        <div class="wizard-guide-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span><strong>Passo 1 — Conceito & Origem:</strong> Escolha entre todas as <strong>${D.ORIGENS.length} origens</strong> (Livro Básico + Sobrevivendo ao Horror).</span>
+          <button class="btn btn-xs btn-accent-outline" id="cr-random-draft">🎲 Gerar Rascunho</button>
         </div>
         <div class="creator-grid">
           <div style="display:grid;gap:10px;">
@@ -1740,6 +1785,39 @@
         }
       }
 
+      const randBtn = stepBody.querySelector('#cr-random-draft');
+      if (randBtn) {
+        randBtn.onclick = () => {
+          const names = ['Arthur Silva', 'Beatriz Costa', 'Caio Mendes', 'Diana Nogueira', 'Eduardo Rocha', 'Fernanda Lima', 'Gabriel Teixeira', 'Helena Duarte'];
+          const origs = D.ORIGENS.filter((o) => !['amnesico', 'treinado_hell_hunters', 'ferido_por_ritual', 'cultista_arrependido'].includes(o.id));
+          cr.name = names[Math.floor(Math.random() * names.length)];
+          cr.age = String(20 + Math.floor(Math.random() * 18));
+          cr.origemId = origs[Math.floor(Math.random() * origs.length)].id;
+          if (cr.classId === 'sobrevivente' || cr.classId === 'mundano') {
+            cr.classId = ['combatente', 'especialista', 'ocultista'][Math.floor(Math.random() * 3)];
+            if (cr.nex === 0) cr.nex = 5;
+          }
+          const pool = cr.classId === 'mundano' || cr.classId === 'sobrevivente' ? 3 : 4;
+          const keys = ['agi', 'for', 'int', 'pre', 'vig'];
+          cr.attrs = { agi: 1, for: 1, int: 1, pre: 1, vig: 1 };
+          let left = pool;
+          while (left > 0) {
+            const k = keys[Math.floor(Math.random() * keys.length)];
+            if (cr.attrs[k] < 3) { cr.attrs[k] += 1; left -= 1; }
+          }
+          const sbNow = getCreatorSkillBreakdown(cr);
+          const avail = D.PERICIAS.map((p) => p.id).filter((id) => !sbNow.grantedSet.has(id));
+          avail.sort(() => Math.random() - 0.5);
+          cr.selectedSkills = avail.slice(0, sbNow.freeLimit);
+          if (cr.classId === 'ocultista' && cr.selectedRituals.length === 0) {
+            const c1 = D.RITUAIS.filter((r) => r.circle === 1).sort(() => Math.random() - 0.5);
+            cr.selectedRituals = c1.slice(0, 3).map((r) => r.id);
+          }
+          toast('Rascunho aleatório preenchido!');
+          renderCreator();
+        };
+      }
+
       stepBody.querySelector('#cr-origem').onchange = (e) => {
         cr.origemId = e.target.value;
         renderCreator();
@@ -1843,6 +1921,26 @@
                          .map((n) => `<option value="${n}" ${cr.nex === n ? 'selected' : ''}>NEX ${n}%</option>`)
                          .join('')}
                      </select>
+                     ${cr.nex >= 10 && sb.cls.tracks?.length ? `
+                       <label class="field-label" style="margin-top:8px;">Trilha (NEX 10%+)</label>
+                       <select id="cr-track">
+                         <option value="">-- Escolher Trilha --</option>
+                         ${sb.cls.tracks.map((t) => `<option value="${t.id}" ${cr.trackId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                       </select>
+                     ` : ''}
+                     ${['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(cr.trackId) ? `
+                       <label class="field-label" style="margin-top:8px;">Elemento do Monstruoso</label>
+                       <select id="cr-mon-el">
+                         ${['sangue', 'morte', 'conhecimento', 'energia'].map((el) => `<option value="${el}" ${cr.monstruosoElement === el ? 'selected' : ''}>${esc(D.ELEMENTS[el].name)}</option>`).join('')}
+                       </select>
+                     ` : ''}
+                     ${cr.nex >= 50 && !['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(cr.trackId) ? `
+                       <label class="field-label" style="margin-top:8px;">Afinidade Elemental (NEX 50%+)</label>
+                       <select id="cr-affinity">
+                         <option value="none" ${cr.affinity === 'none' ? 'selected' : ''}>Nenhuma / Escolher depois</option>
+                         ${['conhecimento', 'energia', 'morte', 'sangue'].map((el) => `<option value="${el}" ${cr.affinity === el ? 'selected' : ''}>${esc(D.ELEMENTS[el].name)}</option>`).join('')}
+                       </select>
+                     ` : ''}
                    </div>`
             }
 
@@ -1997,9 +2095,15 @@
       });
 
       const stSel = stepBody.querySelector('#cr-stage');
-      if (stSel) stSel.onchange = (e) => (cr.stage = Number(e.target.value));
+      if (stSel) stSel.onchange = (e) => { cr.stage = Number(e.target.value); renderCreator(); };
       const nexSel = stepBody.querySelector('#cr-nex');
-      if (nexSel) nexSel.onchange = (e) => (cr.nex = Number(e.target.value));
+      if (nexSel) nexSel.onchange = (e) => { cr.nex = Number(e.target.value); renderCreator(); };
+      const trSel = stepBody.querySelector('#cr-track');
+      if (trSel) trSel.onchange = (e) => { cr.trackId = e.target.value; renderCreator(); };
+      const monElSel = stepBody.querySelector('#cr-mon-el');
+      if (monElSel) monElSel.onchange = (e) => { cr.monstruosoElement = e.target.value; renderCreator(); };
+      const affSel = stepBody.querySelector('#cr-affinity');
+      if (affSel) affSel.onchange = (e) => { cr.affinity = e.target.value; };
 
       const fc = stepBody.querySelector('#cr-fix-combat');
       if (fc) fc.onchange = (e) => { cr.fixedChoices.combat = e.target.value; renderCreator(); };
@@ -2022,7 +2126,238 @@
           renderCreator();
         };
       });
-    } else if (cr.step === 4) {
+    } else if (hasLevelStep && cr.step === 4) {
+      const maxAttrUps = [20, 50, 80, 95].filter((n) => n <= cr.nex).length;
+      const usedAttrUps = Object.values(cr.bonusAttrs || {}).reduce((a, b) => a + b, 0);
+      const maxPowerPicks = [15, 30, 45, 60, 75, 90].filter((n) => n <= cr.nex).length;
+      const usedPowerPicks = (cr.creatorClassPowers || []).length + (cr.creatorGeneralPowers || []).length + (cr.creatorParanormalPowers || []).length;
+
+      const totalInt = (cr.attrs.int || 0) + (cr.bonusAttrs?.int || 0);
+      const grauLimit = (sb.cls.grauTreinamentoBase || 2) + Math.max(0, totalInt);
+      const allTrained = [...new Set([...sb.grantedSet, ...(cr.selectedSkills || [])])];
+      if (!cr.veteranSkills) cr.veteranSkills = [];
+      if (!cr.expertSkills) cr.expertSkills = [];
+      cr.veteranSkills = cr.veteranSkills.filter((s) => allTrained.includes(s)).slice(0, grauLimit);
+      cr.expertSkills = cr.expertSkills.filter((s) => allTrained.includes(s)).slice(0, grauLimit);
+
+      const otherTracks = (sb.cls.tracks || []).filter((t) => t.id !== cr.trackId && t.abilities && t.abilities['10']);
+
+      stepBody.innerHTML = `
+        <div class="wizard-guide-box">
+          <strong>Passo 4 — Escolhas de Nível (NEX ${cr.nex}%):</strong> Como este agente começa acima de NEX 5%, faça aqui os aumentos de atributo, poderes, grau de treinamento e versatilidade acumulados.
+        </div>
+
+        <div class="creator-grid">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            ${maxAttrUps > 0 ? `
+              <div class="panel" style="background:var(--bg-card);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <h4 style="margin:0;">📈 Aumentos de Atributo (NEX 20/50/80/95%)</h4>
+                  <span class="tag ${usedAttrUps === maxAttrUps ? 'tag-accent' : 'tag-warn'}">${usedAttrUps} / ${maxAttrUps}</span>
+                </div>
+                <div class="pentagram-attrs">
+                  ${['agi', 'for', 'int', 'pre', 'vig'].map((k) => {
+                    const baseV = cr.attrs[k] ?? 1;
+                    const bonV = cr.bonusAttrs?.[k] || 0;
+                    const totV = baseV + bonV;
+                    return `
+                      <div class="attr-card-sheet">
+                        <span class="code">${k.toUpperCase()}</span>
+                        <span class="val" style="font-size:18px;cursor:default;">${totV}</span>
+                        <div class="attr-controls">
+                          <button class="btn btn-xs" data-lvl-attr="${k}" data-d="-1" ${bonV <= 0 ? 'disabled' : ''}>-</button>
+                          <button class="btn btn-xs" data-lvl-attr="${k}" data-d="1" ${usedAttrUps >= maxAttrUps || totV >= 5 ? 'disabled' : ''}>+</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : `<div class="panel" style="background:var(--bg-card);"><p class="muted" style="margin:0;font-size:12.5px;">Aumentos de atributo começam em NEX 20%.</p></div>`}
+
+            ${cr.nex >= 35 ? `
+              <div class="panel" style="background:var(--bg-card);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <h4 style="margin:0;">🎓 Grau de Treinamento — Veterano (+10)</h4>
+                  <span class="tag ${cr.veteranSkills.length === grauLimit ? 'tag-accent' : 'tag-warn'}">${cr.veteranSkills.length} / ${grauLimit}</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;max-height:140px;overflow-y:auto;">
+                  ${allTrained.map((sid) => {
+                    const active = cr.veteranSkills.includes(sid);
+                    return `<button class="filter-pill ${active ? 'active' : ''}" data-lvl-vet="${sid}">${esc(skillName(sid))}</button>`;
+                  }).join('')}
+                </div>
+                ${cr.nex >= 70 ? `
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;">
+                    <h4 style="margin:0;">🏆 Grau de Treinamento — Expert (+15)</h4>
+                    <span class="tag ${cr.expertSkills.length === grauLimit ? 'tag-accent' : 'tag-warn'}">${cr.expertSkills.length} / ${grauLimit}</span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;max-height:140px;overflow-y:auto;">
+                    ${allTrained.map((sid) => {
+                      const active = cr.expertSkills.includes(sid);
+                      return `<button class="filter-pill ${active ? 'active' : ''}" data-lvl-exp="${sid}">${esc(skillName(sid))}</button>`;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            ${maxPowerPicks > 0 ? `
+              <div class="panel" style="background:var(--bg-card);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <h4 style="margin:0;">⚔ Poderes de Marco (15/30/45/60/75/90%)</h4>
+                  <span class="tag ${usedPowerPicks === maxPowerPicks ? 'tag-accent' : 'tag-warn'}">${usedPowerPicks} / ${maxPowerPicks}</span>
+                </div>
+                <div style="display:grid;gap:8px;margin-bottom:10px;">
+                  <div style="display:flex;gap:6px;">
+                    <select id="lvl-cp-sel" style="flex:1;">
+                      <option value="">-- Poder de ${esc(sb.cls.name)} --</option>
+                      ${(sb.cls.powers || []).map((pw) => `<option value="${pw.id}">${esc(pw.name)}</option>`).join('')}
+                    </select>
+                    <button class="btn btn-xs btn-primary" id="lvl-cp-add">+ Classe</button>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <select id="lvl-gp-sel" style="flex:1;">
+                      <option value="">-- Poder Geral --</option>
+                      ${(D.GENERAL_POWERS || []).map((gp) => `<option value="${gp.id}">${esc(gp.name)}</option>`).join('')}
+                    </select>
+                    <button class="btn btn-xs btn-primary" id="lvl-gp-add">+ Geral</button>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <select id="lvl-pp-sel" style="flex:1;">
+                      <option value="">-- Poder Paranormal (Transcender) --</option>
+                      ${D.PARANORMAL_POWERS.map((pp) => `<option value="${pp.id}">${esc(pp.name)} (${esc(pp.element)})</option>`).join('')}
+                    </select>
+                    <button class="btn btn-xs btn-primary" id="lvl-pp-add" style="background:#a855f7;border-color:#a855f7;">+ Paranormal</button>
+                  </div>
+                  <div id="lvl-pw-preview" class="muted" style="font-size:11.5px;"></div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${(cr.creatorClassPowers || []).map((pid, idx) => `<span class="tag tag-accent">${esc((sb.cls.powers || []).find((x) => x.id === pid)?.name || pid)} <button class="btn btn-xs" style="padding:0 4px;margin-left:3px;" data-lvl-rem="cp:${idx}">✕</button></span>`).join('')}
+                  ${(cr.creatorGeneralPowers || []).map((pid, idx) => `<span class="tag">${esc((D.GENERAL_POWERS || []).find((x) => x.id === pid)?.name || pid)} <button class="btn btn-xs" style="padding:0 4px;margin-left:3px;" data-lvl-rem="gp:${idx}">✕</button></span>`).join('')}
+                  ${(cr.creatorParanormalPowers || []).map((pid, idx) => `<span class="tag" style="border-color:#a855f7;color:#c084fc;">✦ ${esc(D.PARANORMAL_POWERS.find((x) => x.id === pid)?.name || pid)} <button class="btn btn-xs" style="padding:0 4px;margin-left:3px;" data-lvl-rem="pp:${idx}">✕</button></span>`).join('')}
+                </div>
+              </div>
+            ` : `<div class="panel" style="background:var(--bg-card);"><p class="muted" style="margin:0;font-size:12.5px;">Poderes de marco começam em NEX 15%.</p></div>`}
+
+            ${cr.nex >= 50 ? `
+              <div class="panel" style="background:var(--bg-card);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <h4 style="margin:0;">✦ Versatilidade (NEX 50%)</h4>
+                  <span class="tag tag-accent">${cr.versatility ? esc(cr.versatility.abilityName) : 'Opcional'}</span>
+                </div>
+                <div style="display:grid;gap:8px;">
+                  <div style="display:flex;gap:6px;">
+                    <select id="lvl-vers-cp" style="flex:1;">
+                      <option value="">-- Poder de Classe --</option>
+                      ${(sb.cls.powers || []).map((pw) => `<option value="${pw.id}">${esc(pw.name)}</option>`).join('')}
+                    </select>
+                    <button class="btn btn-xs btn-primary" id="lvl-vers-cp-btn">Escolher</button>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <select id="lvl-vers-tr" style="flex:1;">
+                      <option value="">-- Poder de Outra Trilha (10%) --</option>
+                      ${otherTracks.map((t) => `<option value="${t.id}" ${cr.versatility?.trackId === t.id ? 'selected' : ''}>${esc(t.name)} — ${esc(t.abilities['10'].name)}</option>`).join('')}
+                    </select>
+                    <button class="btn btn-xs btn-primary" id="lvl-vers-tr-btn">Escolher</button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      stepBody.querySelectorAll('[data-lvl-attr]').forEach((b) => {
+        b.onclick = () => {
+          const k = b.dataset.lvlAttr;
+          const dVal = Number(b.dataset.d);
+          if (!cr.bonusAttrs) cr.bonusAttrs = { agi: 0, for: 0, int: 0, pre: 0, vig: 0 };
+          cr.bonusAttrs[k] = Math.max(0, (cr.bonusAttrs[k] || 0) + dVal);
+          renderCreator();
+        };
+      });
+
+      stepBody.querySelectorAll('[data-lvl-vet]').forEach((b) => {
+        b.onclick = () => {
+          const sid = b.dataset.lvlVet;
+          if (cr.veteranSkills.includes(sid)) cr.veteranSkills = cr.veteranSkills.filter((x) => x !== sid);
+          else if (cr.veteranSkills.length < grauLimit) cr.veteranSkills.push(sid);
+          else return toast(`Limite de ${grauLimit} perícias para Veterano.`);
+          renderCreator();
+        };
+      });
+
+      stepBody.querySelectorAll('[data-lvl-exp]').forEach((b) => {
+        b.onclick = () => {
+          const sid = b.dataset.lvlExp;
+          if (cr.expertSkills.includes(sid)) cr.expertSkills = cr.expertSkills.filter((x) => x !== sid);
+          else if (cr.expertSkills.length < grauLimit) cr.expertSkills.push(sid);
+          else return toast(`Limite de ${grauLimit} perícias para Expert.`);
+          renderCreator();
+        };
+      });
+
+      const prevBox = stepBody.querySelector('#lvl-pw-preview');
+      const cpS = stepBody.querySelector('#lvl-cp-sel');
+      const gpS = stepBody.querySelector('#lvl-gp-sel');
+      const ppS = stepBody.querySelector('#lvl-pp-sel');
+      if (cpS && prevBox) cpS.onchange = () => { const p = (sb.cls.powers || []).find((x) => x.id === cpS.value); prevBox.textContent = p ? p.desc : ''; };
+      if (gpS && prevBox) gpS.onchange = () => { const p = (D.GENERAL_POWERS || []).find((x) => x.id === gpS.value); prevBox.textContent = p ? p.desc : ''; };
+      if (ppS && prevBox) ppS.onchange = () => { const p = D.PARANORMAL_POWERS.find((x) => x.id === ppS.value); prevBox.textContent = p ? p.desc : ''; };
+
+      const addLvlPw = (kind, selEl) => {
+        const val = selEl?.value;
+        if (!val) return toast('Selecione um poder.');
+        if (usedPowerPicks >= maxPowerPicks) return toast(`Limite de ${maxPowerPicks} poderes atingido.`);
+        if (kind === 'cp') cr.creatorClassPowers.push(val);
+        else if (kind === 'gp') cr.creatorGeneralPowers.push(val);
+        else cr.creatorParanormalPowers.push(val);
+        renderCreator();
+      };
+      const cpAdd = stepBody.querySelector('#lvl-cp-add');
+      if (cpAdd) cpAdd.onclick = () => addLvlPw('cp', cpS);
+      const gpAdd = stepBody.querySelector('#lvl-gp-add');
+      if (gpAdd) gpAdd.onclick = () => addLvlPw('gp', gpS);
+      const ppAdd = stepBody.querySelector('#lvl-pp-add');
+      if (ppAdd) ppAdd.onclick = () => addLvlPw('pp', ppS);
+
+      stepBody.querySelectorAll('[data-lvl-rem]').forEach((b) => {
+        b.onclick = () => {
+          const [k, idxStr] = b.dataset.lvlRem.split(':');
+          const idx = Number(idxStr);
+          if (k === 'cp') cr.creatorClassPowers.splice(idx, 1);
+          else if (k === 'gp') cr.creatorGeneralPowers.splice(idx, 1);
+          else cr.creatorParanormalPowers.splice(idx, 1);
+          renderCreator();
+        };
+      });
+
+      const vCpBtn = stepBody.querySelector('#lvl-vers-cp-btn');
+      if (vCpBtn) {
+        vCpBtn.onclick = () => {
+          const pid = stepBody.querySelector('#lvl-vers-cp')?.value;
+          const pw = (sb.cls.powers || []).find((x) => x.id === pid);
+          if (!pw) return toast('Selecione um poder de classe.');
+          cr.versatility = { type: 'class_power', id: pid, abilityName: pw.name, abilityDesc: pw.desc };
+          toast(`Versatilidade: ${pw.name}`);
+          renderCreator();
+        };
+      }
+      const vTrBtn = stepBody.querySelector('#lvl-vers-tr-btn');
+      if (vTrBtn) {
+        vTrBtn.onclick = () => {
+          const tid = stepBody.querySelector('#lvl-vers-tr')?.value;
+          const tr = (sb.cls.tracks || []).find((x) => x.id === tid);
+          if (!tr || !tr.abilities?.['10']) return toast('Selecione uma trilha.');
+          cr.versatility = { type: 'track_power', trackId: tr.id, trackName: tr.name, abilityName: tr.abilities['10'].name, abilityDesc: tr.abilities['10'].desc };
+          toast(`Versatilidade: ${tr.abilities['10'].name}`);
+          renderCreator();
+        };
+      }
+    } else if (cr.step === totalSteps) {
       const circle1Rituals = D.RITUAIS.filter((r) => r.circle === 1);
       const isOcultista = cr.classId === 'ocultista';
       const hasAmaldicoarArma = cr.selectedRituals.includes('amaldiçoar_arma');
@@ -2154,10 +2489,47 @@
         const skills = makeEmptySkills();
         for (const s of sb.grantedSet) skills[s].tier = 5;
         for (const s of cr.selectedSkills) skills[s].tier = 5;
+        if (hasLevelStep) {
+          for (const s of cr.veteranSkills || []) if (skills[s]) skills[s].tier = Math.max(skills[s].tier, 10);
+          for (const s of cr.expertSkills || []) if (skills[s]) skills[s].tier = Math.max(skills[s].tier, 15);
+        }
 
         const ritualElements = {};
         if (cr.selectedRituals.includes('amaldiçoar_arma')) {
           ritualElements['amaldiçoar_arma'] = cr.amaldicoarElement || 'sangue';
+        }
+
+        const finalAttrs = { ...cr.attrs };
+        if (hasLevelStep && cr.bonusAttrs) {
+          for (const k of ['agi', 'for', 'int', 'pre', 'vig']) {
+            finalAttrs[k] = Math.min(5, (finalAttrs[k] ?? 1) + (cr.bonusAttrs[k] || 0));
+          }
+        }
+
+        const isMonCr = ['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(cr.trackId);
+        const finalChoices = { ...(cr.customChoices || {}) };
+        if (isMonCr) finalChoices.monstruosoElement = cr.monstruosoElement || 'sangue';
+
+        const finalAffinity = cr.nex >= 50
+          ? (isMonCr ? (cr.monstruosoElement || 'sangue') : (cr.affinity || 'none'))
+          : 'none';
+
+        const finalClassPowers = hasLevelStep ? [...(cr.creatorClassPowers || [])] : [];
+        if (hasLevelStep && cr.versatility?.type === 'class_power' && cr.versatility.id && !finalClassPowers.includes(cr.versatility.id)) {
+          finalClassPowers.push(cr.versatility.id);
+        }
+
+        const finalParanormal = cr.origemId === 'cultista_arrependido' && cr.cultistaPowerId
+          ? [{ id: cr.cultistaPowerId, element: D.PARANORMAL_POWERS.find((p) => p.id === cr.cultistaPowerId)?.element || 'medo', affinity: false }]
+          : [];
+        const finalTranscendNex = [];
+        if (hasLevelStep) {
+          const ppMilestones = [15, 30, 45, 60, 75, 90].filter((n) => n <= cr.nex);
+          (cr.creatorParanormalPowers || []).forEach((pid, idx) => {
+            const pObj = D.PARANORMAL_POWERS.find((p) => p.id === pid);
+            finalParanormal.push({ id: pid, element: pObj?.element || 'medo', affinity: false });
+            if (ppMilestones[idx]) finalTranscendNex.push(ppMilestones[idx]);
+          });
         }
 
         const newChar = {
@@ -2167,7 +2539,7 @@
           age: cr.age.trim() || '',
           classId: cr.classId,
           stage: cr.classId === 'sobrevivente' ? cr.stage : 1,
-          trackId: '',
+          trackId: (cr.nex >= 10 || (cr.classId === 'sobrevivente' && cr.stage >= 2)) ? (cr.trackId || '') : '',
           origemId: cr.origemId,
           patenteId: cr.patenteId,
           pp: D.PATENTES.find((p) => p.id === cr.patenteId)?.minPP || 0,
@@ -2176,16 +2548,15 @@
           usePD: Boolean(cr.usePD),
           useAmmoCount: Boolean(cr.useAmmoCount),
           separateLevelNex: Boolean(cr.separateLevelNex),
-          affinity: 'none',
-          attrs: { ...cr.attrs },
+          affinity: finalAffinity,
+          attrs: finalAttrs,
           skills,
-          classPowers: [],
-          generalPowers: [],
+          classPowers: finalClassPowers,
+          generalPowers: hasLevelStep ? [...(cr.creatorGeneralPowers || [])] : [],
+          versatility: hasLevelStep && cr.nex >= 50 ? cr.versatility : null,
           sacrificePowers: [],
-          paranormalPowers: cr.origemId === 'cultista_arrependido' && cr.cultistaPowerId
-            ? [{ id: cr.cultistaPowerId, element: D.PARANORMAL_POWERS.find((p) => p.id === cr.cultistaPowerId)?.element || 'medo', affinity: false }]
-            : [],
-          transcendedNex: [],
+          paranormalPowers: finalParanormal,
+          transcendedNex: finalTranscendNex,
           rituals: (() => {
             const rList = cr.classId === 'ocultista' ? [...cr.selectedRituals] : [];
             if (cr.origemId === 'ferido_por_ritual' && cr.feridoRitualId && !rList.includes(cr.feridoRitualId)) {
@@ -2194,7 +2565,7 @@
             return rList;
           })(),
           ritualElements,
-          customChoices: { ...(cr.customChoices || {}) },
+          customChoices: finalChoices,
           conditions: [],
           customResistances: [],
           inventory: [],
@@ -3768,6 +4139,23 @@
                 : tracks.length > 0
                   ? `<p class="muted" style="font-size:12px;">Nenhuma trilha selecionada.</p>`
                   : ''
+            }
+            ${
+              ch.versatility
+                ? `<div class="ability-card" style="border-left:3px solid var(--accent);">
+                     <div class="ability-card-head">
+                       <h4>✦ Versatilidade: ${esc(ch.versatility.abilityName || ch.versatility.label || '')}</h4>
+                       <div style="display:flex;gap:6px;align-items:center;">
+                         ${(() => {
+                           const c = extractPeCost(ch.versatility.abilityDesc || '');
+                           return c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(ch.versatility.abilityName || 'Versatilidade')}">⚡ Usar (-${c} ${d.usePD ? 'PD' : 'PE'})</button>` : '';
+                         })()}
+                         <span class="tag tag-accent">${esc(ch.versatility.type === 'track_power' ? `Trilha: ${ch.versatility.trackName} (10%)` : 'Poder de Classe')}</span>
+                       </div>
+                     </div>
+                     ${ch.versatility.abilityDesc ? `<p>${esc(ch.versatility.abilityDesc)}</p>` : ''}
+                   </div>`
+                : ''
             }
           </div>
 
@@ -5769,7 +6157,8 @@
                      <option value="">-- Poder de Classe --</option>
                      ${(cls.powers || []).map((pw) => `<option value="${pw.id}">${esc(pw.name)}${formatPowerReq(pw.req) ? ` (${formatPowerReq(pw.req)})` : ''}</option>`).join('')}
                    </select>
-                   <button class="btn btn-xs btn-primary" id="up-cp-apply" style="margin-top:6px;">Adquirir Poder</button>
+                   <div id="up-cp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+                    <button class="btn btn-xs btn-primary" id="up-cp-apply" style="margin-top:6px;">Adquirir Poder</button>
                  </div>
 
                  <div class="upgrade-choice-card">
@@ -5779,7 +6168,8 @@
                      <option value="">-- Poder Geral --</option>
                      ${(D.GENERAL_POWERS || []).map((gp) => `<option value="${gp.id}">${esc(gp.name)}${formatPowerReq(gp.req) ? ` (${formatPowerReq(gp.req)})` : ''}</option>`).join('')}
                    </select>
-                   <button class="btn btn-xs btn-primary" id="up-gp-apply" style="margin-top:6px;">Adquirir Poder Geral</button>
+                   <div id="up-gp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+                    <button class="btn btn-xs btn-primary" id="up-gp-apply" style="margin-top:6px;">Adquirir Poder Geral</button>
                  </div>
 
                  <div class="upgrade-choice-card transcender-card ${alreadyTranscended ? 'selected' : ''}">
@@ -5789,7 +6179,8 @@
                      <option value="">-- Poder Paranormal --</option>
                      ${D.PARANORMAL_POWERS.map((pp) => `<option value="${pp.id}">${esc(pp.name)} (${esc(pp.element)})</option>`).join('')}
                    </select>
-                   <div id="up-pp-ritual-wrap" class="hidden" style="margin-top:6px;">
+                   <div id="up-pp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+                    <div id="up-pp-ritual-wrap" class="hidden" style="margin-top:6px;">
                      <label class="field-label">Ritual para Aprender (até ${learnableMaxCircle}º Círculo)</label>
                      <select id="up-pp-ritual-sel">
                        <option value="">-- Escolher Ritual --</option>
@@ -5848,13 +6239,38 @@
 
       ${
         isVersatility
-          ? `<div class="ability-card">
-               <div class="ability-card-head">
-                 <h4>Versatilidade (NEX 50%)</h4>
-                 <span class="tag tag-accent">Flexibilidade</span>
-               </div>
-               <p>Receba um Poder de Classe ou o poder inicial (10%) de outra trilha de ${esc(cls.name)}.</p>
-             </div>`
+          ? (() => {
+              const otherTracks = (cls.tracks || []).filter((t) => t.id !== ch.trackId && t.abilities && t.abilities['10']);
+              return `
+                <div class="ability-card" style="border-left:3px solid var(--accent);margin-bottom:16px;">
+                  <div class="ability-card-head">
+                    <h4>✦ Versatilidade (NEX 50%)</h4>
+                    <span class="tag tag-accent">${ch.versatility ? `Escolhido: ${esc(ch.versatility.abilityName || ch.versatility.label)}` : 'Escolha Obrigatória'}</span>
+                  </div>
+                  <p style="margin-bottom:10px;">Escolha receber um <strong>Poder de ${esc(cls.name)}</strong> OU o poder inicial (<strong>10%</strong>) de outra trilha da sua classe:</p>
+                  <div class="upgrade-cards-grid">
+                    <div class="upgrade-choice-card ${ch.versatility?.type === 'class_power' ? 'selected' : ''}">
+                      <strong>Poder de Classe (Versatilidade)</strong>
+                      <select id="up-vers-cp-sel" style="margin-top:6px;">
+                        <option value="">-- Selecionar Poder de Classe --</option>
+                        ${(cls.powers || []).map((pw) => `<option value="${pw.id}">${esc(pw.name)}${formatPowerReq(pw.req) ? ` (${formatPowerReq(pw.req)})` : ''}</option>`).join('')}
+                      </select>
+                      <div id="up-vers-cp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+                      <button class="btn btn-xs btn-primary" id="up-vers-cp-apply" style="margin-top:6px;">Escolher Poder de Classe</button>
+                    </div>
+                    <div class="upgrade-choice-card ${ch.versatility?.type === 'track_power' ? 'selected' : ''}">
+                      <strong>Poder de Outra Trilha (10%)</strong>
+                      <select id="up-vers-tr-sel" style="margin-top:6px;">
+                        <option value="">-- Selecionar Trilha --</option>
+                        ${otherTracks.map((t) => `<option value="${t.id}" ${ch.versatility?.trackId === t.id ? 'selected' : ''}>${esc(t.name)} — ${esc(t.abilities['10'].name)}</option>`).join('')}
+                      </select>
+                      <div id="up-vers-tr-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
+                      <button class="btn btn-xs btn-primary" id="up-vers-tr-apply" style="margin-top:6px;">Escolher Poder de Trilha</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })()
           : ''
       }
 
@@ -5928,6 +6344,83 @@
         }
       };
     });
+
+    const cpSelEl = body.querySelector('#up-cp-select');
+    const cpDescEl = body.querySelector('#up-cp-desc');
+    if (cpSelEl && cpDescEl) {
+      cpSelEl.onchange = () => {
+        const pw = (cls.powers || []).find((x) => x.id === cpSelEl.value);
+        cpDescEl.textContent = pw ? pw.desc : '';
+      };
+    }
+    const gpSelEl = body.querySelector('#up-gp-select');
+    const gpDescEl = body.querySelector('#up-gp-desc');
+    if (gpSelEl && gpDescEl) {
+      gpSelEl.onchange = () => {
+        const gp = (D.GENERAL_POWERS || []).find((x) => x.id === gpSelEl.value);
+        gpDescEl.textContent = gp ? gp.desc : '';
+      };
+    }
+    const ppSelDesc = body.querySelector('#up-pp-select');
+    const ppDescEl = body.querySelector('#up-pp-desc');
+    if (ppSelDesc && ppDescEl) {
+      ppSelDesc.addEventListener('change', () => {
+        const pp = D.PARANORMAL_POWERS.find((x) => x.id === ppSelDesc.value);
+        ppDescEl.innerHTML = pp ? `${esc(pp.desc)}${pp.affinity ? `<br><span style="color:var(--accent);"><strong>Afinidade:</strong> ${esc(pp.affinity)}</span>` : ''}` : '';
+      });
+    }
+
+    const vCpSel = body.querySelector('#up-vers-cp-sel');
+    const vCpDesc = body.querySelector('#up-vers-cp-desc');
+    if (vCpSel && vCpDesc) {
+      vCpSel.onchange = () => {
+        const pw = (cls.powers || []).find((x) => x.id === vCpSel.value);
+        vCpDesc.textContent = pw ? pw.desc : '';
+      };
+    }
+    const vCpBtn = body.querySelector('#up-vers-cp-apply');
+    if (vCpBtn && vCpSel) {
+      vCpBtn.onclick = async () => {
+        const pid = vCpSel.value;
+        const pw = (cls.powers || []).find((x) => x.id === pid);
+        if (!pw) return toast('Selecione um poder de classe.');
+        if (!ch.classPowers) ch.classPowers = [];
+        if (!ch.classPowers.includes(pid) || isRepeatablePower(pw)) ch.classPowers.push(pid);
+        ch.versatility = { type: 'class_power', id: pid, abilityName: pw.name, abilityDesc: pw.desc };
+        await saveActiveChar(true);
+        toast(`Versatilidade: "${pw.name}" adicionado!`);
+        openNexUpgradeModal(targetNex);
+      };
+    }
+
+    const vTrSel = body.querySelector('#up-vers-tr-sel');
+    const vTrDesc = body.querySelector('#up-vers-tr-desc');
+    if (vTrSel && vTrDesc) {
+      const syncTrDesc = () => {
+        const tr = (cls.tracks || []).find((x) => x.id === vTrSel.value);
+        vTrDesc.textContent = tr && tr.abilities?.['10'] ? tr.abilities['10'].desc : '';
+      };
+      vTrSel.onchange = syncTrDesc;
+      syncTrDesc();
+    }
+    const vTrBtn = body.querySelector('#up-vers-tr-apply');
+    if (vTrBtn && vTrSel) {
+      vTrBtn.onclick = async () => {
+        const tid = vTrSel.value;
+        const tr = (cls.tracks || []).find((x) => x.id === tid);
+        if (!tr || !tr.abilities?.['10']) return toast('Selecione uma trilha.');
+        ch.versatility = {
+          type: 'track_power',
+          trackId: tr.id,
+          trackName: tr.name,
+          abilityName: tr.abilities['10'].name,
+          abilityDesc: tr.abilities['10'].desc
+        };
+        await saveActiveChar(true);
+        toast(`Versatilidade: "${tr.abilities['10'].name}" (${tr.name}) adicionado!`);
+        openNexUpgradeModal(targetNex);
+      };
+    }
 
     const cpBtn = body.querySelector('#up-cp-apply');
     if (cpBtn) {
