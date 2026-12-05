@@ -538,9 +538,52 @@
     }).catch(() => {});
   }
 
-  function rollOrdemDice(attrValue, bonus = 0, label = 'Teste', extraInfo = '', critMin = 20) {
+  function getConditionDicePenalty(ch, ctx = {}) {
+    if (!ch || !ctx || (!ctx.attrKey && !ctx.skillId && !ctx.isAttack)) return { penalty: 0, reasons: [] };
+    const conds = new Set(ch.conditions || []);
+    if (conds.size === 0) return { penalty: 0, reasons: [] };
+    let penalty = 0;
+    const reasons = [];
+    const attr = String(ctx.attrKey || '').toLowerCase();
+    const isPhysAttr = ['agi', 'for', 'vig'].includes(attr);
+
+    if (conds.has('apavorado')) { penalty -= 2; reasons.push('Apavorado (-2d20)'); }
+    else if (conds.has('abalado')) { penalty -= 1; reasons.push('Abalado (-1d20)'); }
+
+    if (isPhysAttr) {
+      if (conds.has('debilitado') || conds.has('exausto')) {
+        penalty -= 2;
+        reasons.push(conds.has('exausto') ? 'Exausto (-2d20)' : 'Debilitado (-2d20)');
+      } else if (conds.has('fraco') || conds.has('fatigado')) {
+        penalty -= 1;
+        reasons.push(conds.has('fatigado') ? 'Fatigado (-1d20)' : 'Fraco (-1d20)');
+      }
+      if (conds.has('cego') && (attr === 'agi' || attr === 'for')) {
+        penalty -= 2;
+        reasons.push('Cego (-2d20)');
+      }
+    }
+
+    if (conds.has('ofuscado') && (ctx.isAttack || ctx.skillId === 'percepcao')) {
+      penalty -= 1;
+      reasons.push('Ofuscado (-1d20)');
+    }
+    if (conds.has('enredado') && ctx.isAttack) {
+      penalty -= 1;
+      reasons.push('Enredado (-1d20)');
+    }
+
+    return { penalty, reasons };
+  }
+
+  function rollOrdemDice(attrValue, bonus = 0, label = 'Teste', extraInfo = '', critMin = 20, rollCtx = null) {
     const numAttr = Number(attrValue);
-    const safeAttr = Number.isFinite(numAttr) ? numAttr : 1;
+    const baseAttr = Number.isFinite(numAttr) ? numAttr : 1;
+    const condMod = rollCtx ? getConditionDicePenalty(getActiveChar(), rollCtx) : { penalty: 0, reasons: [] };
+    const safeAttr = baseAttr + condMod.penalty;
+    if (condMod.reasons.length) {
+      extraInfo = extraInfo ? `${extraInfo} · ${condMod.reasons.join(', ')}` : condMod.reasons.join(', ');
+    }
     const isDisadvantage = safeAttr <= 0;
     const diceCount = isDisadvantage ? 2 + Math.abs(Math.min(0, safeAttr)) : safeAttr;
     const rolls = [];
@@ -3752,7 +3795,7 @@
           const loadPen = p.carga && (curD.overburdened || curD.overMaxCarry) ? -5 : 0;
           const equipBonus = getEquipSkillBonus(ch, sid);
           const bonus = Number(st.tier || 0) + Number(st.other || 0) + equipBonus + loadPen;
-          rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
+          rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '', 20, { attrKey: p.attr.toLowerCase(), skillId: p.id, isAttack: false });
         };
       });
     }
@@ -3851,7 +3894,7 @@
     root.querySelectorAll('[data-roll-attr]').forEach((el) => {
       el.onclick = () => {
         const k = el.dataset.rollAttr;
-        rollOrdemDice(ch.attrs[k], 0, `Teste de ${k.toUpperCase()}`);
+        rollOrdemDice(ch.attrs[k], 0, `Teste de ${k.toUpperCase()}`, '', 20, { attrKey: k });
       };
     });
 
@@ -3883,7 +3926,7 @@
         const loadPen = p.carga && (d.overburdened || d.overMaxCarry) ? -5 : 0;
         const equipBonus = getEquipSkillBonus(ch, sid);
         const bonus = Number(st.tier || 0) + Number(st.other || 0) + equipBonus + loadPen;
-        rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
+        rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '', 20, { attrKey: p.attr.toLowerCase(), skillId: p.id, isAttack: false });
       };
     });
 
@@ -3900,7 +3943,7 @@
           }
         }
         const critMin = Number(btn.dataset.critMin) || 20;
-        rollOrdemDice(attrVal, bonus, `Ataque: ${btn.dataset.name}`, `Margem de Crítico: ${critMin}+`, critMin);
+        rollOrdemDice(attrVal, bonus, `Ataque: ${btn.dataset.name}`, `Margem de Crítico: ${critMin}+`, critMin, { attrKey: btn.dataset.attr, skillId: btn.dataset.attr === 'agi' ? 'pontaria' : 'luta', isAttack: true });
       };
     });
 
@@ -5789,8 +5832,19 @@
     const d = computeDerived(ch);
     const modal = document.getElementById('modal-ritual-cast');
     const body = document.getElementById('modal-ritual-cast-body');
+    const effEl = getRitualElement(r, ch);
+    const elName = D.ELEMENTS[effEl]?.name || effEl;
+    const elLabel = effEl !== 'variavel' ? ` (${elName})` : '';
+    const hasClassPw = (pid) => (ch.classPowers || []).includes(pid) || ch.customChoices?.expansao_conhecimento?.id === pid;
+    const isEspEl = hasClassPw('especialista_elemento') && ch.customChoices?.especialista_elemento === elName;
+    const isMestreEl = hasClassPw('mestre_elemento') && ch.customChoices?.especialista_elemento === elName;
+    const isPredileto = hasClassPw('ritual_predileto') && ch.customChoices?.ritual_predileto === r.name;
+
+    const effDT = d.ritualDT + (isEspEl ? 2 : 0);
+    const costReduction = (isMestreEl ? 1 : 0) + (isPredileto ? 1 : 0);
     const alquebradoExtra = (ch.conditions || []).includes('alquebrado') ? 1 : 0;
-    const baseCost = (r.circle === 1 ? 1 : r.circle === 2 ? 3 : r.circle === 3 ? 6 : 10) + alquebradoExtra;
+    const rawCircleCost = r.circle === 1 ? 1 : r.circle === 2 ? 3 : r.circle === 3 ? 6 : 10;
+    const baseCost = Math.max(1, rawCircleCost - costReduction) + alquebradoExtra;
     const resLabel = d.usePD ? 'PD' : 'PE';
     const curPool = d.usePD ? (ch.pd ?? d.pdMax) : (ch.pe ?? d.peMax);
 
@@ -5801,8 +5855,6 @@
     }
     const disExtra = parseExtraPe(r.discente);
     const verExtra = parseExtraPe(r.verdadeiro);
-    const effEl = getRitualElement(r, ch);
-    const elLabel = effEl !== 'variavel' ? ` (${D.ELEMENTS[effEl]?.name || effEl})` : '';
 
     body.innerHTML = `
       <div class="modal-header">
@@ -5810,9 +5862,12 @@
         <button class="btn btn-sm" id="rc-close">✕</button>
       </div>
       <div class="badges-row" style="margin-bottom:12px;">
-        <span class="tag tag-accent">DT ${d.ritualDT}</span>
+        <span class="tag tag-accent">DT ${effDT}</span>
         <span class="tag">Limite ${resLabel}/Turno: ${d.peLimit}</span>
         <span class="tag">${resLabel} Atual: ${curPool}</span>
+        ${isEspEl ? `<span class="tag tag-accent">✦ Especialista (+2 DT)</span>` : ''}
+        ${isMestreEl ? `<span class="tag tag-accent">✦ Mestre (-1 ${resLabel})</span>` : ''}
+        ${isPredileto ? `<span class="tag tag-accent">✦ Predileto (-1 ${resLabel})</span>` : ''}
         ${alquebradoExtra ? `<span class="tag tag-danger">⚠ Alquebrado (+1 ${resLabel})</span>` : ''}
       </div>
       <div style="display:grid;gap:10px;">
@@ -5852,7 +5907,7 @@
         if (d.usePD) ch.pd = curPool - cost;
         else ch.pe = curPool - cost;
         await saveActiveChar(true);
-        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT ${d.ritualDT}`);
+        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT ${effDT}`);
         modal.classList.remove('open');
         renderSheet();
       };
