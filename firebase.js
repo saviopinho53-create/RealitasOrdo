@@ -88,9 +88,21 @@
         if (typeof window.firebase.auth === 'function') {
           auth = window.firebase.auth();
           currentUser = auth.currentUser || null;
-          auth.onAuthStateChanged((user) => {
-            currentUser = user || null;
-            notifyAuthListeners();
+          await new Promise((resolve) => {
+            let settled = false;
+            const timer = setTimeout(() => {
+              if (!settled) { settled = true; resolve(); }
+            }, 2500);
+            auth.onAuthStateChanged((user) => {
+              currentUser = user || null;
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                resolve();
+              } else {
+                notifyAuthListeners();
+              }
+            });
           });
         }
         if (db) {
@@ -311,11 +323,11 @@
   async function listCampaigns() {
     const actor = getActor();
     const local = readLocalJson(CAMPAIGNS_KEY);
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    if (mode === 'firebase' && db) {
       try {
-        const snap = await db.collection('ordem_campaigns').where('memberUids', 'array-contains', currentUser.uid).get();
+        const snap = await db.collection('ordem_campaigns').where('memberUids', 'array-contains', actor.uid).get();
         const remote = [];
-        snap.forEach((doc) => remote.push({ id: doc.id, ...doc.data() }));
+        snap.forEach((doc) => remote.push({ id: doc.id, ...doc.data(), _cloudSynced: true }));
         if (remote.length > 0) {
           const merged = [...remote];
           for (const l of local) {
@@ -347,34 +359,43 @@
       agents: [],
       combat: { round: 1, turnIdx: 0, combatants: [] },
       createdAt: Date.now(),
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      _cloudSynced: false
     };
-    const list = readLocalJson(CAMPAIGNS_KEY);
-    list.unshift(camp);
-    writeLocalJson(CAMPAIGNS_KEY, list);
 
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    let cloudError = '';
+    if (mode === 'firebase' && db) {
       try {
-        await db.collection('ordem_campaigns').doc(camp.id).set(camp);
+        const toSave = { ...camp };
+        delete toSave._cloudSynced;
+        await db.collection('ordem_campaigns').doc(camp.id).set(toSave);
+        camp._cloudSynced = true;
       } catch (e) {
+        cloudError = (e && (e.code || e.message)) || 'erro';
         console.warn('[OrdemFirebase] createCampaign local fallback:', e);
       }
     }
-    return camp;
+
+    const list = readLocalJson(CAMPAIGNS_KEY);
+    list.unshift(camp);
+    writeLocalJson(CAMPAIGNS_KEY, list);
+    return { ...camp, _cloudError: cloudError };
   }
 
   function extractInviteToken(rawInput) {
     const raw = String(rawInput || '').trim();
     if (!raw) return { id: '', code: '' };
-    if (raw.includes('camp=')) {
+    if (raw.includes('camp=') || raw.includes('cid=')) {
       try {
-        const u = new URL(raw.startsWith('http') ? raw : 'https://x.local/' + raw.replace(/^\?/, '?'));
+        const normalized = raw.replace('#', '?');
+        const u = new URL(normalized.startsWith('http') ? normalized : 'https://x.local/' + normalized.replace(/^\?/, '?'));
         const c = u.searchParams.get('camp') || '';
         const cid = u.searchParams.get('cid') || '';
         return { id: cid.trim(), code: c.trim().toUpperCase() };
       } catch (e) {
-        const m = raw.match(/camp=([A-Za-z0-9_-]+)/);
-        if (m) return { id: '', code: m[1].toUpperCase() };
+        const mCid = raw.match(/cid=([A-Za-z0-9_-]+)/);
+        const mCamp = raw.match(/camp=([A-Za-z0-9_-]+)/);
+        return { id: mCid ? mCid[1] : '', code: mCamp ? mCamp[1].toUpperCase() : '' };
       }
     }
     if (raw.startsWith('camp_')) return { id: raw, code: '' };
@@ -387,20 +408,22 @@
     const actor = getActor();
 
     let found = null;
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    let firestoreErrCode = '';
+    if (mode === 'firebase' && db) {
       try {
         if (targetId) {
           const doc = await db.collection('ordem_campaigns').doc(targetId).get();
-          if (doc.exists) found = { id: doc.id, ...doc.data() };
+          if (doc.exists) found = { id: doc.id, ...doc.data(), _cloudSynced: true };
         }
         if (!found && code) {
           const snap = await db.collection('ordem_campaigns').where('code', '==', code).limit(1).get();
           if (!snap.empty) {
             const doc = snap.docs[0];
-            found = { id: doc.id, ...doc.data() };
+            found = { id: doc.id, ...doc.data(), _cloudSynced: true };
           }
         }
       } catch (e) {
+        firestoreErrCode = (e && e.code) || 'error';
         console.warn('[OrdemFirebase] joinCampaignByCode firestore err:', e);
       }
     }
@@ -410,8 +433,16 @@
       found = local.find((c) => (targetId && c.id === targetId) || (code && (c.code || '').toUpperCase() === code)) || null;
     }
     if (!found) {
-      const hint = !currentUser ? ' Entre com sua conta Google primeiro para ingressar em campanhas online.' : ' Verifique se o link/código está correto.';
-      return { ok: false, reason: 'Campanha não encontrada.' + hint };
+      if (firestoreErrCode === 'permission-denied') {
+        const msg = !currentUser
+          ? 'Entre com sua conta Google primeiro para acessar campanhas online.'
+          : 'Sem permissão no Firestore para ler esta campanha. Verifique as regras do banco ou peça ao Mestre para confirmar que a campanha está sincronizada na nuvem.';
+        return { ok: false, reason: msg, needsAuth: !currentUser };
+      }
+      const hint = !currentUser
+        ? ' Se a campanha foi criada online por outro jogador, entre com sua conta Google ou peça ao Mestre para confirmar o link.'
+        : ' Verifique se o Mestre está conectado na nuvem e se o link/código está correto.';
+      return { ok: false, reason: 'Campanha não encontrada.' + hint, needsAuth: !currentUser };
     }
 
     if (!(found.memberUids || []).includes(actor.uid)) {
@@ -420,21 +451,27 @@
       found.updatedAt = Date.now();
     }
 
-    const idx = local.findIndex((c) => c.id === found.id);
-    if (idx >= 0) local[idx] = found;
-    else local.unshift(found);
-    writeLocalJson(CAMPAIGNS_KEY, local);
-
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    let writeErr = '';
+    if (mode === 'firebase' && db) {
       try {
         await db.collection('ordem_campaigns').doc(found.id).set({
           memberUids: found.memberUids,
           members: found.members,
           updatedAt: found.updatedAt
         }, { merge: true });
-      } catch (e) { /* ignore */ }
+        found._cloudSynced = true;
+      } catch (e) {
+        writeErr = (e && e.code) || 'error';
+        console.warn('[OrdemFirebase] joinCampaignByCode write err:', e);
+      }
     }
-    return { ok: true, campaign: found };
+
+    const idx = local.findIndex((c) => c.id === found.id);
+    if (idx >= 0) local[idx] = found;
+    else local.unshift(found);
+    writeLocalJson(CAMPAIGNS_KEY, local);
+
+    return { ok: true, campaign: found, cloudWriteError: writeErr };
   }
 
   async function updateCampaign(campaignId, patch) {
@@ -446,7 +483,7 @@
       writeLocalJson(CAMPAIGNS_KEY, local);
     }
 
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    if (mode === 'firebase' && db) {
       try {
         await db.collection('ordem_campaigns').doc(campaignId).set({ ...patch, updatedAt: now }, { merge: true });
       } catch (e) {
@@ -458,7 +495,7 @@
 
   async function deleteCampaign(campaignId) {
     writeLocalJson(CAMPAIGNS_KEY, readLocalJson(CAMPAIGNS_KEY).filter((c) => c.id !== campaignId));
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    if (mode === 'firebase' && db) {
       try {
         await db.collection('ordem_campaigns').doc(campaignId).delete();
       } catch (e) { /* ignore */ }
@@ -466,11 +503,11 @@
   }
 
   function subscribeCampaign(campaignId, onUpdate) {
-    if (mode === 'firebase' && db && currentUser && currentUser.uid) {
+    if (mode === 'firebase' && db) {
       try {
         return db.collection('ordem_campaigns').doc(campaignId).onSnapshot((doc) => {
           if (doc.exists) {
-            const data = { id: doc.id, ...doc.data() };
+            const data = { id: doc.id, ...doc.data(), _cloudSynced: true };
             const local = readLocalJson(CAMPAIGNS_KEY);
             const idx = local.findIndex((c) => c.id === data.id);
             if (idx >= 0) local[idx] = data;
@@ -478,6 +515,8 @@
             writeLocalJson(CAMPAIGNS_KEY, local);
             onUpdate(data);
           }
+        }, (err) => {
+          console.warn('[OrdemFirebase] subscribeCampaign err:', err);
         });
       } catch (e) { /* fallback */ }
     }
