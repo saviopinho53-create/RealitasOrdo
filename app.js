@@ -5559,15 +5559,23 @@
                             ${!isProficientWithItem(ch, item) ? `<span class="tag tag-danger" style="margin-left:4px;">⚠ Sem Proficiência</span>` : ''}
                             ${
                               canConfig
-                                ? item.catalogId === 'componentes_ritualisticos'
-                                  ? (item.elementId && D.ELEMENTS[item.elementId]
-                                      ? `<span class="tag" style="margin-left:4px;border-color:${D.ELEMENTS[item.elementId].color};color:${D.ELEMENTS[item.elementId].color};">Componente: ${esc(D.ELEMENTS[item.elementId].name)}</span>`
-                                      : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher elemento</span>`)
-                                  : skillObj
-                                    ? item.catalogId === 'kit_pericia'
-                                      ? `<span class="tag" style="margin-left:4px;">Kit: ${esc(skillObj.name)}</span>`
-                                      : `<span class="tag tag-accent" style="margin-left:4px;">+${isAprimorado ? 5 : 2} ${esc(skillObj.name)}</span>`
-                                    : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher perícia</span>`
+                                ? item.catalogId === 'selo_paranormal'
+                                  ? (() => {
+                                      const rObj = item.ritualId ? D.RITUAIS.find((r) => r.id === item.ritualId) : null;
+                                      const rEl = rObj ? D.ELEMENTS[rObj.element] : null;
+                                      return rObj
+                                        ? `<span class="tag" style="margin-left:4px;border-color:${rEl?.color || 'var(--accent)'};color:${rEl?.color || 'var(--accent)'};">📜 ${esc(rObj.name)} (${rObj.circle}º)</span>`
+                                        : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher ritual</span>`;
+                                    })()
+                                  : ['componentes_ritualisticos', 'amarras_elemento', 'amuleto_sinalizador', 'emissor_pulsos'].includes(item.catalogId)
+                                    ? (item.elementId && D.ELEMENTS[item.elementId]
+                                        ? `<span class="tag" style="margin-left:4px;border-color:${D.ELEMENTS[item.elementId].color};color:${D.ELEMENTS[item.elementId].color};">Elemento: ${esc(D.ELEMENTS[item.elementId].name)}</span>`
+                                        : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher elemento</span>`)
+                                    : skillObj
+                                      ? item.catalogId === 'kit_pericia'
+                                        ? `<span class="tag" style="margin-left:4px;">Kit: ${esc(skillObj.name)}</span>`
+                                        : `<span class="tag tag-accent" style="margin-left:4px;">+${isAprimorado ? 5 : 2} ${esc(skillObj.name)}</span>`
+                                      : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher perícia</span>`
                                 : ''
                             }
                             ${hasFuncAdic && secSkillObj ? `<span class="tag tag-accent" style="margin-left:4px;">+2 ${esc(secSkillObj.name)}</span>` : ''}
@@ -5829,7 +5837,7 @@
     });
   }
 
-  const CONFIGURABLE_ACCESSORY_IDS = new Set(['kit_pericia', 'utensilio', 'vestimenta', 'componentes_ritualisticos']);
+  const CONFIGURABLE_ACCESSORY_IDS = new Set(['kit_pericia', 'utensilio', 'vestimenta', 'componentes_ritualisticos', 'amarras_elemento', 'amuleto_sinalizador', 'emissor_pulsos', 'selo_paranormal']);
 
   function getEquipSkillBonus(char, skillId) {
     let bonus = 0;
@@ -5887,7 +5895,8 @@
     const catalogId = isEdit ? existingItem.catalogId : tpl.id;
     const baseTpl = tpl || D.ITEMS_CATALOG.find((x) => x.id === catalogId) || existingItem;
     const isKit = catalogId === 'kit_pericia';
-    const isComp = catalogId === 'componentes_ritualisticos';
+    const isComp = ['componentes_ritualisticos', 'amarras_elemento', 'amuleto_sinalizador', 'emissor_pulsos'].includes(catalogId);
+    const isSelo = catalogId === 'selo_paranormal';
     const isUtensilio = catalogId === 'utensilio';
     const isVestimenta = catalogId === 'vestimenta';
     const hasFuncAdic = isEdit && (existingItem.mods || []).includes('funcao_adicional');
@@ -5926,30 +5935,45 @@
       .map((el) => `<option value="${el}" ${el === currentElementId ? 'selected' : ''}>${esc(D.ELEMENTS[el].name)}</option>`)
       .join('');
 
+    const sortedRituais = [...D.RITUAIS].sort((a, b) => a.circle - b.circle || a.name.localeCompare(b.name));
+    const currentRitualId = (isEdit ? existingItem.ritualId : '') || (sortedRituais[0]?.id || '');
+    const initialRitualObj = sortedRituais.find((r) => r.id === currentRitualId);
+    const ritualOptionsHtml = [1, 2, 3, 4].map((c) => {
+      const grp = sortedRituais.filter((r) => r.circle === c);
+      if (!grp.length) return '';
+      return `<optgroup label="${c}º Círculo (Categoria ${getCatRoman(c)})">${grp.map((r) => `<option value="${r.id}" ${r.id === currentRitualId ? 'selected' : ''}>${esc(r.name)} (${esc(D.ELEMENTS[r.element]?.name || r.element)})</option>`).join('')}</optgroup>`;
+    }).join('');
+
     const initialSkillObj = D.PERICIAS.find((p) => p.id === currentSkillId);
     const initialName = isEdit
       ? existingItem.name
+      : isSelo
+        ? `Selo Paranormal (${initialRitualObj ? initialRitualObj.name : 'Ritual'})`
+        : isComp
+          ? `${baseTpl.name} (${D.ELEMENTS[currentElementId]?.name || 'Sangue'})`
+          : isKit
+            ? `Kit de Perícia (${initialSkillObj ? initialSkillObj.name : 'Crime'})`
+            : baseTpl.name;
+
+    const titleText = isSelo
+      ? (isEdit ? 'Editar Selo Paranormal' : 'Adicionar Selo Paranormal')
       : isComp
-        ? `Componentes Ritualísticos (${D.ELEMENTS[currentElementId]?.name || 'Sangue'})`
+        ? (isEdit ? `Editar ${baseTpl.name}` : `Adicionar ${baseTpl.name}`)
         : isKit
-          ? `Kit de Perícia (${initialSkillObj ? initialSkillObj.name : 'Crime'})`
-          : baseTpl.name;
+          ? (isEdit ? 'Editar Kit de Perícia' : 'Adicionar Kit de Perícia')
+          : isUtensilio
+            ? (isEdit ? 'Editar Utensílio' : 'Adicionar Utensílio')
+            : (isEdit ? 'Editar Vestimenta' : 'Adicionar Vestimenta');
 
-    const titleText = isComp
-      ? (isEdit ? 'Editar Componentes Ritualísticos' : 'Adicionar Componentes Ritualísticos')
-      : isKit
-        ? (isEdit ? 'Editar Kit de Perícia' : 'Adicionar Kit de Perícia')
-        : isUtensilio
-          ? (isEdit ? 'Editar Utensílio' : 'Adicionar Utensílio')
-          : (isEdit ? 'Editar Vestimenta' : 'Adicionar Vestimenta');
-
-    const hintText = isComp
-      ? 'Selecione o elemento (exceto Medo) correspondente a estes componentes ritualísticos.'
-      : isKit
-        ? 'Selecione a perícia específica para a qual este kit fornece as ferramentas.'
-        : isUtensilio
-          ? 'Defina o nome do utensílio e a perícia beneficiada (+2 quando equipado, ou +5 se Aprimorado; exceto Luta e Pontaria).'
-          : 'Defina o nome da vestimenta e a perícia beneficiada (+2 quando equipada, ou +5 se Aprimorada; exceto Luta e Pontaria).';
+    const hintText = isSelo
+      ? 'Selecione o ritual contido no selo paranormal (a categoria do selo é igual ao círculo do ritual).'
+      : isComp
+        ? `Selecione o elemento (exceto Medo) vinculado a ${baseTpl.name}.`
+        : isKit
+          ? 'Selecione a perícia específica para a qual este kit fornece as ferramentas.'
+          : isUtensilio
+            ? 'Defina o nome do utensílio e a perícia beneficiada (+2 quando equipado, ou +5 se Aprimorado; exceto Luta e Pontaria).'
+            : 'Defina o nome da vestimenta e a perícia beneficiada (+2 quando equipada, ou +5 se Aprimorada; exceto Luta e Pontaria).';
 
     body.innerHTML = `
       <div class="modal-header">
@@ -5968,9 +5992,9 @@
 
         <div>
           <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">
-            ${isComp ? 'Elemento dos Componentes' : isKit ? 'Perícia do Kit' : 'Perícia Beneficiada'}
+            ${isSelo ? 'Ritual do Selo' : isComp ? 'Elemento Vinculado' : isKit ? 'Perícia do Kit' : 'Perícia Beneficiada'}
           </label>
-          <select id="ic-skill">${isComp ? elementOptionsHtml : skillOptionsHtml}</select>
+          <select id="ic-skill">${isSelo ? ritualOptionsHtml : isComp ? elementOptionsHtml : skillOptionsHtml}</select>
         </div>
 
         ${
@@ -5993,13 +6017,19 @@
 
     const nameInput = body.querySelector('#ic-name');
     const skillSelect = body.querySelector('#ic-skill');
-    if ((isKit || isComp) && nameInput && skillSelect) {
+    if ((isKit || isComp || isSelo) && nameInput && skillSelect) {
       skillSelect.onchange = () => {
         const val = nameInput.value.trim();
-        if (isComp) {
-          if (!val || /^Componentes Ritualísticos(\s*\(.*\))?$/i.test(val)) {
+        if (isSelo) {
+          if (!val || /^Selo Paranormal(\s*\(.*\))?$/i.test(val)) {
+            const r = D.RITUAIS.find((x) => x.id === skillSelect.value);
+            nameInput.value = r ? `Selo Paranormal (${r.name})` : 'Selo Paranormal';
+          }
+        } else if (isComp) {
+          const baseEsc = baseTpl.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (!val || new RegExp(`^${baseEsc}(\\s*\\(.*\\))?$`, 'i').test(val)) {
             const elObj = D.ELEMENTS[skillSelect.value];
-            nameInput.value = elObj ? `Componentes Ritualísticos (${elObj.name})` : 'Componentes Ritualísticos';
+            nameInput.value = elObj ? `${baseTpl.name} (${elObj.name})` : baseTpl.name;
           }
         } else if (!val || /^Kit de Perícia(\s*\(.*\))?$/i.test(val)) {
           const p = D.PERICIAS.find((x) => x.id === skillSelect.value);
@@ -6014,18 +6044,28 @@
 
     body.querySelector('#ic-save').onclick = async () => {
       const chosenVal = skillSelect.value;
-      const chosenSkillId = isComp ? '' : chosenVal;
-      const chosenElementId = isComp ? chosenVal : '';
-      const chosenSkillObj = isComp ? null : D.PERICIAS.find((x) => x.id === chosenSkillId);
+      const chosenSkillId = (isComp || isSelo) ? '' : chosenVal;
+      const chosenRitualObj = isSelo ? D.RITUAIS.find((r) => r.id === chosenVal) : null;
+      const chosenRitualId = isSelo ? chosenVal : '';
+      const chosenElementId = isSelo ? (chosenRitualObj?.element || '') : (isComp ? chosenVal : '');
+      const chosenCat = isSelo && chosenRitualObj ? chosenRitualObj.circle : (baseTpl.cat || 0);
+      const chosenSkillObj = (isComp || isSelo) ? null : D.PERICIAS.find((x) => x.id === chosenSkillId);
       const rawName = (nameInput.value || '').trim();
-      const finalName = rawName || (isComp ? `Componentes Ritualísticos (${D.ELEMENTS[chosenElementId]?.name || chosenElementId})` : (isKit && chosenSkillObj ? `Kit de Perícia (${chosenSkillObj.name})` : baseTpl.name));
+      const finalName = rawName || (isSelo ? `Selo Paranormal (${chosenRitualObj?.name || 'Ritual'})` : isComp ? `${baseTpl.name} (${D.ELEMENTS[chosenElementId]?.name || chosenElementId})` : (isKit && chosenSkillObj ? `Kit de Perícia (${chosenSkillObj.name})` : baseTpl.name));
       const secSel = body.querySelector('#ic-skill-sec');
       const secSkillId = secSel ? secSel.value : '';
 
       if (isEdit) {
         existingItem.name = finalName;
-        if (isComp) existingItem.elementId = chosenElementId;
-        else existingItem.skillId = chosenSkillId;
+        if (isSelo) {
+          existingItem.ritualId = chosenRitualId;
+          existingItem.elementId = chosenElementId;
+          existingItem.cat = chosenCat;
+        } else if (isComp) {
+          existingItem.elementId = chosenElementId;
+        } else {
+          existingItem.skillId = chosenSkillId;
+        }
         if (hasFuncAdic) existingItem.secondarySkillId = secSkillId;
         await saveActiveChar(true);
         closeModal();
@@ -6040,13 +6080,14 @@
           type: tpl.type,
           subtype: tpl.subtype || tpl.type,
           prof: tpl.prof || '',
-          cat: tpl.cat || 0,
+          cat: chosenCat,
           spaces: tpl.spaces || 0,
           qty: 1,
           equipped: false,
           isFavorite: false,
           skillId: chosenSkillId,
           elementId: chosenElementId,
+          ritualId: chosenRitualId,
           dmg: tpl.dmg || '',
           crit: tpl.crit || '',
           range: tpl.range || '',
