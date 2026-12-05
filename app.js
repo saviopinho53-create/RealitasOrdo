@@ -1357,6 +1357,11 @@
     }
   }
 
+  function renderAvatarThumb(c, size = 40) {
+    if (!c || !c.avatarUrl) return '';
+    return `<img src="${esc(c.avatarUrl)}" alt="${esc(c.name || 'Agente')}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);flex-shrink:0;" />`;
+  }
+
   function renderAgentCard(c) {
     const d = computeDerived(c);
     const elInfo = c.affinity && c.affinity !== 'none' ? D.ELEMENTS[c.affinity] : null;
@@ -1370,7 +1375,7 @@
       <article class="agent-card" style="--card-accent:${cardColor}">
         <div class="agent-card-top">
           <div>
-            <h3 class="agent-name">${esc(c.name || 'Sem Nome')}</h3>
+            <div style="display:flex;align-items:center;gap:8px;">${renderAvatarThumb(c, 36)}<h3 class="agent-name" style="margin:0;">${esc(c.name || 'Sem Nome')}</h3></div>
             <div class="agent-sub">
               ${esc(d.cls.name)}${d.track ? ` · ${esc(d.track.name)}` : ''}
             </div>
@@ -2244,7 +2249,7 @@
       <section class="sheet-header">
         <div class="identity-block">
           <div class="identity-title-row">
-            <h2 class="identity-name">${esc(ch.name)}</h2>
+            <div style="display:flex;align-items:center;gap:10px;">${renderAvatarThumb(ch, 46)}<h2 class="identity-name">${esc(ch.name)}</h2></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-sm ${d.usePD ? 'btn-accent-outline' : ''}" id="sh-toggle-pd" title="Alternar entre PE+SAN (Padrão) e PD (Jogando sem Sanidade)">
                 ${d.usePD ? 'Modo: PD (Sem Sanidade)' : 'Modo: Padrão (PE+SAN)'}
@@ -2398,7 +2403,10 @@
           <div class="resistances-box">
             <div class="resistances-head">
               <span class="field-label" style="margin:0;">🛡 Resistências a Dano (RD)</span>
-              <button class="btn btn-xs" id="sh-edit-rd" title="Adicionar ou remover resistências manuais">✎ Editar</button>
+              <div style="display:flex;gap:5px;">
+                <button class="btn btn-xs btn-danger" id="sh-apply-dmg" title="Aplicar dano descontando RD automaticamente">🩸 Sofrer Dano</button>
+                <button class="btn btn-xs" id="sh-edit-rd" title="Adicionar ou remover resistências manuais">✎ Editar</button>
+              </div>
             </div>
             <div class="badges-row" style="margin-top:6px;">
               ${
@@ -2447,6 +2455,8 @@
     }
     const rdBtn = container.querySelector('#sh-edit-rd');
     if (rdBtn) rdBtn.onclick = () => openCustomResistancesModal();
+    const dmgBtn = container.querySelector('#sh-apply-dmg');
+    if (dmgBtn) dmgBtn.onclick = () => openApplyDamageModal();
     container.querySelector('#sh-save-btn').onclick = () => saveActiveChar(false);
     container.querySelector('#sh-toggle-pd').onclick = async () => {
       ch.usePD = !ch.usePD;
@@ -2907,6 +2917,142 @@
         if (targetCls === 'ocultista') openNexUpgradeModal(5);
       };
     });
+  }
+
+
+  function getMatchingRdValue(resistances, dmgType) {
+    const dt = String(dmgType || '').toLowerCase();
+    const physicalTypes = ['balístico', 'corte', 'impacto', 'perfuração', 'físico', 'física'];
+    const paranormalTypes = ['sangue', 'morte', 'conhecimento', 'energia'];
+    let best = 0;
+    for (const r of resistances || []) {
+      const rt = String(r.type || '').toLowerCase();
+      const val = Number(r.value) || 0;
+      if (!val) continue;
+      if (rt === dt || rt === 'geral' || rt === 'tudo') {
+        best = Math.max(best, val);
+      } else if ((rt.includes('físic') || rt.includes('fisic')) && physicalTypes.includes(dt)) {
+        best = Math.max(best, val);
+      } else if (rt.includes('paranormal') && paranormalTypes.includes(dt)) {
+        best = Math.max(best, val);
+      }
+    }
+    return best;
+  }
+
+  function openApplyDamageModal() {
+    const ch = getActiveChar();
+    if (!ch) return;
+    const d = computeDerived(ch);
+    const modal = document.getElementById('modal-interlude');
+    const body = document.getElementById('modal-interlude-body');
+    const dmgTypes = ['Balístico', 'Corte', 'Impacto', 'Perfuração', 'Fogo', 'Frio', 'Eletricidade', 'Químico', 'Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo', 'Mental'];
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h2 style="margin:0;font-size:17px;">🩸 Aplicar Dano (com RD Automática)</h2>
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">Informe o dano bruto e o tipo; sua RD ativa será subtraída automaticamente.</p>
+        </div>
+        <button class="btn btn-sm" id="ad-close">✕</button>
+      </div>
+      <div style="display:grid;gap:10px;margin-top:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Dano Bruto</label>
+            <input type="number" id="ad-amount" min="0" value="10" />
+          </div>
+          <div>
+            <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Tipo de Dano</label>
+            <select id="ad-type">${dmgTypes.map((t) => `<option value="${t}">${t}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Aplicar em</label>
+          <select id="ad-target">
+            <option value="pv">Pontos de Vida (PV)</option>
+            <option value="${d.usePD ? 'pd' : 'san'}">${d.usePD ? 'Pontos de Determinação (PD)' : 'Sanidade (SAN)'}</option>
+          </select>
+        </div>
+        <div id="ad-preview" class="ability-card" style="margin:0;font-size:12.5px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-sm" id="ad-cancel">Cancelar</button>
+          <button class="btn btn-sm btn-danger" id="ad-apply">Aplicar Dano</button>
+        </div>
+      </div>
+    `;
+
+    const amtInp = body.querySelector('#ad-amount');
+    const typeSel = body.querySelector('#ad-type');
+    const tgtSel = body.querySelector('#ad-target');
+    const prevEl = body.querySelector('#ad-preview');
+
+    const updatePrev = () => {
+      const raw = Math.max(0, Number(amtInp.value) || 0);
+      const rd = getMatchingRdValue(d.resistances, typeSel.value);
+      const fin = Math.max(0, raw - rd);
+      prevEl.innerHTML = `Dano bruto: <strong>${raw}</strong> · RD (${esc(typeSel.value)}): <strong>${rd}</strong> → <strong style="color:#f87171;">Dano Final: ${fin}</strong>`;
+      return fin;
+    };
+    typeSel.onchange = () => {
+      if (typeSel.value === 'Mental') tgtSel.value = d.usePD ? 'pd' : 'san';
+      else tgtSel.value = 'pv';
+      updatePrev();
+    };
+    amtInp.oninput = updatePrev;
+    updatePrev();
+
+    modal.classList.add('open');
+    const closeAd = () => modal.classList.remove('open');
+    body.querySelector('#ad-close').onclick = closeAd;
+    body.querySelector('#ad-cancel').onclick = closeAd;
+    body.querySelector('#ad-apply').onclick = async () => {
+      const fin = updatePrev();
+      const tgt = tgtSel.value;
+      const maxV = tgt === 'pv' ? d.pvMax : tgt === 'pd' ? d.pdMax : d.sanMax;
+      const curV = ch[tgt] ?? maxV;
+      ch[tgt] = Math.max(0, curV - fin);
+      await saveActiveChar(true);
+      closeAd();
+      toast(`Sofreu ${fin} de dano (${typeSel.value}) em ${tgt.toUpperCase()}.`);
+      renderSheet();
+    };
+    const avClr = root.querySelector('#bio-avatar-clear');
+    if (avClr) {
+      avClr.onclick = async () => {
+        ch.avatarUrl = '';
+        await saveActiveChar(true);
+        renderSheet();
+      };
+    }
+    const avFile = root.querySelector('#bio-avatar-file');
+    if (avFile) {
+      avFile.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = async () => {
+            const canvas = document.createElement('canvas');
+            const size = 160;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            ch.avatarUrl = canvas.toDataURL('image/jpeg', 0.8);
+            await saveActiveChar(true);
+            toast('Avatar atualizado!');
+            renderSheet();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      };
+    }
   }
 
   function openInterludeModal() {
@@ -5323,6 +5469,18 @@
         <div class="creator-grid">
           <div style="display:grid;gap:10px;">
             <div>
+              <label class="field-label">Retrato / Avatar (URL ou Upload)</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                ${renderAvatarThumb(ch, 42)}
+                <input type="text" id="bio-avatar-url" placeholder="https://... (opcional)" value="${esc(ch.avatarUrl || '')}" style="flex:1;min-width:160px;" />
+                <label class="btn btn-xs" style="cursor:pointer;">
+                  📷 Enviar Imagem
+                  <input type="file" id="bio-avatar-file" accept="image/*" style="display:none;" />
+                </label>
+                ${ch.avatarUrl ? `<button class="btn btn-xs btn-danger" id="bio-avatar-clear" title="Remover avatar">✕</button>` : ''}
+              </div>
+            </div>
+            <div>
               <label class="field-label">Nome do Agente</label>
               <input type="text" id="bio-name" value="${esc(ch.name)}" />
             </div>
@@ -5385,6 +5543,8 @@
       ch.bonusPeMax = Number(root.querySelector('#bio-bpe').value) || 0;
       ch.bonusSanMax = Number(root.querySelector('#bio-bsan').value) || 0;
       ch.bonusPdMax = Number(root.querySelector('#bio-bpd').value) || 0;
+      const avUrl = root.querySelector('#bio-avatar-url')?.value.trim() || '';
+      ch.avatarUrl = avUrl;
       ch.notes = root.querySelector('#bio-notes').value;
       await saveActiveChar(false);
       renderSheet();
@@ -6114,6 +6274,92 @@
     modal.classList.add('open');
   }
 
+
+  function openNpcGeneratorModal() {
+    const modal = document.getElementById('modal-interlude');
+    const body = document.getElementById('modal-interlude-body');
+    const presets = [
+      { id: 'civil', label: 'Civil / Testemunha (VD 5)', vd: 5, pv: 12, def: 12, attrs: { agi: 1, for: 1, int: 2, pre: 1, vig: 1 }, attacks: 'Empurrão +2 (1d3 impacto)', desc: 'Pessoa comum envolvida em um evento paranormal.' },
+      { id: 'seguranca', label: 'Policial / Segurança (VD 20)', vd: 20, pv: 30, def: 16, attrs: { agi: 2, for: 2, int: 1, pre: 1, vig: 2 }, attacks: 'Pistola +7 (1d12+2 balístico); Bastão +5 (1d6+2 impacto)', desc: 'Agente de segurança armado e treinado em combate urbano.' },
+      { id: 'agente', label: 'Agente da Ordo Realitas (VD 40)', vd: 40, pv: 55, def: 19, attrs: { agi: 3, for: 2, int: 2, pre: 2, vig: 2 }, attacks: 'Fuzil +10 (2d10+4 balístico); Faca Tática +8 (1d6+2 corte)', desc: 'Investigador experiente da Ordem pronto para missões.' },
+      { id: 'ocultista', label: 'Ocultista Rival (VD 60)', vd: 60, pv: 48, def: 17, attrs: { agi: 2, for: 1, int: 4, pre: 3, vig: 2 }, attacks: 'Adaga Ritual +6 (1d4+1); Decadência +12 (3d8+3 Morte)', desc: 'Conjurador hostil com acesso a rituais de 1º e 2º círculo.' },
+      { id: 'mercenario', label: 'Mercenário Veterano (VD 80)', vd: 80, pv: 95, def: 22, attrs: { agi: 3, for: 3, int: 2, pre: 2, vig: 3 }, attacks: 'Submetralhadora +13 (2d8+6 balístico); Lâmina +12 (1d10+5 corte)', desc: 'Combatente de elite equipado com armamento tático pesado.' }
+    ];
+    const firstNames = ['Lucas', 'Mariana', 'Rafael', 'Camila', 'Bruno', 'Helena', 'Thiago', 'Beatriz', 'Gustavo', 'Larissa'];
+    const lastNames = ['Almeida', 'Costa', 'Oliveira', 'Nogueira', 'Ferreira', 'Mendes', 'Ribeiro', 'Teixeira', 'Cardoso', 'Duarte'];
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h2 style="margin:0;font-size:17px;">⚡ Gerador Rápido de NPCs</h2>
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">Crie um NPC pronto e salve direto no Bestiário para usar em Combate.</p>
+        </div>
+        <button class="btn btn-sm" id="ng-close">✕</button>
+      </div>
+      <div style="display:grid;gap:10px;margin-top:10px;">
+        <div>
+          <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Arquétipo</label>
+          <select id="ng-preset">${presets.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}</select>
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Nome do NPC</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="ng-name" value="${firstNames[Math.floor(Math.random() * firstNames.length)]} ${lastNames[Math.floor(Math.random() * lastNames.length)]}" style="flex:1;" />
+            <button class="btn btn-xs" id="ng-rand">🎲</button>
+          </div>
+        </div>
+        <div id="ng-preview" class="ability-card" style="margin:0;font-size:12px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-sm" id="ng-cancel">Cancelar</button>
+          <button class="btn btn-sm btn-primary" id="ng-save">+ Salvar NPC no Bestiário</button>
+        </div>
+      </div>
+    `;
+
+    const sel = body.querySelector('#ng-preset');
+    const nameInp = body.querySelector('#ng-name');
+    const prev = body.querySelector('#ng-preview');
+    const renderPrev = () => {
+      const p = presets.find((x) => x.id === sel.value) || presets[0];
+      prev.innerHTML = `<strong>VD ${p.vd}</strong> · PV ${p.pv} · Def ${p.def}<br><span class="muted">${esc(p.attacks)}</span>`;
+    };
+    sel.onchange = renderPrev;
+    renderPrev();
+
+    body.querySelector('#ng-rand').onclick = () => {
+      nameInp.value = `${firstNames[Math.floor(Math.random() * firstNames.length)]} ${lastNames[Math.floor(Math.random() * lastNames.length)]}`;
+    };
+    modal.classList.add('open');
+    const closeNg = () => modal.classList.remove('open');
+    body.querySelector('#ng-close').onclick = closeNg;
+    body.querySelector('#ng-cancel').onclick = closeNg;
+    body.querySelector('#ng-save').onclick = async () => {
+      const p = presets.find((x) => x.id === sel.value) || presets[0];
+      const npc = {
+        id: 'custom_npc_' + Date.now().toString(36),
+        name: (nameInp.value || '').trim() || p.label,
+        vd: p.vd,
+        element: 'realidade',
+        elements: ['realidade'],
+        source: 'custom',
+        size: 'Médio',
+        move: '9m',
+        pv: p.pv,
+        def: p.def,
+        attrs: p.attrs,
+        presenca: 'Nenhuma',
+        resistances: '',
+        attacks: p.attacks,
+        desc: p.desc
+      };
+      await FB.saveCustomCreature(npc);
+      state.customCreatures = await FB.listCustomCreatures();
+      closeNg();
+      toast(`NPC "${npc.name}" adicionado ao Bestiário!`);
+      renderCreatures();
+    };
+  }
+
   function renderCreatures() {
     const container = document.getElementById('view-creatures');
     const crQ = state.filters.crQuery;
@@ -6125,7 +6371,10 @@
       <div class="panel" style="margin-bottom:16px;">
         <div class="panel-header">
           <h2 class="panel-title">👁 Bestiário & Ameaças (${getAllCreatures().length})</h2>
-          <button class="btn btn-primary btn-sm" id="cr-new-custom">+ Nova Ameaça Customizada</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-accent-outline btn-sm" id="cr-gen-npc">⚡ Gerador de NPC</button>
+            <button class="btn btn-primary btn-sm" id="cr-new-custom">+ Nova Ameaça Customizada</button>
+          </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <input type="text" id="cr-search" placeholder="Buscar por nome ou VD (ex: 180, Zumbi)..." value="${esc(crQ)}" style="flex:1;min-width:200px;" />
@@ -6253,6 +6502,8 @@
     renderCreaturesList();
 
     container.querySelector('#cr-new-custom').onclick = () => openCustomCreatureModal(null);
+    const genNpcBtn = container.querySelector('#cr-gen-npc');
+    if (genNpcBtn) genNpcBtn.onclick = () => openNpcGeneratorModal();
     container.querySelector('#cr-search').oninput = (e) => {
       state.filters.crQuery = e.target.value;
       renderCreaturesList();
@@ -6461,7 +6712,7 @@
       state.campaignUnsub = FB.subscribeCampaign(camp.id, (updated) => {
         const idx = state.campaigns.findIndex((x) => x.id === updated.id);
         const prev = idx >= 0 ? state.campaigns[idx] : null;
-        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {}, cl: c.clues || [], gm: c.gmNotes || '', rl: c.rolls || [] }) : '';
+        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {}, cl: c.clues || [], gm: c.gmNotes || '', rl: c.rolls || [], sc: c.scene || {}, ss: c.sessions || [] }) : '';
         const changed = sig(prev) !== sig(updated) || Boolean(prev?._cloudSynced) !== Boolean(updated._cloudSynced);
         if (idx >= 0) state.campaigns[idx] = updated;
         else state.campaigns.unshift(updated);
@@ -6516,7 +6767,7 @@
                   <div class="ability-card">
                     <div class="ability-card-head">
                       <div>
-                        <h4>${esc(ag.name)}</h4>
+                        <div style="display:flex;align-items:center;gap:8px;">${renderAvatarThumb(ag, 32)}<h4 style="margin:0;">${esc(ag.name)}</h4></div>
                         <div class="mono muted" style="font-size:11px;">
                           ${esc(d.cls.name)} · ${d.isSurvivor ? `Estágio ${d.stage}` : d.separateLevelNex ? `Nível ${d.level} · NEX ${ag.nex}%` : `NEX ${ag.nex}%`} · Jogador: ${esc(ag.ownerName || ag.player || 'Agente')}
                         </div>
@@ -6573,6 +6824,7 @@
                   <button class="btn btn-xs btn-accent-outline" id="cmb-add-all-agents">+ Agentes da Mesa</button>
                   <button class="btn btn-xs" id="cmb-sort-init">⇅ Ordenar Iniciativa</button>
                   <button class="btn btn-xs btn-primary" id="cmb-next-turn">⏭ Próximo Turno</button>
+                  <button class="btn btn-xs btn-danger" id="cmb-area-dmg" title="Aplicar dano em área a múltiplos alvos">💥 Dano em Área</button>
                   <button class="btn btn-xs btn-danger" id="cmb-clear">Limpar</button>
                 </div>
               </div>
@@ -6588,6 +6840,9 @@
                           <div class="mono muted" style="font-size:11px;">
                             ${cb.kind === 'threat' ? `VD ${cb.vd} · Def ${cb.def} · ${esc(cb.attacks || '')}` : `Agente · Def ${cb.def}`}
                           </div>
+                          ${(cb.effects || []).length > 0 ? `<div class="badges-row" style="margin-top:4px;">
+                            ${(cb.effects || []).map((fx) => `<span class="tag tag-warn" style="font-size:10.5px;">⏱ ${esc(fx.name)} (${fx.rounds}r) <button class="btn btn-xs" style="padding:0 4px;margin-left:3px;" data-cb-rem-fx="${esc(cb.uid)}" data-fx-id="${esc(fx.id)}">✕</button></span>`).join('')}
+                          </div>` : ''}
                         </div>
                         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                           <label class="mono muted" style="font-size:11px;">Inic:
@@ -6602,6 +6857,7 @@
                                  <button class="btn btn-xs" data-cb-hp="${esc(cb.uid)}" data-d="5">+5</button>
                                </div>`
                             : ''}
+                          <button class="btn btn-xs" data-cb-add-fx="${esc(cb.uid)}" title="Adicionar efeito temporário por rodadas">⏱ +Efeito</button>
                           <button class="btn btn-xs btn-danger" data-cb-del="${esc(cb.uid)}">✕</button>
                         </div>
                       </div>
@@ -6615,7 +6871,10 @@
       <div class="panel" style="margin-top:16px;">
         <div class="panel-header">
           <h3 class="panel-title">🎲 Rolagens da Mesa em Tempo Real</h3>
-          ${isGM ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" id="camp-secret-roll-chk" ${state.secretRoll ? 'checked' : ''} style="width:auto;" /> 🔒 Rolagem Secreta</label>` : ''}
+          ${isGM ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" id="camp-secret-roll-chk" ${state.secretRoll ? 'checked' : ''} style="width:auto;" /> 🔒 Rolagem Secreta</label>
+            ${(camp.rolls || []).length > 0 ? `<button class="btn btn-xs btn-danger" id="camp-clear-rolls">🧹 Limpar Rolagens</button>` : ''}
+          </div>` : ''}
         </div>
         ${(() => {
           const visibleRolls = (camp.rolls || []).filter((r) => isGM || !r.secret);
@@ -6637,6 +6896,37 @@
           </div>`;
         })()}
       </div>
+
+      <!-- Cena de Investigação & Furtividade (Tempo Real) -->
+      ${(() => {
+        const sc = camp.scene || { round: 1, alert: 'Normal' };
+        const alerts = [
+          { id: 'Normal', cls: '' },
+          { id: 'Desconfiado', cls: 'tag-warn' },
+          { id: 'Alerta', cls: 'tag-warn' },
+          { id: 'Perseguido', cls: 'tag-danger' }
+        ];
+        const curAl = alerts.find((x) => x.id === sc.alert) || alerts[0];
+        return `
+          <div class="panel" style="margin-top:16px;">
+            <div class="panel-header" style="margin-bottom:0;">
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <h3 class="panel-title">🔦 Cena de Investigação & Furtividade</h3>
+                <span class="tag tag-accent">Rodada da Cena: ${sc.round || 1}</span>
+                <span class="tag ${curAl.cls}">Alerta: ${esc(sc.alert || 'Normal')}</span>
+              </div>
+              ${isGM ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <button class="btn btn-xs" data-sc-round="-1">-1 Rodada</button>
+                <button class="btn btn-xs btn-primary" data-sc-round="1">+1 Rodada</button>
+                <button class="btn btn-xs" data-sc-round="0" title="Reiniciar cena">↺</button>
+                <select id="camp-scene-alert" style="width:auto;">
+                  ${alerts.map((a) => `<option value="${a.id}" ${sc.alert === a.id ? 'selected' : ''}>Alerta: ${a.id}</option>`).join('')}
+                </select>
+              </div>` : ''}
+            </div>
+          </div>
+        `;
+      })()}
 
       <!-- Diário de Investigação & Pistas (Tempo Real) -->
       <div class="panel" style="margin-top:16px;">
@@ -6680,6 +6970,39 @@
                  </div>`
           }
         </div>
+      </div>
+
+      <!-- Histórico de Sessões & Marcos da Campanha -->
+      <div class="panel" style="margin-top:16px;">
+        <div class="panel-header">
+          <h3 class="panel-title">📖 Histórico de Sessões (${(camp.sessions || []).length})</h3>
+        </div>
+        ${isGM ? `
+          <div style="display:grid;gap:8px;margin-bottom:12px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="sess-title-inp" placeholder="Ex: Sessão 01 — A Mansão" style="flex:2;min-width:180px;" />
+              <input type="text" id="sess-date-inp" placeholder="Data (ex: 04/12)" style="flex:1;min-width:110px;" />
+            </div>
+            <textarea id="sess-sum-inp" rows="2" placeholder="Resumo dos acontecimentos, NPCs encontrados, NEX/XP..."></textarea>
+            <button class="btn btn-xs btn-primary" id="sess-add-btn" style="justify-self:start;">+ Registrar Sessão</button>
+          </div>
+        ` : ''}
+        ${
+          (camp.sessions || []).length === 0
+            ? `<p class="muted" style="font-size:12.5px;margin:0;">Nenhuma sessão registrada ainda.</p>`
+            : (camp.sessions || []).map((s) => `
+                <div class="ability-card">
+                  <div class="ability-card-head">
+                    <div>
+                      <h4>📅 ${esc(s.title)}</h4>
+                      ${s.date ? `<div class="mono muted" style="font-size:10.5px;">${esc(s.date)}</div>` : ''}
+                    </div>
+                    ${isGM ? `<button class="btn btn-xs btn-danger" data-del-sess="${esc(s.id)}">✕</button>` : ''}
+                  </div>
+                  ${s.summary ? `<p style="margin:6px 0 0;font-size:12.5px;white-space:pre-wrap;">${esc(s.summary)}</p>` : ''}
+                </div>
+              `).join('')
+        }
       </div>
     `;
 
@@ -6753,6 +7076,76 @@
         state.activeId = ag.id;
         state.sheetTab = 'overview';
         setView('sheet');
+      };
+    });
+
+    const clearRollsBtn = container.querySelector('#camp-clear-rolls');
+    if (clearRollsBtn) {
+      clearRollsBtn.onclick = async () => {
+        const updated = await FB.updateCampaign(camp.id, { rolls: [] });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        toast('Rolagens da mesa limpas.');
+        renderCampaigns();
+      };
+    }
+
+    container.querySelectorAll('[data-sc-round]').forEach((b) => {
+      b.onclick = async () => {
+        const curSc = camp.scene || { round: 1, alert: 'Normal' };
+        const dVal = Number(b.dataset.scRound);
+        const nextRound = dVal === 0 ? 1 : Math.max(1, (curSc.round || 1) + dVal);
+        const updated = await FB.updateCampaign(camp.id, { scene: { ...curSc, round: nextRound } });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        renderCampaigns();
+      };
+    });
+
+    const scAlertSel = container.querySelector('#camp-scene-alert');
+    if (scAlertSel) {
+      scAlertSel.onchange = async () => {
+        const curSc = camp.scene || { round: 1, alert: 'Normal' };
+        const updated = await FB.updateCampaign(camp.id, { scene: { ...curSc, alert: scAlertSel.value } });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        renderCampaigns();
+      };
+    }
+
+    const addSessBtn = container.querySelector('#sess-add-btn');
+    if (addSessBtn) {
+      addSessBtn.onclick = async () => {
+        const title = (container.querySelector('#sess-title-inp')?.value || '').trim();
+        const date = (container.querySelector('#sess-date-inp')?.value || '').trim();
+        const summary = (container.querySelector('#sess-sum-inp')?.value || '').trim();
+        if (!title) return toast('Informe o título da sessão.');
+        const nextSess = [{ id: uid('sess'), title, date, summary }, ...(camp.sessions || [])];
+        const updated = await FB.updateCampaign(camp.id, { sessions: nextSess });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        toast('Sessão registrada!');
+        renderCampaigns();
+      };
+    }
+
+    container.querySelectorAll('[data-del-sess]').forEach((b) => {
+      b.onclick = async () => {
+        const nextSess = (camp.sessions || []).filter((s) => s.id !== b.dataset.delSess);
+        const updated = await FB.updateCampaign(camp.id, { sessions: nextSess });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        renderCampaigns();
       };
     });
 
@@ -6894,12 +7287,85 @@
         if (!len) return;
         let nextIdx = (combat.turnIdx || 0) + 1;
         let nextRound = combat.round || 1;
+        let nextCombatants = combat.combatants || [];
         if (nextIdx >= len) {
           nextIdx = 0;
           nextRound += 1;
+          const expired = [];
+          nextCombatants = nextCombatants.map((c) => {
+            if (!c.effects || c.effects.length === 0) return c;
+            const kept = [];
+            for (const fx of c.effects) {
+              const r = (Number(fx.rounds) || 1) - 1;
+              if (r <= 0) expired.push(`${fx.name} em ${c.name}`);
+              else kept.push({ ...fx, rounds: r });
+            }
+            return { ...c, effects: kept };
+          });
+          if (expired.length) toast(`Efeitos expirados: ${expired.join(', ')}`);
         }
-        saveCombat({ ...combat, round: nextRound, turnIdx: nextIdx });
+        saveCombat({ ...combat, round: nextRound, turnIdx: nextIdx, combatants: nextCombatants });
       };
+
+      const areaBtn = container.querySelector('#cmb-area-dmg');
+      if (areaBtn) {
+        areaBtn.onclick = () => {
+          const list = combat.combatants || [];
+          if (!list.length) return toast('Adicione participantes ao combate primeiro.');
+          const modal = document.getElementById('modal-interlude');
+          const body = document.getElementById('modal-interlude-body');
+          body.innerHTML = `
+            <div class="modal-header">
+              <div>
+                <h2 style="margin:0;font-size:17px;">💥 Dano em Área / Múltiplos Alvos</h2>
+                <p class="muted" style="font-size:12px;margin:4px 0 0;">Marque os alvos atingidos e aplique dano total ou metade.</p>
+              </div>
+              <button class="btn btn-sm" id="ar-close">✕</button>
+            </div>
+            <div style="display:grid;gap:10px;margin-top:10px;">
+              <div>
+                <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Dano Total da Área</label>
+                <input type="number" id="ar-dmg" min="1" value="15" />
+              </div>
+              <div style="max-height:220px;overflow-y:auto;display:grid;gap:6px;">
+                ${list.map((c) => `
+                  <label style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--border-subtle);border-radius:6px;cursor:pointer;">
+                    <span style="display:flex;align-items:center;gap:8px;">
+                      <input type="checkbox" class="ar-chk" value="${esc(c.uid)}" checked style="width:auto;" />
+                      <strong>${c.kind === 'threat' ? '👹' : '🕵️'} ${esc(c.name)}</strong>
+                    </span>
+                    <span class="mono muted" style="font-size:11px;">${c.kind === 'threat' ? `PV ${c.pv}/${c.pvMax}` : 'Agente'}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="ar-cancel">Cancelar</button>
+                <button class="btn btn-sm btn-accent-outline" id="ar-half">Aplicar Metade</button>
+                <button class="btn btn-sm btn-danger" id="ar-full">Aplicar Dano Total</button>
+              </div>
+            </div>
+          `;
+          modal.classList.add('open');
+          const closeAr = () => modal.classList.remove('open');
+          body.querySelector('#ar-close').onclick = closeAr;
+          body.querySelector('#ar-cancel').onclick = closeAr;
+          const applyArea = (factor) => {
+            const raw = Math.max(0, Number(body.querySelector('#ar-dmg').value) || 0);
+            const dmg = Math.floor(raw * factor);
+            const selected = new Set([...body.querySelectorAll('.ar-chk:checked')].map((el) => el.value));
+            if (selected.size === 0) return toast('Selecione ao menos um alvo.');
+            const nextList = list.map((c) => {
+              if (!selected.has(c.uid) || c.kind !== 'threat') return c;
+              return { ...c, pv: Math.max(0, (c.pv ?? c.pvMax) - dmg) };
+            });
+            closeAr();
+            toast(`Aplicado ${dmg} de dano em ${selected.size} alvo(s) (${factor === 0.5 ? 'metade' : 'total'}).`);
+            saveCombat({ ...combat, combatants: nextList });
+          };
+          body.querySelector('#ar-half').onclick = () => applyArea(0.5);
+          body.querySelector('#ar-full').onclick = () => applyArea(1);
+        };
+      }
 
       container.querySelector('#cmb-clear').onclick = () => {
         saveCombat({ round: 1, turnIdx: 0, combatants: [] });
@@ -6926,6 +7392,73 @@
         b.onclick = () => {
           const found = getAllCreatures().find((x) => x.id === b.dataset.cbSheet);
           if (found) openCreatureSheetModal(found);
+        };
+      });
+
+      container.querySelectorAll('[data-cb-add-fx]').forEach((b) => {
+        b.onclick = () => {
+          const targetUid = b.dataset.cbAddFx;
+          const targetCb = (combat.combatants || []).find((c) => c.uid === targetUid);
+          if (!targetCb) return;
+          const modal = document.getElementById('modal-interlude');
+          const body = document.getElementById('modal-interlude-body');
+          const presets = ['Sangrando', 'Em Chamas', 'Envenenado', 'Atordoado', 'Fraco', 'Ritual Ativo'];
+          body.innerHTML = `
+            <div class="modal-header">
+              <div>
+                <h2 style="margin:0;font-size:17px;">⏱ Adicionar Efeito: ${esc(targetCb.name)}</h2>
+                <p class="muted" style="font-size:12px;margin:4px 0 0;">O contador diminui automaticamente a cada nova rodada do combate.</p>
+              </div>
+              <button class="btn btn-sm" id="fx-close">✕</button>
+            </div>
+            <div style="display:grid;gap:10px;margin-top:10px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${presets.map((p) => `<button class="btn btn-xs" data-fx-pre="${esc(p)}">${esc(p)}</button>`).join('')}
+              </div>
+              <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+                <div>
+                  <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Nome do Efeito</label>
+                  <input type="text" id="fx-name" value="Sangrando" />
+                </div>
+                <div>
+                  <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Rodadas</label>
+                  <input type="number" id="fx-rounds" min="1" value="3" />
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button class="btn btn-sm" id="fx-cancel">Cancelar</button>
+                <button class="btn btn-sm btn-primary" id="fx-save">+ Aplicar Efeito</button>
+              </div>
+            </div>
+          `;
+          modal.classList.add('open');
+          const closeFx = () => modal.classList.remove('open');
+          body.querySelector('#fx-close').onclick = closeFx;
+          body.querySelector('#fx-cancel').onclick = closeFx;
+          body.querySelectorAll('[data-fx-pre]').forEach((pb) => {
+            pb.onclick = () => { body.querySelector('#fx-name').value = pb.dataset.fxPre; };
+          });
+          body.querySelector('#fx-save').onclick = () => {
+            const fxName = (body.querySelector('#fx-name').value || '').trim();
+            if (!fxName) return toast('Informe o nome do efeito.');
+            const fxRounds = Math.max(1, parseInt(body.querySelector('#fx-rounds').value || '3', 10) || 3);
+            const nextList = (combat.combatants || []).map((c) => {
+              if (c.uid !== targetUid) return c;
+              return { ...c, effects: [...(c.effects || []), { id: uid('fx'), name: fxName, rounds: fxRounds }] };
+            });
+            closeFx();
+            saveCombat({ ...combat, combatants: nextList });
+          };
+        };
+      });
+
+      container.querySelectorAll('[data-cb-rem-fx]').forEach((b) => {
+        b.onclick = () => {
+          const nextList = (combat.combatants || []).map((c) => {
+            if (c.uid !== b.dataset.cbRemFx) return c;
+            return { ...c, effects: (c.effects || []).filter((fx) => fx.id !== b.dataset.fxId) };
+          });
+          saveCombat({ ...combat, combatants: nextList });
         };
       });
 
