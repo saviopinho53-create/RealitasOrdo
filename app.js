@@ -5757,7 +5757,11 @@
       state.campaigns = await FB.listCampaigns();
       state.activeCampaignId = camp.id;
       closeNc();
-      toast(`Campanha "${camp.name}" criada! Código: ${camp.code}`);
+      if (camp._cloudError) {
+        toast(`Campanha criada localmente (Nuvem: ${camp._cloudError}). Entre com Google para compartilhar online.`);
+      } else {
+        toast(`Campanha "${camp.name}" criada! Código: ${camp.code}`);
+      }
       renderCampaigns();
     };
     modal.classList.add('open');
@@ -5779,13 +5783,17 @@
             <h2 class="panel-title">🗺️ Biblioteca de Campanhas (${(state.campaigns || []).length})</h2>
             <button class="btn btn-primary btn-sm" id="camp-create-btn">+ Criar Campanha</button>
           </div>
-          <p class="muted" style="font-size:12.5px;margin:0;">
-            Crie uma campanha para ser o <strong>Mestre</strong> e gerar o link compartilhável da mesa. Jogadores entram automaticamente ao abrir o link de convite.
+          <p class="muted" style="font-size:12.5px;margin:0 0 12px;">
+            Crie uma campanha para ser o <strong>Mestre</strong> e gerar o link/código compartilhável da mesa, ou cole abaixo o link/código recebido para entrar como <strong>Jogador</strong>.
           </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="camp-join-input" placeholder="Cole o link de convite ou código (ex: ORD-AB12)..." value="${esc(state.pendingCampInvite || '')}" style="flex:1;min-width:220px;" />
+            <button class="btn btn-accent-outline btn-sm" id="camp-join-btn">🔗 Entrar na Campanha</button>
+            ${!FB.getStatus().user ? `<button class="btn btn-primary btn-sm" id="camp-login-join">Entrar com Google</button>` : ''}
+          </div>
           ${state.pendingCampInvite && !FB.getStatus().user
             ? `<div class="wizard-guide-box" style="margin-top:12px;margin-bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                 <span>🔗 Você abriu um <strong>convite de campanha</strong>. Entre com sua conta Google para ser direcionado para a mesa:</span>
-                 <button class="btn btn-primary btn-sm" id="camp-login-join">Entrar com Google e Acessar</button>
+                 <span>🔗 Convite detectado. Se a mesa exigir autenticação online, entre com sua conta Google ou clique em <strong>Entrar na Campanha</strong>.</span>
                </div>`
             : ''}
         </div>
@@ -5821,9 +5829,37 @@
       `;
 
       container.querySelector('#camp-create-btn').onclick = () => openCreateCampaignModal();
+      const joinBtn = container.querySelector('#camp-join-btn');
+      const joinInp = container.querySelector('#camp-join-input');
+      if (joinBtn && joinInp) {
+        const doJoin = async () => {
+          const rawVal = joinInp.value.trim();
+          if (!rawVal) return toast('Cole o link de convite ou código da campanha.');
+          joinBtn.disabled = true;
+          const res = await FB.joinCampaignByCode(rawVal);
+          joinBtn.disabled = false;
+          if (!res.ok) {
+            if (res.needsAuth) state.pendingCampInvite = rawVal;
+            toast(res.reason || 'Não foi possível entrar na campanha.');
+            return;
+          }
+          state.pendingCampInvite = null;
+          try { window.sessionStorage?.removeItem('ordem_pending_camp'); } catch (e) {}
+          state.campaigns = await FB.listCampaigns();
+          state.activeCampaignId = res.campaign.id;
+          toast(`Você entrou na campanha "${res.campaign.name}"!`);
+          renderCampaigns();
+        };
+        joinBtn.onclick = doJoin;
+        joinInp.onkeydown = (e) => { if (e.key === 'Enter') doJoin(); };
+      }
       const loginJoinBtn = container.querySelector('#camp-login-join');
       if (loginJoinBtn) {
         loginJoinBtn.onclick = async () => {
+          if (joinInp && joinInp.value.trim()) {
+            state.pendingCampInvite = joinInp.value.trim();
+            try { window.sessionStorage?.setItem('ordem_pending_camp', state.pendingCampInvite); } catch (e) {}
+          }
           const res = await FB.signInWithGoogle();
           if (!res.ok) toast(res.reason || 'Falha ao entrar com Google.');
         };
@@ -5873,12 +5909,18 @@
       <div class="panel" style="margin-bottom:16px;">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">${esc(camp.name)} <span class="tag ${isGM ? 'tag-accent' : ''}">${isGM ? '👑 Mestre' : '🎭 Jogador'}</span></h2>
+            <h2 class="panel-title">
+              ${esc(camp.name)}
+              <span class="tag ${isGM ? 'tag-accent' : ''}">${isGM ? '👑 Mestre' : '🎭 Jogador'}</span>
+              <span class="tag" style="margin-left:4px;">Código: ${esc(camp.code)}</span>
+              ${camp._cloudSynced ? `<span class="tag" style="border-color:var(--success);color:var(--success);margin-left:4px;">☁ Online</span>` : `<span class="tag" title="Entre com Google para sincronizar na nuvem" style="margin-left:4px;">💾 Local</span>`}
+            </h2>
             ${camp.desc ? `<div class="muted" style="font-size:12.5px;margin-top:4px;">${esc(camp.desc)}</div>` : ''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <input type="text" readonly value="${esc(shareUrl)}" id="camp-invite-link-inp" style="width:210px;font-size:11px;padding:5px 8px;" onclick="this.select()" />
-            <button class="btn btn-sm btn-accent-outline" id="camp-copy-invite">📋 Copiar Link de Convite</button>
+            <input type="text" readonly value="${esc(shareUrl)}" id="camp-invite-link-inp" style="width:200px;font-size:11px;padding:5px 8px;" onclick="this.select()" />
+            <button class="btn btn-sm btn-accent-outline" id="camp-copy-invite">📋 Copiar Link</button>
+            <button class="btn btn-sm" id="camp-copy-code">🔑 Copiar Código</button>
             <button class="btn btn-sm" id="camp-back-list">← Voltar</button>
           </div>
         </div>
@@ -6003,6 +6045,15 @@
       } catch (e) { /* ignore */ }
       toast('Link de convite copiado!');
     };
+    const copyCodeBtn = container.querySelector('#camp-copy-code');
+    if (copyCodeBtn) {
+      copyCodeBtn.onclick = async () => {
+        try {
+          if (navigator.clipboard) await navigator.clipboard.writeText(camp.code);
+        } catch (e) { /* ignore */ }
+        toast(`Código ${camp.code} copiado!`);
+      };
+    }
 
     container.querySelector('#camp-add-agent-btn').onclick = async () => {
       const aid = container.querySelector('#camp-add-agent-sel').value;
@@ -6158,12 +6209,18 @@
       state.customCreatures = await FB.listCustomCreatures();
       if (user && state.pendingCampInvite) {
         const joined = await FB.joinCampaignByCode(state.pendingCampInvite);
-        state.pendingCampInvite = null;
-        try { window.sessionStorage?.removeItem('ordem_pending_camp'); } catch (e) {}
         if (joined.ok) {
+          state.pendingCampInvite = null;
+          try { window.sessionStorage?.removeItem('ordem_pending_camp'); } catch (e) {}
           state.campaigns = await FB.listCampaigns();
           state.activeCampaignId = joined.campaign.id;
           toast(`Direcionado para a campanha "${joined.campaign.name}"!`);
+          setView('campaigns');
+          return;
+        } else {
+          state.pendingCampInvite = null;
+          try { window.sessionStorage?.removeItem('ordem_pending_camp'); } catch (e) {}
+          toast(joined.reason || 'Não foi possível entrar na campanha.');
           setView('campaigns');
           return;
         }
@@ -6187,26 +6244,27 @@
     let autoOpenCampaign = false;
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlCamp = params.get('camp') || '';
-      const urlCid = params.get('cid') || '';
+      const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+      const urlCamp = params.get('camp') || hashParams.get('camp') || '';
+      const urlCid = params.get('cid') || hashParams.get('cid') || '';
       const savedPending = window.sessionStorage ? window.sessionStorage.getItem('ordem_pending_camp') : '';
       const inviteToken = urlCid || urlCamp || savedPending || '';
       if (inviteToken) {
         state.pendingCampInvite = inviteToken;
         if (window.sessionStorage) window.sessionStorage.setItem('ordem_pending_camp', inviteToken);
-        const st = FB.getStatus();
-        if (st.user) {
-          const joined = await FB.joinCampaignByCode(inviteToken);
+        const joined = await FB.joinCampaignByCode(inviteToken);
+        if (joined.ok) {
           state.pendingCampInvite = null;
           if (window.sessionStorage) window.sessionStorage.removeItem('ordem_pending_camp');
-          if (joined.ok) {
-            state.campaigns = await FB.listCampaigns();
-            state.activeCampaignId = joined.campaign.id;
-            autoOpenCampaign = true;
-            toast(`Direcionado para a campanha "${joined.campaign.name}"!`);
-          }
+          state.campaigns = await FB.listCampaigns();
+          state.activeCampaignId = joined.campaign.id;
+          autoOpenCampaign = true;
+          toast(`Direcionado para a campanha "${joined.campaign.name}"!`);
         } else {
           autoOpenCampaign = true;
+          if (!joined.needsAuth) {
+            toast(joined.reason || 'Não foi possível entrar na campanha.');
+          }
         }
       }
     } catch (e) { /* ignore */ }
