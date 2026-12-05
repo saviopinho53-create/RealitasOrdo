@@ -194,7 +194,7 @@
     const col = getCollectionRef();
     if (mode === 'firebase' && col) {
       try {
-        await col.doc(record.id).set(record, { merge: true });
+        await col.doc(record.id).set(cleanForFirestore(record), { merge: true });
         return { ok: true, mode: 'firebase', record };
       } catch (err) {
         console.warn('[OrdemFirebase] Erro ao salvar no Firestore (salvo localmente):', err);
@@ -249,6 +249,14 @@
 
   const CREATURES_KEY = 'ordem_paranormal_cris_custom_creatures_v1';
   const CAMPAIGNS_KEY = 'ordem_paranormal_cris_campaigns_v1';
+
+  function cleanForFirestore(obj) {
+    try {
+      return JSON.parse(JSON.stringify(obj));
+    } catch (e) {
+      return obj;
+    }
+  }
 
   function readLocalJson(key) {
     const raw = safeGetStorage(key);
@@ -368,7 +376,7 @@
       try {
         const toSave = { ...camp };
         delete toSave._cloudSynced;
-        await db.collection('ordem_campaigns').doc(camp.id).set(toSave);
+        await db.collection('ordem_campaigns').doc(camp.id).set(cleanForFirestore(toSave));
         camp._cloudSynced = true;
       } catch (e) {
         cloudError = (e && (e.code || e.message)) || 'erro';
@@ -476,21 +484,28 @@
 
   async function updateCampaign(campaignId, patch) {
     const now = Date.now();
+    const cleanPatch = cleanForFirestore({ ...patch, updatedAt: now });
     const local = readLocalJson(CAMPAIGNS_KEY);
     const idx = local.findIndex((c) => c.id === campaignId);
     if (idx >= 0) {
-      local[idx] = { ...local[idx], ...patch, updatedAt: now };
+      local[idx] = { ...local[idx], ...cleanPatch };
       writeLocalJson(CAMPAIGNS_KEY, local);
     }
 
+    let cloudError = '';
     if (mode === 'firebase' && db) {
       try {
-        await db.collection('ordem_campaigns').doc(campaignId).set({ ...patch, updatedAt: now }, { merge: true });
+        await db.collection('ordem_campaigns').doc(campaignId).set(cleanPatch, { merge: true });
+        if (idx >= 0) {
+          local[idx]._cloudSynced = true;
+          writeLocalJson(CAMPAIGNS_KEY, local);
+        }
       } catch (e) {
+        cloudError = (e && (e.code || e.message)) || 'erro';
         console.warn('[OrdemFirebase] updateCampaign err:', e);
       }
     }
-    return idx >= 0 ? local[idx] : null;
+    return idx >= 0 ? { ...local[idx], _cloudError: cloudError } : null;
   }
 
   async function deleteCampaign(campaignId) {
