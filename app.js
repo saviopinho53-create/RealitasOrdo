@@ -4007,6 +4007,111 @@
         initial: ch.customChoices.parceiro ? [ch.customChoices.parceiro] : [],
         onConfirm: async (val) => { ch.customChoices.parceiro = val; await saveActiveChar(true); onDone(); }
       });
+    } else if (id === 'expansao_conhecimento') {
+      const otherClassOpts = [];
+      for (const cid of ['combatente', 'especialista', 'ocultista']) {
+        if (cid === ch.classId) continue;
+        const cObj = D.CLASSES[cid];
+        for (const pw of cObj?.powers || []) {
+          if (pw.isTranscend) continue;
+          const reqStr = formatPowerReq(pw.req);
+          otherClassOpts.push({
+            value: `${cid}:${pw.id}`,
+            label: `${pw.name} (${cObj.name})`,
+            tag: reqStr || cObj.name,
+            desc: pw.desc
+          });
+        }
+      }
+      const curExp = ch.customChoices.expansao_conhecimento;
+      const curVal = curExp && curExp.classId && curExp.id ? `${curExp.classId}:${curExp.id}` : '';
+      openChoiceModal({
+        title: 'Expansão de Conhecimento — Poder de Outra Classe',
+        subtitle: 'Escolha 1 poder de classe que não pertença à sua classe atual:',
+        options: otherClassOpts,
+        maxSelect: 1,
+        initial: curVal ? [curVal] : [],
+        onConfirm: async (val) => {
+          const [cid, pid] = String(val).split(':');
+          const cObj = D.CLASSES[cid];
+          const pwObj = (cObj?.powers || []).find((x) => x.id === pid);
+          if (pwObj) {
+            ch.customChoices.expansao_conhecimento = {
+              id: pwObj.id,
+              classId: cid,
+              className: cObj.name,
+              name: pwObj.name,
+              desc: pwObj.desc
+            };
+            await saveActiveChar(true);
+            toast(`Expansão de Conhecimento: "${pwObj.name}" (${cObj.name})!`);
+            if (['treinamento_pericia', 'acostumado_maldicao', 'especialista_elemento', 'ritual_predileto'].includes(pwObj.id)) {
+              promptPowerChoice(ch, pwObj.id, onDone, true);
+              return;
+            }
+          }
+          onDone();
+        }
+      });
+    } else if (id === 'resistir_elemento') {
+      const resList = (ch.paranormalPowers || []).filter((x) => x.id === 'resistir_elemento');
+      const targetEntry = isAppend ? resList[resList.length - 1] : resList[0];
+      openChoiceModal({
+        title: 'Resistir a Elemento — Escolher Elemento',
+        subtitle: 'Escolha o elemento contra o qual você recebe RD 10 (15 com afinidade):',
+        options: ['conhecimento', 'energia', 'morte', 'sangue'].map((el) => ({ value: el, label: D.ELEMENTS[el].name, desc: D.ELEMENTS[el].motto })),
+        maxSelect: 1,
+        initial: targetEntry?.choice ? [targetEntry.choice] : [],
+        onConfirm: async (val) => {
+          if (targetEntry) targetEntry.choice = val;
+          ch.customChoices.resistir_elemento = (ch.paranormalPowers || [])
+            .filter((x) => x.id === 'resistir_elemento' && x.choice)
+            .map((x) => D.ELEMENTS[x.choice]?.name || x.choice);
+          await saveActiveChar(true);
+          toast(`Resistência elemental definida: ${D.ELEMENTS[val]?.name || val}!`);
+          onDone();
+        }
+      });
+    } else if (id === 'especialista_elemento') {
+      openChoiceModal({
+        title: 'Especialista em Elemento',
+        subtitle: 'Escolha o elemento (+2 na DT dos rituais desse elemento):',
+        options: ['conhecimento', 'energia', 'morte', 'sangue'].map((el) => ({ value: D.ELEMENTS[el].name, label: D.ELEMENTS[el].name, desc: D.ELEMENTS[el].motto })),
+        maxSelect: 1,
+        initial: ch.customChoices.especialista_elemento ? [ch.customChoices.especialista_elemento] : [],
+        onConfirm: async (val) => { ch.customChoices.especialista_elemento = val; await saveActiveChar(true); onDone(); }
+      });
+    } else if (id === 'ritual_predileto') {
+      const knownRits = (ch.rituals || []).map((rid) => D.RITUAIS.find((r) => r.id === rid)).filter(Boolean);
+      if (knownRits.length === 0) {
+        toast('Aprenda ao menos 1 ritual primeiro para escolher o Ritual Predileto.');
+        return;
+      }
+      openChoiceModal({
+        title: 'Ritual Predileto (-1 PE)',
+        subtitle: 'Escolha um ritual conhecido para reduzir o custo em -1 PE:',
+        options: knownRits.map((r) => ({ value: r.name, label: r.name, tag: `${r.circle}º · ${r.element}`, desc: r.desc })),
+        maxSelect: 1,
+        initial: ch.customChoices.ritual_predileto ? [ch.customChoices.ritual_predileto] : [],
+        onConfirm: async (val) => { ch.customChoices.ritual_predileto = val; await saveActiveChar(true); onDone(); }
+      });
+    } else if (id === 'habilidade_aprimorada') {
+      const dNow = computeDerived(ch);
+      const abOpts = [];
+      if (dNow.origem) abOpts.push({ value: dNow.origem.power, label: dNow.origem.power, tag: 'Origem', desc: dNow.origem.desc });
+      if (dNow.cls?.baseAbility) abOpts.push({ value: dNow.cls.baseAbility.name, label: dNow.cls.baseAbility.name, tag: 'Classe', desc: dNow.cls.baseAbility.desc });
+      for (const pid of ch.classPowers || []) {
+        const pw = (dNow.cls?.powers || []).find((x) => x.id === pid);
+        if (pw) abOpts.push({ value: pw.name, label: pw.name, tag: 'Poder de Classe', desc: pw.desc });
+      }
+      openChoiceModal({
+        title: 'Habilidade Aprimorada (-1 PE)',
+        subtitle: 'Escolha a habilidade de Origem ou Classe cujo custo em PE é reduzido em -1 (mín. 1):',
+        options: abOpts,
+        maxSelect: 1,
+        initial: ch.customChoices.habilidade_aprimorada ? [ch.customChoices.habilidade_aprimorada] : [],
+        onConfirm: async (val) => { ch.customChoices.habilidade_aprimorada = val; await saveActiveChar(true); onDone(); }
+      });
     }
   }
 
@@ -4187,7 +4292,7 @@
                   const rep = isRepeatablePower(pw);
                   const cVal = ch.customChoices?.[pw.id];
                   const cLabel = Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal;
-                  const hasChoice = ['treinamento_pericia', 'acostumado_maldicao', 'flashback'].includes(pw.id);
+                  const hasChoice = ['treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(pw.id);
                   return `
                     <div class="ability-card" style="opacity:${owned ? 1 : 0.78};">
                       <div class="ability-card-head">
@@ -4333,6 +4438,7 @@
                         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                           <span class="tag" style="color:${elObj.color}">${esc(elObj.name)}</span>
                           ${formatPowerReq(pp.req) ? `<span class="tag">${esc(formatPowerReq(pp.req))}</span>` : ''}
+                          ${ownedObj && ['expansao_conhecimento', 'resistir_elemento'].includes(pp.id) ? `<button class="btn btn-xs" data-choice-pp="${pp.id}" title="Escolher opção do poder">⚙</button>` : ''}
                           ${
                             ownedObj && ch.nex >= 50 && ch.affinity !== 'none' && (pp.element === ch.affinity || pp.element === 'variavel')
                               ? `<button class="btn btn-xs ${ownedObj.affinity ? 'btn-primary' : 'btn-accent-outline'}" data-toggle-pp-aff="${pp.id}">
@@ -4352,6 +4458,18 @@
                       </div>
                       <p>${esc(pp.desc)}</p>
                       ${pp.affinity ? `<p style="margin-top:5px;color:${elObj.color};font-size:11.5px;"><strong>Afinidade:</strong> ${esc(pp.affinity)}</p>` : ''}
+                      ${ownedObj && pp.id === 'expansao_conhecimento' && ch.customChoices?.expansao_conhecimento ? (() => {
+                        const ex = ch.customChoices.expansao_conhecimento;
+                        const c = extractPeCost(ex.desc || '');
+                        return `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:5px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span>Poder Escolhido: <strong>${esc(ex.name)}</strong> (${esc(ex.className)}) — ${esc(ex.desc)}</span>
+                          ${c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(ex.name)}">⚡ -${c} ${d.usePD ? 'PD' : 'PE'}</button>` : ''}
+                        </div>`;
+                      })() : ''}
+                      ${ownedObj && pp.id === 'resistir_elemento' ? (() => {
+                        const els = (ch.paranormalPowers || []).filter((x) => x.id === 'resistir_elemento' && x.choice).map((x) => D.ELEMENTS[x.choice]?.name || x.choice);
+                        return els.length ? `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:4px;">Elementos: ${esc(els.join(', '))}</div>` : '';
+                      })() : ''}
                     </div>
                   `;
                 })
@@ -4431,7 +4549,7 @@
         const cLabel = gp.id === 'foco_em_pericia'
           ? (Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal ? skillName(cVal) : '')
           : cVal;
-        const hasChoice = ['flashback', 'foco_em_pericia', 'parceiro'].includes(gp.id);
+        const hasChoice = ['flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(gp.id);
         return `
           <div class="ability-card" style="opacity:${owned ? 1 : 0.82};">
             <div class="ability-card-head">
@@ -4460,7 +4578,7 @@
           ch.generalPowers.push(id);
           await saveActiveChar(true);
           renderSheet();
-          if (['flashback', 'foco_em_pericia', 'parceiro'].includes(id)) {
+          if (['flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
             promptPowerChoice(ch, id, () => renderSheet(), true);
           }
         };
@@ -4481,7 +4599,7 @@
           }
           await saveActiveChar(true);
           renderSheet();
-          if (adding && ['flashback', 'foco_em_pericia', 'parceiro'].includes(id)) {
+          if (adding && ['flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
             promptPowerChoice(ch, id, () => renderSheet(), true);
           }
         };
@@ -4580,7 +4698,7 @@
         ch.classPowers.push(id);
         await saveActiveChar(true);
         renderSheet();
-        if (['treinamento_pericia', 'acostumado_maldicao', 'flashback'].includes(id)) {
+        if (['treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
           promptPowerChoice(ch, id, () => renderSheet(), true);
         }
       };
@@ -4596,7 +4714,7 @@
         else ch.classPowers.splice(idx, 1);
         await saveActiveChar(true);
         renderSheet();
-        if (adding && ['treinamento_pericia', 'acostumado_maldicao', 'flashback'].includes(id)) {
+        if (adding && ['treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
           promptPowerChoice(ch, id, () => renderSheet(), true);
         }
       };
@@ -4638,7 +4756,12 @@
         } else if (pp) {
           if (!ch.paranormalPowers) ch.paranormalPowers = [];
           ch.paranormalPowers.push({ id, element: pp.element, affinity: false });
-          saveActiveChar(true).then(() => renderSheet());
+          saveActiveChar(true).then(() => {
+            renderSheet();
+            if (['expansao_conhecimento', 'resistir_elemento'].includes(id)) {
+              promptPowerChoice(ch, id, () => renderSheet(), true);
+            }
+          });
         }
       };
     });
@@ -4649,11 +4772,19 @@
         const pp = D.PARANORMAL_POWERS.find((x) => x.id === id);
         if (!ch.paranormalPowers) ch.paranormalPowers = [];
         const idx = ch.paranormalPowers.findIndex((x) => x.id === id);
+        const adding = idx < 0;
         if (idx >= 0) ch.paranormalPowers.splice(idx, 1);
         else ch.paranormalPowers.push({ id, element: pp.element, affinity: false });
         await saveActiveChar(true);
         renderSheet();
+        if (adding && ['expansao_conhecimento', 'resistir_elemento'].includes(id)) {
+          promptPowerChoice(ch, id, () => renderSheet(), true);
+        }
       };
+    });
+
+    root.querySelectorAll('[data-choice-pp]').forEach((btn) => {
+      btn.onclick = () => promptPowerChoice(ch, btn.dataset.choicePp, () => renderSheet(), false);
     });
 
     root.querySelectorAll('[data-toggle-pp-aff]').forEach((btn) => {
