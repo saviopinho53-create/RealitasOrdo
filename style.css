@@ -103,6 +103,32 @@ body[data-affinity="sangue"] {
   --accent-glow: rgba(239, 68, 68, 0.44);
 }
 
+body[data-affinity="esmeralda"] {
+  --bg-void: #030e09;
+  --bg-panel: #071811;
+  --bg-card: #0b2218;
+  --bg-card-hover: #102e21;
+  --bg-input: #05120c;
+  --border-subtle: rgba(16, 185, 129, 0.24);
+  --border-strong: rgba(52, 211, 153, 0.48);
+  --accent: #34d399;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-glow: rgba(16, 185, 129, 0.40);
+}
+
+body[data-affinity="ciano"] {
+  --bg-void: #030b10;
+  --bg-panel: #07141d;
+  --bg-card: #0b1d2a;
+  --bg-card-hover: #102839;
+  --bg-input: #050f16;
+  --border-subtle: rgba(34, 211, 238, 0.22);
+  --border-strong: rgba(103, 232, 249, 0.46);
+  --accent: #22d3ee;
+  --accent-soft: rgba(34, 211, 238, 0.16);
+  --accent-glow: rgba(34, 211, 238, 0.40);
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
