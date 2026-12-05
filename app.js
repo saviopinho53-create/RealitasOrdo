@@ -42,7 +42,9 @@
       ritualQuery: '',
       ppElement: 'all',
       gpQuery: '',
-      powersOwnedOnly: false,
+      powersOwnedOnly: true,
+      showCatalog: false,
+      powersView: 'all',
       crQuery: '',
       crSource: 'all',
       crElement: 'all',
@@ -142,7 +144,7 @@
     const cp = new Set(char.classPowers || []);
     const gp = new Set(char.generalPowers || []);
     if (char.customChoices?.expansao_conhecimento?.id) cp.add(char.customChoices.expansao_conhecimento.id);
-    if (cp.has('armamento_pesado') || gp.has('treinamento_militarizado')) profs.add('Armas pesadas');
+    if (cp.has('armamento_pesado') || ((cp.has('treinamento_militarizado') || gp.has('treinamento_militarizado')) && char.customChoices?.treinamento_militarizado === 'armas_pesadas')) profs.add('Armas pesadas');
     if (cp.has('protecao_pesada')) profs.add('Proteções pesadas');
     if (cp.has('balistica_avancada')) profs.add('Armas táticas de fogo');
     if (cp.has('ninja_urbano')) profs.add('Armas táticas CaC/disparo');
@@ -239,12 +241,15 @@
     const hasGeneralPower = (id) => (char.generalPowers || []).includes(id);
     const getParanormalEntry = (id) => (char.paranormalPowers || []).find((p) => p.id === id);
     const hasParanormal = (id) => Boolean(getParanormalEntry(id));
-    const isMonstruoso = ['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(char.trackId);
+    const monIds = ['monstruoso', 'monstruoso_es', 'monstruoso_oc'];
+    const monViaVersatility = char.versatility?.type === 'track_power' && monIds.includes(char.versatility.trackId);
+    const monTrackId = monIds.includes(char.trackId) ? char.trackId : (monViaVersatility ? char.versatility.trackId : null);
+    const isMonstruoso = Boolean(monTrackId);
     const monEl = char.customChoices?.monstruosoElement || '';
     const monAttrMap = { sangue: 'for', morte: 'vig', conhecimento: 'int', energia: 'agi' };
     const monAttrKey = monEl && monAttrMap[monEl] ? monAttrMap[monEl] : null;
     const monSwapAttr = Boolean(char.customChoices?.monstruosoSwapAttr);
-    const effectiveAffinity = isMonstruoso && monEl && nex >= 50 ? monEl : char.affinity;
+    const effectiveAffinity = isMonstruoso && monEl && nex >= 50 && (!char.affinity || char.affinity === 'none') ? monEl : char.affinity;
     const hasAffinity = (el) => effectiveAffinity === el;
 
     const validTranscended = (char.transcendedNex || []).filter((n) => n <= nex);
@@ -253,8 +258,8 @@
     // Racionalidade Inflexível / Monstruoso: troca opcional do atributo base de PE/PD
     let peAttrKey = hasGeneralPower('racionalidade_inflexivel') ? 'int' : 'pre';
     if (monAttrKey && monSwapAttr) {
-      if (char.trackId === 'monstruoso' && effNex >= 40) peAttrKey = monAttrKey;
-      else if ((char.trackId === 'monstruoso_es' || char.trackId === 'monstruoso_oc') && effNex >= 10) peAttrKey = monAttrKey;
+      if (monTrackId === 'monstruoso' && effNex >= 40) peAttrKey = monAttrKey;
+      else if ((monTrackId === 'monstruoso_es' || monTrackId === 'monstruoso_oc') && effNex >= 10) peAttrKey = monAttrKey;
     }
     const peAttr = attrs[peAttrKey] ?? attrs.pre;
 
@@ -353,7 +358,7 @@
     peLimit = Math.max(1, peLimit + Number(char.bonusPeLimit || 0));
 
     // DT de Rituais
-    const dtAttrKey = char.trackId === 'monstruoso_oc' && effNex >= 10 && monAttrKey && monSwapAttr ? monAttrKey : 'pre';
+    const dtAttrKey = monTrackId === 'monstruoso_oc' && effNex >= 10 && monAttrKey && monSwapAttr ? monAttrKey : 'pre';
     let ritualDT = 10 + basePeLimit + (attrs[dtAttrKey] ?? attrs.pre);
     if (char.classId === 'ocultista' && char.trackId === 'graduado' && effNex >= 65) ritualDT += 5;
     if (char.trackId === 'monstruoso_oc' && effNex >= 65) ritualDT += 2;
@@ -403,7 +408,7 @@
     let move = 9;
     if (hasGeneralPower('atletico')) move += 3;
     if (hasClassPower('correria_desesperada')) move += 3;
-    if (char.trackId === 'monstruoso_es' && monEl === 'energia' && effNex >= 10) move += 6;
+    if (monTrackId === 'monstruoso_es' && monEl === 'energia' && effNex >= 10) move += 6;
     if ((char.inventory || []).some((i) => i.equipped && i.catalogId === 'tenis_lepidos')) move += 3;
     if (overburdened || overMaxCarry) move -= 3;
     if (condSet.has('imovel') || condSet.has('agarrado') || condSet.has('paralisado') || condSet.has('petrificado') || condSet.has('inconsciente')) {
@@ -576,6 +581,7 @@
       resistances,
       proficiencies: getCharacterProficiencies(char),
       isMonstruoso,
+      monTrackId,
       monEl,
       monAttrKey,
       monSwapAttr,
@@ -3238,6 +3244,7 @@
     const d = computeDerived(ch);
     const modal = document.getElementById('modal-nex-upgrade');
     const body = document.getElementById('modal-nex-upgrade-body');
+    if (modal.querySelector('.modal-dialog')) modal.querySelector('.modal-dialog').style.maxWidth = '880px';
 
     const tracks = D.CLASSES.sobrevivente.tracks;
 
@@ -3353,6 +3360,7 @@
     if (!ch) return;
     const modal = document.getElementById('modal-nex-upgrade');
     const body = document.getElementById('modal-nex-upgrade-body');
+    if (modal.querySelector('.modal-dialog')) modal.querySelector('.modal-dialog').style.maxWidth = '880px';
 
     body.innerHTML = `
       <div class="modal-header">
@@ -4058,6 +4066,31 @@
     return Boolean(pw && (pw.repeatable || (pw.desc || '').toLowerCase().includes('repetível')));
   }
 
+  function openMonstruosoElementModal(ch, onDone) {
+    if (!ch) return;
+    openChoiceModal({
+      title: 'Trilha Monstruoso — Elemento do Outro Lado',
+      subtitle: 'Define seu elemento de Monstruoso (e afinidade automática ao atingir NEX 50%) e libera a troca opcional do atributo usado para PE/PD (e DT em Ocultista).',
+      options: [
+        { value: 'sangue', label: 'Sangue', tag: 'Força (FOR)', desc: 'Usa FOR para PE/PD (e DT se Ocultista).' },
+        { value: 'morte', label: 'Morte', tag: 'Vigor (VIG)', desc: 'Usa VIG para PE/PD (e DT se Ocultista).' },
+        { value: 'conhecimento', label: 'Conhecimento', tag: 'Intelecto (INT)', desc: 'Usa INT para PE/PD (e DT se Ocultista).' },
+        { value: 'energia', label: 'Energia', tag: 'Agilidade (AGI)', desc: 'Usa AGI para PE/PD (e DT se Ocultista); +6m desl. no Especialista.' }
+      ],
+      maxSelect: 1,
+      initial: ch.customChoices?.monstruosoElement ? [ch.customChoices.monstruosoElement] : [],
+      onConfirm: async (val) => {
+        if (!ch.customChoices) ch.customChoices = {};
+        ch.customChoices.monstruosoElement = val;
+        syncMonstruosoAffinity(ch);
+        await saveActiveChar(true);
+        updateThemeForActive();
+        renderSheet();
+        if (typeof onDone === 'function') onDone();
+      }
+    });
+  }
+
   function promptPowerChoice(ch, id, onDone, isAppend = false) {
     if (!ch.customChoices) ch.customChoices = {};
     if (id === 'flashback') {
@@ -4175,7 +4208,7 @@
             };
             await saveActiveChar(true);
             toast(`Expansão de Conhecimento: "${pwObj.name}" (${cObj.name})!`);
-            if (['treinamento_pericia', 'acostumado_maldicao', 'especialista_elemento', 'ritual_predileto'].includes(pwObj.id)) {
+            if (['flashback', 'treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'especialista_elemento', 'ritual_predileto', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(pwObj.id)) {
               promptPowerChoice(ch, pwObj.id, onDone, true);
               return;
             }
@@ -4242,6 +4275,60 @@
         initial: ch.customChoices.habilidade_aprimorada ? [ch.customChoices.habilidade_aprimorada] : [],
         onConfirm: async (val) => { ch.customChoices.habilidade_aprimorada = val; await saveActiveChar(true); onDone(); }
       });
+    } else if (id === 'treinamento_militarizado') {
+      openChoiceModal({
+        title: 'Treinamento Militarizado — Escolher Benefício',
+        subtitle: 'Escolha qual benefício do Treinamento Militarizado você deseja receber:',
+        options: [
+          { value: 'armas_pesadas', label: 'Proficiência com Armas Pesadas', tag: 'Proficiência', desc: 'Usa armas pesadas sem sofrer penalidade de -2d20 nos ataques.' },
+          { value: 'tatica_iniciativa', label: '+2 em Tática e Iniciativa', tag: 'Perícias (+2)', desc: 'Recebe +2 automático nos testes de Tática e Iniciativa.' }
+        ],
+        maxSelect: 1,
+        initial: ch.customChoices.treinamento_militarizado ? [ch.customChoices.treinamento_militarizado] : [],
+        onConfirm: async (val) => { ch.customChoices.treinamento_militarizado = val; await saveActiveChar(true); toast('Treinamento Militarizado configurado!'); onDone(); }
+      });
+    } else if (id === 'mochila_utilidades') {
+      const nonWeapons = D.ITEMS_CATALOG.filter((it) => it.type !== 'arma');
+      openChoiceModal({
+        title: 'Mochila de Utilidades — Item Favorito',
+        subtitle: 'Escolha 1 item (exceto armas) para contar como 1 categoria abaixo e ocupar 1 espaço a menos:',
+        options: nonWeapons.map((it) => ({ value: it.name, label: it.name, tag: `Cat ${getCatRoman(it.cat)} · ${it.weight} esp.` })),
+        maxSelect: 1,
+        initial: ch.customChoices.mochila_utilidades ? [ch.customChoices.mochila_utilidades] : [],
+        onConfirm: async (val) => { ch.customChoices.mochila_utilidades = val; await saveActiveChar(true); onDone(); }
+      });
+    } else if (id === 'a_favorita') {
+      const wpns = D.ITEMS_CATALOG.filter((it) => it.type === 'arma');
+      openChoiceModal({
+        title: 'A Favorita (Aniquilador) — Arma Favorita',
+        subtitle: 'Escolha sua arma favorita (categoria reduzida em I):',
+        options: wpns.map((it) => ({ value: it.name, label: it.name, tag: `Cat ${getCatRoman(it.cat)} · ${it.dmg || '—'}` })),
+        maxSelect: 1,
+        initial: ch.customChoices.a_favorita ? [ch.customChoices.a_favorita] : [],
+        onConfirm: async (val) => { ch.customChoices.a_favorita = val; await saveActiveChar(true); onDone(); }
+      });
+    } else if (id === 'operario') {
+      const wpns = D.ITEMS_CATALOG.filter((it) => it.type === 'arma' && it.prof !== 'pesada');
+      openChoiceModal({
+        title: 'Operário — Ferramenta de Trabalho',
+        subtitle: 'Escolha 1 arma simples ou tática (+1 ataque, dano e margem de ameaça):',
+        options: wpns.map((it) => ({ value: it.name, label: it.name, tag: it.dmg || '—' })),
+        maxSelect: 1,
+        initial: ch.customChoices.operario ? [ch.customChoices.operario] : [],
+        onConfirm: async (val) => { ch.customChoices.operario = val; await saveActiveChar(true); onDone(); }
+      });
+    } else if (id === 'monstruoso_el') {
+      openMonstruosoElementModal(ch, () => onDone());
+    } else if (id === 'engenheiro') {
+      const nonWeapons = D.ITEMS_CATALOG.filter((it) => it.type !== 'arma');
+      openChoiceModal({
+        title: 'Engenheiro — Ferramenta Favorita',
+        subtitle: 'Escolha 1 item (exceto armas) para contar como 1 categoria abaixo:',
+        options: nonWeapons.map((it) => ({ value: it.name, label: it.name, tag: `Cat ${getCatRoman(it.cat)}` })),
+        maxSelect: 1,
+        initial: ch.customChoices.engenheiro ? [ch.customChoices.engenheiro] : [],
+        onConfirm: async (val) => { ch.customChoices.engenheiro = val; await saveActiveChar(true); onDone(); }
+      });
     }
   }
 
@@ -4257,11 +4344,146 @@
     const filteredPP = sortedPP;
     const learnableMaxCircle = d.effNex >= 75 ? 3 : d.effNex >= 45 ? 2 : 1;
 
+    const pView = state.filters.powersView || 'all';
+    const ownedSummaryTags = [
+      ...(d.track ? [`<span class="tag tag-accent">${esc(d.track.name)}</span>`] : []),
+      ...(ch.versatility ? [`<span class="tag tag-accent">✦ ${esc(ch.versatility.abilityName)}</span>`] : []),
+      ...(ch.classPowers || []).map((pid) => {
+        const pw = (cls.powers || []).find((x) => x.id === pid);
+        return pw ? `<span class="tag">${esc(pw.name)}</span>` : '';
+      }),
+      ...(ch.generalPowers || []).map((pid) => {
+        const gp = (D.GENERAL_POWERS || []).find((x) => x.id === pid);
+        return gp ? `<span class="tag">⭐ ${esc(gp.name)}</span>` : '';
+      }),
+      ...(ch.paranormalPowers || []).map((po) => {
+        const pp = D.PARANORMAL_POWERS.find((x) => x.id === po.id);
+        return pp ? `<span class="tag" style="border-color:${D.ELEMENTS[pp.element]?.color || '#a855f7'};color:${D.ELEMENTS[pp.element]?.color || '#c084fc'};">✦ ${esc(pp.name)}</span>` : '';
+      })
+    ].filter(Boolean);
+
     root.innerHTML = `
-      <div class="powers-layout">
+      <div class="powers-toolbar">
+        <div class="powers-subnav">
+          <button class="filter-pill ${pView === 'all' ? 'active' : ''}" data-pview="all">Visão Geral</button>
+          <button class="filter-pill ${pView === 'class' ? 'active' : ''}" data-pview="class">Classe & Trilha (${(ch.classPowers || []).length})</button>
+          <button class="filter-pill ${pView === 'general' ? 'active' : ''}" data-pview="general">Poderes Gerais (${(ch.generalPowers || []).length})</button>
+          <button class="filter-pill ${pView === 'paranormal' ? 'active' : ''}" data-pview="paranormal">Paranormais & Transcender (${(ch.paranormalPowers || []).length})</button>
+        </div>
+        <button class="btn btn-xs btn-primary" id="pw-open-picker">+ Adicionar Poder</button>
+      </div>
+
+      ${ownedSummaryTags.length > 0 ? `
+        <div class="powers-summary-strip">
+          <span class="muted" style="font-size:11.5px;font-weight:600;">Ativos na Ficha:</span>
+          ${ownedSummaryTags.join('')}
+        </div>
+      ` : ''}
+
+      ${(() => {
+        const choiceItems = [];
+        const cc = ch.customChoices || {};
+        const cpSet = new Set(ch.classPowers || []);
+        if (cc.expansao_conhecimento?.id) cpSet.add(cc.expansao_conhecimento.id);
+        const gpSet = new Set(ch.generalPowers || []);
+        const ppList = ch.paranormalPowers || [];
+
+        if (ch.classId === 'especialista') {
+          choiceItems.push({ id: 'perito_base', name: 'Perito', source: 'Classe', value: (cc.perito || []).map(skillName).join(', ') });
+        }
+        if (ch.origemId === 'operario') {
+          choiceItems.push({ id: 'operario', name: 'Ferramenta de Trabalho', source: 'Origem', value: cc.operario || '' });
+        }
+        if (ch.origemId === 'engenheiro') {
+          choiceItems.push({ id: 'engenheiro', name: 'Ferramenta Favorita', source: 'Origem', value: cc.engenheiro || '' });
+        }
+        if (ch.trackId === 'aniquilador' && d.effNex >= 10) {
+          choiceItems.push({ id: 'a_favorita', name: 'A Favorita', source: 'Trilha', value: cc.a_favorita || '' });
+        }
+        if (cpSet.has('treinamento_militarizado') || gpSet.has('treinamento_militarizado')) {
+          const tmVal = cc.treinamento_militarizado === 'armas_pesadas' ? 'Proficiência: Armas Pesadas' : cc.treinamento_militarizado === 'tatica_iniciativa' ? '+2 em Tática e Iniciativa' : '';
+          choiceItems.push({ id: 'treinamento_militarizado', name: 'Treinamento Militarizado', source: cpSet.has('treinamento_militarizado') ? 'Poder de Classe' : 'Poder Geral', value: tmVal });
+        }
+        if (gpSet.has('foco_em_pericia')) {
+          const fVal = Array.isArray(cc.foco_em_pericia) ? cc.foco_em_pericia.map(skillName).join(', ') : cc.foco_em_pericia ? skillName(cc.foco_em_pericia) : '';
+          choiceItems.push({ id: 'foco_em_pericia', name: 'Foco em Perícia', source: 'Poder Geral', value: fVal });
+        }
+        if (gpSet.has('flashback') || cpSet.has('flashback')) {
+          choiceItems.push({ id: 'flashback', name: 'Flashback', source: 'Poder Geral', value: cc.flashback || '' });
+        }
+        if (gpSet.has('parceiro')) {
+          choiceItems.push({ id: 'parceiro', name: 'Parceiro', source: 'Poder Geral', value: cc.parceiro || '' });
+        }
+        if (gpSet.has('habilidade_aprimorada')) {
+          choiceItems.push({ id: 'habilidade_aprimorada', name: 'Habilidade Aprimorada', source: 'Poder Geral', value: cc.habilidade_aprimorada || '' });
+        }
+        if (cpSet.has('treinamento_pericia')) {
+          choiceItems.push({ id: 'treinamento_pericia', name: 'Treinamento em Perícia', source: 'Classe', value: (cc.treinamento_pericia || []).map(skillName).join(', ') });
+        }
+        if (cpSet.has('mochila_utilidades')) {
+          choiceItems.push({ id: 'mochila_utilidades', name: 'Mochila de Utilidades', source: 'Classe', value: cc.mochila_utilidades || '' });
+        }
+        if (cpSet.has('especialista_elemento')) {
+          choiceItems.push({ id: 'especialista_elemento', name: 'Especialista em Elemento', source: 'Classe', value: cc.especialista_elemento || '' });
+        }
+        if (cpSet.has('ritual_predileto')) {
+          choiceItems.push({ id: 'ritual_predileto', name: 'Ritual Predileto', source: 'Classe', value: cc.ritual_predileto || '' });
+        }
+        if (cpSet.has('acostumado_maldicao') || gpSet.has('acostumado_maldicao')) {
+          choiceItems.push({ id: 'acostumado_maldicao', name: 'Acostumado a Maldição', source: 'Poder', value: cc.acostumado_maldicao || '' });
+        }
+        if (ppList.some((x) => x.id === 'expansao_conhecimento')) {
+          choiceItems.push({ id: 'expansao_conhecimento', name: 'Expansão de Conhecimento', source: 'Paranormal', value: cc.expansao_conhecimento?.name ? `${cc.expansao_conhecimento.name} (${cc.expansao_conhecimento.className})` : '' });
+        }
+        if (ppList.some((x) => x.id === 'resistir_elemento')) {
+          const rVal = (cc.resistir_elemento || []).join(', ');
+          choiceItems.push({ id: 'resistir_elemento', name: 'Resistir a Elemento', source: 'Paranormal', value: rVal });
+        }
+        if (d.isMonstruoso) {
+          choiceItems.push({
+            id: 'monstruoso_el',
+            name: 'Monstruoso (Elemento)',
+            source: ch.versatility?.trackId === d.monTrackId ? 'Versatilidade' : 'Trilha',
+            value: d.monEl ? (D.ELEMENTS[d.monEl]?.name || d.monEl) : ''
+          });
+        }
+
+        const pendingCnt = choiceItems.filter((ci) => !ci.value).length;
+        return `
+          <div class="panel ability-choices-panel" style="margin-bottom:16px;">
+            <div class="panel-header" style="margin-bottom:10px;">
+              <h3 class="panel-title">⚙ Escolhas de Habilidades (${choiceItems.length})</h3>
+              ${choiceItems.length > 0 ? `<span class="tag ${pendingCnt > 0 ? 'tag-warn' : 'tag-accent'}">${pendingCnt > 0 ? `${pendingCnt} pendente(s)` : 'Tudo definido'}</span>` : `<span class="tag">Automático</span>`}
+            </div>
+            ${choiceItems.length === 0
+              ? `<p class="muted" style="font-size:12.5px;margin:0;">Nenhuma habilidade com escolha ativa nesta ficha ainda (ex.: <em>Treinamento Militarizado</em>, <em>Foco em Perícia</em>, <em>Mochila de Utilidades</em>, <em>A Favorita</em>, <em>Perito</em>).</p>`
+              : `<div class="ability-choices-grid">
+                   ${choiceItems.map((ci) => `
+                     <div class="ability-choice-row">
+                       <div style="min-width:0;">
+                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                           <strong style="font-size:13px;">${esc(ci.name)}</strong>
+                           <span class="tag" style="font-size:10px;">${esc(ci.source)}</span>
+                         </div>
+                         <div class="mono" style="font-size:11.5px;margin-top:3px;color:${ci.value ? 'var(--accent)' : 'var(--warning)'};">
+                           ${ci.value ? `✓ ${esc(ci.value)}` : '⚠ Escolha pendente'}
+                         </div>
+                       </div>
+                       <button class="btn btn-xs ${ci.value ? '' : 'btn-primary'}" data-choice-pw="${ci.id}">
+                         ${ci.value ? '⚙ Alterar' : 'Escolher'}
+                       </button>
+                     </div>
+                   `).join('')}
+                 </div>`
+            }
+          </div>
+        `;
+      })()}
+
+      <div class="powers-layout" style="${pView !== 'all' ? 'grid-template-columns:1fr;' : ''}">
         <!-- Coluna 1: Classe, Trilha, Poderes de Classe & PODERES GERAIS -->
-        <div style="display:flex;flex-direction:column;gap:16px;">
-          <div class="panel">
+        <div style="display:${pView === 'paranormal' ? 'none' : 'flex'};flex-direction:column;gap:16px;">
+          <div class="panel" style="display:${pView === 'general' ? 'none' : 'block'};">
             <div class="panel-header">
               <h3 class="panel-title">Habilidades de Classe & Trilha</h3>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -4335,7 +4557,7 @@
                         energia: 'Escarificação Diária (Energia): cauterizar marcas na pele com faíscas ou metal incandescente; recupera 1d4 PE (10%), 1d6 PE (40%) ou 1d8 PE (65%+) e mantém PE/DT por AGI.'
                       }
                     };
-                    const stepText = (dailySteps[ch.trackId] && dailySteps[ch.trackId][d.monEl]) || '';
+                    const stepText = (dailySteps[d.monTrackId] && dailySteps[d.monTrackId][d.monEl]) || '';
                     const elObj = D.ELEMENTS[d.monEl] || {};
                     return stepText
                       ? `<div class="ability-card" style="border-left:3px solid ${elObj.color || 'var(--accent)'};">
@@ -4395,7 +4617,7 @@
           </div>
 
           <!-- PODERES GERAIS (SOBREVIVENDO AO HORROR) -->
-          <div class="panel">
+          <div class="panel" style="display:${pView === 'class' ? 'none' : 'block'};">
             <div class="panel-header">
               <h3 class="panel-title">⭐ Poderes Gerais (${(ch.generalPowers || []).length})</h3>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -4406,7 +4628,7 @@
             <div id="gp-list-wrap" style="max-height:360px;overflow-y:auto;"></div>
           </div>
 
-          <div class="panel">
+          <div class="panel" style="display:${pView === 'general' ? 'none' : 'block'};">
             <div class="panel-header">
               <h3 class="panel-title">Poderes de ${esc(cls.name)}</h3>
               <span class="tag">${(ch.classPowers || []).length} adquirido(s)</span>
@@ -4421,8 +4643,8 @@
                   const owned = count > 0;
                   const rep = isRepeatablePower(pw);
                   const cVal = ch.customChoices?.[pw.id];
-                  const cLabel = Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal;
-                  const hasChoice = ['treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(pw.id);
+                  const cLabel = pw.id === 'treinamento_militarizado' ? (cVal === 'armas_pesadas' ? 'Proficiência: Armas Pesadas' : cVal === 'tatica_iniciativa' ? '+2 em Tática e Iniciativa' : '') : (Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal);
+                  const hasChoice = ['treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(pw.id);
                   return `
                     <div class="ability-card" style="opacity:${owned ? 1 : 0.78};">
                       <div class="ability-card-head">
@@ -4454,7 +4676,7 @@
         </div>
 
         <!-- Coluna 2: Transcender, Afinidade & Poderes Paranormais -->
-        <div style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:${pView === 'class' || pView === 'general' ? 'none' : 'flex'};flex-direction:column;gap:16px;">
           <div class="panel">
             <div class="panel-header">
               <h3 class="panel-title">✦ Transcender & Afinidade Elemental</h3>
@@ -4616,31 +4838,10 @@
       </div>
     `;
 
-    function openMonstruosoElementModal() {
-      openChoiceModal({
-        title: 'Trilha Monstruoso — Elemento do Outro Lado',
-        subtitle: 'Define seu elemento de Monstruoso (e afinidade automática ao atingir NEX 50%) e libera a troca opcional do atributo usado para PE/PD (e DT em Ocultista).',
-        options: [
-          { value: 'sangue', label: 'Sangue', tag: 'Força (FOR)', desc: 'Usa FOR para PE/PD (e DT se Ocultista).' },
-          { value: 'morte', label: 'Morte', tag: 'Vigor (VIG)', desc: 'Usa VIG para PE/PD (e DT se Ocultista).' },
-          { value: 'conhecimento', label: 'Conhecimento', tag: 'Intelecto (INT)', desc: 'Usa INT para PE/PD (e DT se Ocultista).' },
-          { value: 'energia', label: 'Energia', tag: 'Agilidade (AGI)', desc: 'Usa AGI para PE/PD (e DT se Ocultista); +6m desl. no Especialista.' }
-        ],
-        maxSelect: 1,
-        initial: ch.customChoices?.monstruosoElement ? [ch.customChoices.monstruosoElement] : [],
-        onConfirm: async (val) => {
-          if (!ch.customChoices) ch.customChoices = {};
-          ch.customChoices.monstruosoElement = val;
-          syncMonstruosoAffinity(ch);
-          await saveActiveChar(true);
-          updateThemeForActive();
-          renderSheet();
-        }
-      });
-    }
+
 
     const monElBtn = root.querySelector('#pw-monstruoso-el');
-    if (monElBtn) monElBtn.onclick = () => openMonstruosoElementModal();
+    if (monElBtn) monElBtn.onclick = () => openMonstruosoElementModal(ch);
 
     const monSwapBtn = root.querySelector('#pw-monstruoso-swap');
     if (monSwapBtn) {
@@ -4664,7 +4865,7 @@
         updateThemeForActive();
         renderSheet();
         if (['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(ch.trackId) && !ch.customChoices?.monstruosoElement) {
-          openMonstruosoElementModal();
+          openMonstruosoElementModal(ch);
         }
       };
     }
@@ -4684,8 +4885,10 @@
         const cVal = ch.customChoices?.[gp.id];
         const cLabel = gp.id === 'foco_em_pericia'
           ? (Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal ? skillName(cVal) : '')
-          : cVal;
-        const hasChoice = ['flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(gp.id);
+          : gp.id === 'treinamento_militarizado'
+            ? (cVal === 'armas_pesadas' ? 'Proficiência: Armas Pesadas' : cVal === 'tatica_iniciativa' ? '+2 em Tática e Iniciativa' : '')
+            : cVal;
+        const hasChoice = ['treinamento_militarizado', 'flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(gp.id);
         return `
           <div class="ability-card" style="opacity:${owned ? 1 : 0.82};">
             <div class="ability-card-head">
@@ -4717,7 +4920,7 @@
           ch.generalPowers.push(id);
           await saveActiveChar(true);
           renderSheet();
-          if (['flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
+          if (['treinamento_militarizado', 'flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
             promptPowerChoice(ch, id, () => renderSheet(), true);
           }
         };
@@ -4738,7 +4941,7 @@
           }
           await saveActiveChar(true);
           renderSheet();
-          if (adding && ['flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
+          if (adding && ['treinamento_militarizado', 'flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
             promptPowerChoice(ch, id, () => renderSheet(), true);
           }
         };
@@ -4797,6 +5000,17 @@
       };
     }
 
+    root.querySelectorAll('[data-pview]').forEach((btn) => {
+      btn.onclick = () => {
+        state.filters.powersView = btn.dataset.pview;
+        renderPowersTab(root, ch, d);
+      };
+    });
+    const pwPickerBtn = root.querySelector('#pw-open-picker');
+    if (pwPickerBtn) {
+      pwPickerBtn.onclick = () => openPowerPickerModal();
+    }
+
     const ownFilt = root.querySelector('#pw-owned-filter');
     if (ownFilt) {
       ownFilt.onclick = () => {
@@ -4837,7 +5051,7 @@
         ch.classPowers.push(id);
         await saveActiveChar(true);
         renderSheet();
-        if (['treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
+        if (['treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
           promptPowerChoice(ch, id, () => renderSheet(), true);
         }
       };
@@ -4853,7 +5067,7 @@
         else ch.classPowers.splice(idx, 1);
         await saveActiveChar(true);
         renderSheet();
-        if (adding && ['treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
+        if (adding && ['treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
           promptPowerChoice(ch, id, () => renderSheet(), true);
         }
       };
@@ -4940,6 +5154,287 @@
   // =========================================================================
   // ABA 3: INVENTÁRIO, PATENTE, CATÁLOGO (ARMAS SIMPLES/TÁTICAS/PESADAS) & OFICINA
   // =========================================================================
+  function openPowerPickerModal() {
+    const ch = getActiveChar();
+    if (!ch) return;
+    const d = computeDerived(ch);
+    const cls = d.cls;
+    const modal = document.getElementById('modal-picker');
+    const body = document.getElementById('modal-picker-body');
+    let tab = 'class';
+    let query = '';
+
+    function draw() {
+      const q = query.trim().toLowerCase();
+      let itemsHtml = '';
+
+      if (tab === 'class') {
+        const list = (cls.powers || []).filter((pw) => !q || pw.name.toLowerCase().includes(q) || (pw.desc || '').toLowerCase().includes(q));
+        itemsHtml = list.length === 0 ? '<p class="muted">Nenhum poder encontrado.</p>' : list.map((pw) => {
+          const owned = (ch.classPowers || []).includes(pw.id);
+          const met = checkPowerRequirement(ch, pw.req);
+          return `
+            <div class="ability-card">
+              <div class="ability-card-head">
+                <h4>${esc(pw.name)}</h4>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${formatPowerReq(pw.req) ? `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(pw.req))}</span>` : ''}
+                  <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-primary'}" data-pk-cp="${pw.id}">${owned ? 'Remover' : '+ Adicionar'}</button>
+                </div>
+              </div>
+              <p>${esc(pw.desc)}</p>
+            </div>
+          `;
+        }).join('');
+      } else if (tab === 'general') {
+        const list = (D.GENERAL_POWERS || []).filter((gp) => !q || gp.name.toLowerCase().includes(q) || (gp.desc || '').toLowerCase().includes(q));
+        itemsHtml = list.length === 0 ? '<p class="muted">Nenhum poder geral encontrado.</p>' : list.map((gp) => {
+          const owned = (ch.generalPowers || []).includes(gp.id);
+          const met = checkPowerRequirement(ch, gp.req);
+          return `
+            <div class="ability-card">
+              <div class="ability-card-head">
+                <h4>${esc(gp.name)}</h4>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${formatPowerReq(gp.req) ? `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(gp.req))}</span>` : ''}
+                  <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-primary'}" data-pk-gp="${gp.id}">${owned ? 'Remover' : '+ Adicionar'}</button>
+                </div>
+              </div>
+              <p>${esc(gp.desc)}</p>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const list = (D.PARANORMAL_POWERS || []).filter((pp) => !q || pp.name.toLowerCase().includes(q) || (pp.desc || '').toLowerCase().includes(q) || (pp.element || '').toLowerCase().includes(q));
+        itemsHtml = list.length === 0 ? '<p class="muted">Nenhum poder paranormal encontrado.</p>' : list.map((pp) => {
+          const owned = (ch.paranormalPowers || []).some((x) => x.id === pp.id);
+          const met = checkPowerRequirement(ch, pp.req);
+          const elObj = D.ELEMENTS[pp.element] || {};
+          return `
+            <div class="ability-card" style="--el-color:${elObj.color || 'var(--accent)'};">
+              <div class="ability-card-head">
+                <h4>${esc(pp.name)}</h4>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="tag" style="color:${elObj.color || 'var(--accent)'};">${esc(elObj.name || pp.element)}</span>
+                  ${formatPowerReq(pp.req) ? `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(pp.req))}</span>` : ''}
+                  <button class="btn btn-xs ${owned && !pp.repeatable ? 'btn-danger' : 'btn-primary'}" data-pk-pp="${pp.id}">${owned && !pp.repeatable ? 'Remover' : '+ Aprender'}</button>
+                </div>
+              </div>
+              <p>${esc(pp.desc)}</p>
+            </div>
+          `;
+        }).join('');
+      }
+
+      body.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <h2>+ Adicionar Poderes (${esc(cls.name)})</h2>
+            <p class="muted" style="font-size:12px;margin:2px 0 0;">Escolha uma categoria abaixo para adicionar habilidades à ficha.</p>
+          </div>
+          <button class="btn btn-sm" id="pk-pw-close">✕</button>
+        </div>
+        <div class="picker-tabs">
+          <button class="filter-pill ${tab === 'class' ? 'active' : ''}" data-pk-tab="class">Poderes de ${esc(cls.name)}</button>
+          <button class="filter-pill ${tab === 'general' ? 'active' : ''}" data-pk-tab="general">Poderes Gerais</button>
+          <button class="filter-pill ${tab === 'paranormal' ? 'active' : ''}" data-pk-tab="paranormal">Poderes Paranormais</button>
+          <input type="text" id="pk-pw-search" placeholder="Buscar poder..." value="${esc(query)}" style="flex:1;min-width:160px;" />
+        </div>
+        <div style="max-height:58vh;overflow-y:auto;">${itemsHtml}</div>
+      `;
+
+      body.querySelector('#pk-pw-close').onclick = () => { modal.classList.remove('open'); renderSheet(); };
+      body.querySelectorAll('[data-pk-tab]').forEach((b) => {
+        b.onclick = () => { tab = b.dataset.pkTab; draw(); };
+      });
+      const sInp = body.querySelector('#pk-pw-search');
+      if (sInp) {
+        sInp.focus();
+        sInp.setSelectionRange(sInp.value.length, sInp.value.length);
+        sInp.oninput = (e) => { query = e.target.value; draw(); };
+      }
+
+      body.querySelectorAll('[data-pk-cp]').forEach((b) => {
+        b.onclick = async () => {
+          const id = b.dataset.pkCp;
+          if (!ch.classPowers) ch.classPowers = [];
+          const adding = !ch.classPowers.includes(id);
+          if (adding) ch.classPowers.push(id);
+          else ch.classPowers = ch.classPowers.filter((x) => x !== id);
+          await saveActiveChar(true);
+          if (adding && ['treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(id)) {
+            modal.classList.remove('open');
+            promptPowerChoice(ch, id, () => renderSheet(), true);
+            return;
+          }
+          draw();
+        };
+      });
+
+      body.querySelectorAll('[data-pk-gp]').forEach((b) => {
+        b.onclick = async () => {
+          const id = b.dataset.pkGp;
+          if (!ch.generalPowers) ch.generalPowers = [];
+          const adding = !ch.generalPowers.includes(id);
+          if (adding) ch.generalPowers.push(id);
+          else ch.generalPowers = ch.generalPowers.filter((x) => x !== id);
+          await saveActiveChar(true);
+          if (adding && ['treinamento_militarizado', 'flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(id)) {
+            modal.classList.remove('open');
+            promptPowerChoice(ch, id, () => renderSheet(), true);
+            return;
+          }
+          draw();
+        };
+      });
+
+      body.querySelectorAll('[data-pk-pp]').forEach((b) => {
+        b.onclick = async () => {
+          const id = b.dataset.pkPp;
+          const pp = D.PARANORMAL_POWERS.find((x) => x.id === id);
+          if (!pp) return;
+          if (!ch.paranormalPowers) ch.paranormalPowers = [];
+          const idx = ch.paranormalPowers.findIndex((x) => x.id === id);
+          const adding = idx < 0 || pp.repeatable;
+          if (idx >= 0 && !pp.repeatable) ch.paranormalPowers.splice(idx, 1);
+          else ch.paranormalPowers.push({ id, element: pp.element, affinity: false });
+          await saveActiveChar(true);
+          if (adding && ['expansao_conhecimento', 'resistir_elemento'].includes(id)) {
+            modal.classList.remove('open');
+            promptPowerChoice(ch, id, () => renderSheet(), true);
+            return;
+          }
+          draw();
+        };
+      });
+    }
+
+    draw();
+    modal.classList.add('open');
+  }
+
+  function openItemPickerModal() {
+    const ch = getActiveChar();
+    if (!ch) return;
+    const modal = document.getElementById('modal-picker');
+    const body = document.getElementById('modal-picker-body');
+    let sec = 'arma_simples';
+    let query = '';
+
+    const sections = [
+      { id: 'arma_simples', label: 'Armas Simples' },
+      { id: 'arma_tatica', label: 'Armas Táticas' },
+      { id: 'arma_pesada', label: 'Armas Pesadas' },
+      { id: 'municao', label: 'Munições' },
+      { id: 'protecao', label: 'Proteções' },
+      { id: 'acessorio', label: 'Acessórios' },
+      { id: 'explosivo', label: 'Explosivos' },
+      { id: 'operacional', label: 'Operacionais' },
+      { id: 'paranormal', label: 'Paranormais' },
+      { id: 'especial_amaldicoado', label: 'Amaldiçoados' }
+    ];
+
+    function draw() {
+      const q = query.trim().toLowerCase();
+      const list = D.ITEMS_CATALOG.filter((item) => {
+        const matchQ = !q || item.name.toLowerCase().includes(q) || (item.desc || '').toLowerCase().includes(q);
+        if (q) return matchQ;
+        if (sec === 'arma_simples') return item.type === 'arma' && item.prof === 'simples';
+        if (sec === 'arma_tatica') return item.type === 'arma' && item.prof === 'tatica';
+        if (sec === 'arma_pesada') return item.type === 'arma' && item.prof === 'pesada';
+        return item.type === sec;
+      });
+
+      body.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <h2>+ Adicionar Item ao Inventário</h2>
+            <p class="muted" style="font-size:12px;margin:2px 0 0;">Selecione uma seção ou busque pelo nome (${D.ITEMS_CATALOG.length} itens).</p>
+          </div>
+          <button class="btn btn-sm" id="pk-it-close">✕</button>
+        </div>
+        <div style="margin-bottom:8px;">
+          <input type="text" id="pk-it-search" placeholder="Buscar em todas as seções..." value="${esc(query)}" />
+        </div>
+        <div class="picker-tabs">
+          ${sections.map((s) => `<button class="filter-pill ${!q && sec === s.id ? 'active' : ''}" data-pk-sec="${s.id}">${esc(s.label)}</button>`).join('')}
+        </div>
+        <div style="max-height:52vh;overflow-y:auto;display:grid;gap:8px;">
+          ${list.length === 0 ? '<p class="muted">Nenhum item encontrado.</p>' : list.map((item) => `
+            <div class="inv-item-card" style="margin-bottom:0;">
+              <div class="inv-item-top">
+                <div>
+                  <strong>${esc(item.name)}</strong>
+                  <div class="mono muted" style="font-size:11px;">
+                    Cat ${getCatRoman(item.cat)} · ${item.spaces} esp.${item.dmg ? ` · ${esc(item.dmg)} (${esc(item.crit || '20/2x')})` : ''}
+                  </div>
+                </div>
+                <button class="btn btn-xs btn-primary" data-pk-add-item="${esc(item.id)}">+ Adicionar</button>
+              </div>
+              ${item.desc ? `<div class="muted" style="font-size:12px;margin-top:4px;">${esc(item.desc)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      body.querySelector('#pk-it-close').onclick = () => { modal.classList.remove('open'); renderSheet(); };
+      body.querySelectorAll('[data-pk-sec]').forEach((b) => {
+        b.onclick = () => { query = ''; sec = b.dataset.pkSec; draw(); };
+      });
+      const sInp = body.querySelector('#pk-it-search');
+      if (sInp) {
+        sInp.focus();
+        sInp.setSelectionRange(sInp.value.length, sInp.value.length);
+        sInp.oninput = (e) => { query = e.target.value; draw(); };
+      }
+
+      body.querySelectorAll('[data-pk-add-item]').forEach((b) => {
+        b.onclick = async () => {
+          const tpl = D.ITEMS_CATALOG.find((x) => x.id === b.dataset.pkAddItem);
+          if (!tpl) return;
+          if (CONFIGURABLE_ACCESSORY_IDS.has(tpl.id)) {
+            modal.classList.remove('open');
+            openItemConfigModal({ mode: 'add', tpl });
+            return;
+          }
+          if (!ch.inventory) ch.inventory = [];
+          const hasChuva = (ch.classPowers || []).includes('chuva_de_balas');
+          const baseAmmo = tpl.type === 'municao' ? (D.AMMO_DEFAULTS?.[tpl.id]?.max || 20) : 0;
+          const ammoBonus = tpl.type === 'municao' && hasChuva && (tpl.id === 'balas_curtas' || tpl.id === 'balas_longas') ? 10 : 0;
+          const ammoMax = baseAmmo ? baseAmmo + ammoBonus : 0;
+          ch.inventory.push({
+            uid: uid('inv'),
+            catalogId: tpl.id,
+            name: tpl.name,
+            type: tpl.type,
+            subtype: tpl.subtype || tpl.type,
+            prof: tpl.prof || '',
+            cat: tpl.cat || 0,
+            spaces: tpl.spaces || 0,
+            qty: 1,
+            equipped: tpl.type === 'protecao' || tpl.type === 'arma',
+            isFavorite: false,
+            dmg: tpl.dmg || '',
+            crit: tpl.crit || '',
+            range: tpl.range || '',
+            dmgType: tpl.dmgType || '',
+            agile: Boolean(tpl.agile),
+            ammoMax,
+            ammoCurrent: ammoMax,
+            mods: [],
+            maldicoes: []
+          });
+          await saveActiveChar(true);
+          toast(`${tpl.name} adicionado ao inventário!`);
+          renderSheet();
+        };
+      });
+    }
+
+    draw();
+    modal.classList.add('open');
+  }
+
   function renderInventoryTab(root, ch, d) {
     const cq = state.filters.catalogQuery.toLowerCase();
     const ct = state.filters.catalogType;
@@ -5026,13 +5521,16 @@
         })()}
       </div>
 
-      <div class="inventory-layout">
+      <div class="inventory-layout" style="grid-template-columns:1fr;">
         <div class="panel">
           <div class="panel-header">
             <h3 class="panel-title">🎒 Inventário do Agente</h3>
-            <span class="tag ${d.overMaxCarry ? 'tag-danger' : d.overburdened ? 'tag-warn' : ''}">
-              Espaços: ${d.carryUsed} / ${d.carryMax}
-            </span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="tag ${d.overMaxCarry ? 'tag-danger' : d.overburdened ? 'tag-warn' : ''}">
+                Espaços: ${d.carryUsed} / ${d.carryMax}
+              </span>
+              <button class="btn btn-xs btn-primary" id="inv-open-picker">+ Adicionar Item</button>
+            </div>
           </div>
 
           ${
@@ -5119,7 +5617,7 @@
           }
         </div>
 
-        <div class="panel">
+        <div class="panel" style="display:none;">
           <div class="panel-header">
             <h3 class="panel-title">📦 Catálogo (${D.ITEMS_CATALOG.length} itens)</h3>
           </div>
@@ -5144,6 +5642,11 @@
         </div>
       </div>
     `;
+
+    const invPickerBtn = root.querySelector('#inv-open-picker');
+    if (invPickerBtn) {
+      invPickerBtn.onclick = () => openItemPickerModal();
+    }
 
     root.querySelector('#inv-patente-select').onchange = async (e) => {
       ch.patenteId = e.target.value;
@@ -5336,6 +5839,9 @@
       if ((item.mods || []).includes('funcao_adicional') && item.secondarySkillId === skillId) {
         bonus += 2;
       }
+    }
+    if (((char.classPowers || []).includes('treinamento_militarizado') || (char.generalPowers || []).includes('treinamento_militarizado') || char.customChoices?.expansao_conhecimento?.id === 'treinamento_militarizado') && char.customChoices?.treinamento_militarizado === 'tatica_iniciativa') {
+      if (skillId === 'tatica' || skillId === 'iniciativa') bonus += 2;
     }
     return bonus;
   }
@@ -6327,6 +6833,7 @@
     const d = computeDerived(ch);
     const modal = document.getElementById('modal-nex-upgrade');
     const body = document.getElementById('modal-nex-upgrade-body');
+    if (modal.querySelector('.modal-dialog')) modal.querySelector('.modal-dialog').style.maxWidth = '880px';
 
     const cls = d.cls;
     const needsClassAwakening = targetNex >= 5 && (ch.classId === 'mundano' || ch.classId === 'sobrevivente');
@@ -6354,6 +6861,17 @@
           </div>
         </div>
         <button class="btn btn-sm" id="nex-up-close">✕</button>
+      </div>
+      <div class="upgrade-checklist">
+        <span class="muted" style="font-size:11.5px;font-weight:600;">Desbloqueios neste Marco:</span>
+        ${needsClassAwakening ? `<span class="tag tag-warn">🌟 Escolher Classe</span>` : ''}
+        ${isTrackPick ? `<span class="tag ${ch.trackId ? 'tag-accent' : 'tag-warn'}">${ch.trackId ? '✓ Trilha' : '🎯 Escolher Trilha'}</span>` : ''}
+        ${isAttrIncrease ? `<span class="tag tag-accent">📈 +1 Atributo</span>` : ''}
+        ${isPowerOrTranscend ? `<span class="tag ${alreadyTranscended ? 'tag-accent' : ''}">${alreadyTranscended ? '✦ Transcendeu' : '⚔ Poder / Transcender'}</span>` : ''}
+        ${isTrainingGrade ? `<span class="tag tag-accent">🎓 Grau de Treinamento</span>` : ''}
+        ${isAffinityUnlock ? `<span class="tag tag-warn">✦ Afinidade Elemental</span>` : ''}
+        ${isVersatility ? `<span class="tag ${ch.versatility ? 'tag-accent' : 'tag-warn'}">${ch.versatility ? '✓ Versatilidade' : '✦ Versatilidade'}</span>` : ''}
+        ${isNewCircle ? `<span class="tag tag-accent">📜 ${d.maxRitualCircle}º Círculo</span>` : ''}
       </div>
 
       ${
@@ -6468,57 +6986,17 @@
 
       ${
         isPowerOrTranscend
-          ? `<div style="margin-bottom:16px;">
-               <h3 style="margin:0 0 6px;font-size:14px;">⚔ Escolha de Marco (NEX ${targetNex}%): Poder de Classe, Poder Geral OU Transcender</h3>
-               <div class="upgrade-cards-grid">
-                 <div class="upgrade-choice-card ${!alreadyTranscended ? 'selected' : ''}">
-                   <strong>Poder de ${esc(cls.name)}</strong>
-                   <span class="muted" style="font-size:12px;">Mantém o ganho normal de Sanidade e escolhe um poder da classe.</span>
-                   <select id="up-cp-select" style="margin-top:6px;">
-                     <option value="">-- Poder de Classe --</option>
-                     ${(cls.powers || []).map((pw) => `<option value="${pw.id}">${esc(pw.name)}${formatPowerReq(pw.req) ? ` (${formatPowerReq(pw.req)})` : ''}</option>`).join('')}
-                   </select>
-                   <div id="up-cp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
-                    <button class="btn btn-xs btn-primary" id="up-cp-apply" style="margin-top:6px;">Adquirir Poder</button>
-                 </div>
-
-                 <div class="upgrade-choice-card">
-                   <strong>⭐ Poder Geral</strong>
-                   <span class="muted" style="font-size:12px;">Acessível a todas as classes (<em>Sobrevivendo ao Horror</em>).</span>
-                   <select id="up-gp-select" style="margin-top:6px;">
-                     <option value="">-- Poder Geral --</option>
-                     ${(D.GENERAL_POWERS || []).map((gp) => `<option value="${gp.id}">${esc(gp.name)}${formatPowerReq(gp.req) ? ` (${formatPowerReq(gp.req)})` : ''}</option>`).join('')}
-                   </select>
-                   <div id="up-gp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
-                    <button class="btn btn-xs btn-primary" id="up-gp-apply" style="margin-top:6px;">Adquirir Poder Geral</button>
-                 </div>
-
-                 <div class="upgrade-choice-card transcender-card ${alreadyTranscended ? 'selected' : ''}">
-                   <strong style="color:#c084fc;">✦ Transcender</strong>
-                   <span class="muted" style="font-size:12px;">Troca o ganho de Sanidade deste NEX por um Poder Paranormal.</span>
-                   <select id="up-pp-select" style="margin-top:6px;">
-                     <option value="">-- Poder Paranormal --</option>
-                     ${D.PARANORMAL_POWERS.map((pp) => `<option value="${pp.id}">${esc(pp.name)} (${esc(pp.element)})</option>`).join('')}
-                   </select>
-                   <div id="up-pp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
-                    <div id="up-pp-ritual-wrap" class="hidden" style="margin-top:6px;">
-                     <label class="field-label">Ritual para Aprender (até ${learnableMaxCircle}º Círculo)</label>
-                     <select id="up-pp-ritual-sel">
-                       <option value="">-- Escolher Ritual --</option>
-                       ${eligibleTranscendRituals.map((r) => `<option value="${r.id}">${esc(r.name)} (${r.circle}º · ${esc(r.element)})</option>`).join('')}
-                     </select>
-                   </div>
-                   <div id="up-pp-amald-wrap" class="hidden" style="margin-top:6px;">
-                     <label class="field-label">Elemento de "Amaldiçoar Arma"</label>
-                     <select id="up-pp-amald-el">
-                       ${['conhecimento', 'energia', 'morte', 'sangue'].map((el) => `<option value="${el}">${esc(D.ELEMENTS[el].name)}</option>`).join('')}
-                     </select>
-                   </div>
-                   <button class="btn btn-xs btn-primary" id="up-pp-apply" style="margin-top:6px;background:#a855f7;border-color:#a855f7;color:#fff;">
-                     Transcender Agora
-                   </button>
+          ? `<div style="margin-bottom:16px;" class="panel">
+               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                 <h3 style="margin:0;font-size:14px;">⚔ Escolha de Marco (NEX ${targetNex}%): Poder ou Transcender</h3>
+                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                   <button class="filter-pill ${(state._upPwTab || 'cp') === 'cp' ? 'active' : ''}" data-up-pw-tab="cp">Classe (${(cls.powers || []).length})</button>
+                   <button class="filter-pill ${state._upPwTab === 'gp' ? 'active' : ''}" data-up-pw-tab="gp">Gerais (${(D.GENERAL_POWERS || []).length})</button>
+                   <button class="filter-pill ${state._upPwTab === 'pp' ? 'active' : ''}" data-up-pw-tab="pp">✦ Transcender (${D.PARANORMAL_POWERS.length})</button>
                  </div>
                </div>
+               <input type="text" id="up-pw-search" placeholder="Buscar poder por nome ou efeito..." value="${esc(state._upPwQuery || '')}" style="margin-bottom:8px;padding:6px 10px;font-size:12.5px;" />
+               <div class="quick-pick-list" id="up-pw-list" style="max-height:280px;"></div>
              </div>`
           : ''
       }
@@ -6546,15 +7024,29 @@
 
       ${
         isTrainingGrade
-          ? `<div class="ability-card">
-               <div class="ability-card-head">
-                 <h4>Grau de Treinamento (NEX ${targetNex}%)</h4>
-                 <span class="tag tag-accent">${targetNex === 35 ? 'Veterano (+10)' : 'Expert (+15)'}</span>
-               </div>
-               <p>Evolua <strong>${cls.grauTreinamentoBase + Math.max(0, ch.attrs.int)}</strong> perícias na aba <strong>Perícias</strong> para ${
-              targetNex === 35 ? 'Veterano (+10)' : 'Expert (+15)'
-            }.</p>
-             </div>`
+          ? (() => {
+              const targetTier = targetNex === 35 ? 10 : 15;
+              const targetLabel = targetNex === 35 ? 'Veterano (+10)' : 'Expert (+15)';
+              const maxGrau = cls.grauTreinamentoBase + Math.max(0, ch.attrs.int);
+              const eligibleSkills = D.PERICIAS.filter((p) => (ch.skills?.[p.id]?.tier || 0) >= 5);
+              const upgradedCount = eligibleSkills.filter((p) => (ch.skills?.[p.id]?.tier || 0) >= targetTier).length;
+              return `
+                <div class="ability-card" style="margin-bottom:16px;">
+                  <div class="ability-card-head">
+                    <h4>🎓 Grau de Treinamento (NEX ${targetNex}%) — ${targetLabel}</h4>
+                    <span class="tag ${upgradedCount >= maxGrau ? 'tag-accent' : 'tag-warn'}">${upgradedCount} / ${maxGrau}</span>
+                  </div>
+                  <p style="margin-bottom:8px;">Clique nas perícias treinadas abaixo para promovê-las para <strong>${targetLabel}</strong>:</p>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${eligibleSkills.map((p) => {
+                      const curT = ch.skills?.[p.id]?.tier || 0;
+                      const isUp = curT >= targetTier;
+                      return `<button class="filter-pill ${isUp ? 'active' : ''}" data-up-grau-skill="${p.id}" data-target-tier="${targetTier}">${isUp ? '✓ ' : ''}${esc(p.name)} (+${curT})</button>`;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            })()
           : ''
       }
 
@@ -6562,32 +7054,45 @@
         isVersatility
           ? (() => {
               const otherTracks = (cls.tracks || []).filter((t) => t.id !== ch.trackId && t.abilities && t.abilities['10']);
+              if (!state._upVersTab) state._upVersTab = 'cp';
               return `
                 <div class="ability-card" style="border-left:3px solid var(--accent);margin-bottom:16px;">
                   <div class="ability-card-head">
                     <h4>✦ Versatilidade (NEX 50%)</h4>
                     <span class="tag tag-accent">${ch.versatility ? `Escolhido: ${esc(ch.versatility.abilityName || ch.versatility.label)}` : 'Escolha Obrigatória'}</span>
                   </div>
-                  <p style="margin-bottom:10px;">Escolha receber um <strong>Poder de ${esc(cls.name)}</strong> OU o poder inicial (<strong>10%</strong>) de outra trilha da sua classe:</p>
-                  <div class="upgrade-cards-grid">
-                    <div class="upgrade-choice-card ${ch.versatility?.type === 'class_power' ? 'selected' : ''}">
-                      <strong>Poder de Classe (Versatilidade)</strong>
-                      <select id="up-vers-cp-sel" style="margin-top:6px;">
-                        <option value="">-- Selecionar Poder de Classe --</option>
-                        ${(cls.powers || []).map((pw) => `<option value="${pw.id}">${esc(pw.name)}${formatPowerReq(pw.req) ? ` (${formatPowerReq(pw.req)})` : ''}</option>`).join('')}
-                      </select>
-                      <div id="up-vers-cp-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
-                      <button class="btn btn-xs btn-primary" id="up-vers-cp-apply" style="margin-top:6px;">Escolher Poder de Classe</button>
-                    </div>
-                    <div class="upgrade-choice-card ${ch.versatility?.type === 'track_power' ? 'selected' : ''}">
-                      <strong>Poder de Outra Trilha (10%)</strong>
-                      <select id="up-vers-tr-sel" style="margin-top:6px;">
-                        <option value="">-- Selecionar Trilha --</option>
-                        ${otherTracks.map((t) => `<option value="${t.id}" ${ch.versatility?.trackId === t.id ? 'selected' : ''}>${esc(t.name)} — ${esc(t.abilities['10'].name)}</option>`).join('')}
-                      </select>
-                      <div id="up-vers-tr-desc" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
-                      <button class="btn btn-xs btn-primary" id="up-vers-tr-apply" style="margin-top:6px;">Escolher Poder de Trilha</button>
-                    </div>
+                  <div style="display:flex;gap:6px;margin-bottom:8px;">
+                    <button class="filter-pill ${state._upVersTab === 'cp' ? 'active' : ''}" data-up-vers-tab="cp">Poder de ${esc(cls.name)}</button>
+                    <button class="filter-pill ${state._upVersTab === 'tr' ? 'active' : ''}" data-up-vers-tab="tr">Outra Trilha (10%)</button>
+                  </div>
+                  <div class="quick-pick-list" style="max-height:220px;">
+                    ${
+                      state._upVersTab === 'cp'
+                        ? (cls.powers || []).map((pw) => {
+                            const isSel = ch.versatility?.type === 'class_power' && ch.versatility?.id === pw.id;
+                            return `
+                              <button class="quick-pick-card ${isSel ? 'selected' : ''}" data-up-vers-cp="${pw.id}">
+                                <div class="quick-pick-head">
+                                  <strong>${esc(pw.name)}</strong>
+                                  <span class="tag ${isSel ? 'tag-accent' : ''}">${isSel ? '✓ Escolhido' : '+ Escolher'}</span>
+                                </div>
+                                <span class="muted" style="font-size:11.5px;">${esc(pw.desc)}</span>
+                              </button>
+                            `;
+                          }).join('')
+                        : otherTracks.map((tr) => {
+                            const isSel = ch.versatility?.type === 'track_power' && ch.versatility?.trackId === tr.id;
+                            return `
+                              <button class="quick-pick-card ${isSel ? 'selected' : ''}" data-up-vers-tr="${tr.id}">
+                                <div class="quick-pick-head">
+                                  <strong>${esc(tr.name)} — ${esc(tr.abilities['10'].name)}</strong>
+                                  <span class="tag ${isSel ? 'tag-accent' : ''}">${isSel ? '✓ Escolhido' : '+ Escolher'}</span>
+                                </div>
+                                <span class="muted" style="font-size:11.5px;">${esc(tr.abilities['10'].desc)}</span>
+                              </button>
+                            `;
+                          }).join('')
+                    }
                   </div>
                 </div>
               `;
@@ -6666,45 +7171,113 @@
       };
     });
 
-    const cpSelEl = body.querySelector('#up-cp-select');
-    const cpDescEl = body.querySelector('#up-cp-desc');
-    if (cpSelEl && cpDescEl) {
-      cpSelEl.onchange = () => {
-        const pw = (cls.powers || []).find((x) => x.id === cpSelEl.value);
-        cpDescEl.textContent = pw ? pw.desc : '';
-      };
-    }
-    const gpSelEl = body.querySelector('#up-gp-select');
-    const gpDescEl = body.querySelector('#up-gp-desc');
-    if (gpSelEl && gpDescEl) {
-      gpSelEl.onchange = () => {
-        const gp = (D.GENERAL_POWERS || []).find((x) => x.id === gpSelEl.value);
-        gpDescEl.textContent = gp ? gp.desc : '';
-      };
-    }
-    const ppSelDesc = body.querySelector('#up-pp-select');
-    const ppDescEl = body.querySelector('#up-pp-desc');
-    if (ppSelDesc && ppDescEl) {
-      ppSelDesc.addEventListener('change', () => {
-        const pp = D.PARANORMAL_POWERS.find((x) => x.id === ppSelDesc.value);
-        ppDescEl.innerHTML = pp ? `${esc(pp.desc)}${pp.affinity ? `<br><span style="color:var(--accent);"><strong>Afinidade:</strong> ${esc(pp.affinity)}</span>` : ''}` : '';
+    const renderUpPowerList = () => {
+      const listEl = body.querySelector('#up-pw-list');
+      if (!listEl) return;
+      const tab = state._upPwTab || 'cp';
+      const q = (state._upPwQuery || '').toLowerCase();
+      const pool = tab === 'cp'
+        ? (cls.powers || []).map((p) => ({ ...p, _kind: 'cp' }))
+        : tab === 'gp'
+          ? (D.GENERAL_POWERS || []).map((p) => ({ ...p, _kind: 'gp' }))
+          : D.PARANORMAL_POWERS.map((p) => ({ ...p, _kind: 'pp' }));
+      const filtered = pool.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q));
+      listEl.innerHTML = filtered.map((p) => {
+        const reqMet = checkPowerRequirement(ch, p.req);
+        const reqTxt = formatPowerReq(p.req);
+        const alreadyHas = tab === 'cp' ? (ch.classPowers || []).includes(p.id) : tab === 'gp' ? (ch.generalPowers || []).includes(p.id) : false;
+        return `
+          <button class="quick-pick-card ${alreadyHas && !isRepeatablePower(p) ? 'selected' : ''}" data-up-pick-pw="${p._kind}:${p.id}">
+            <div class="quick-pick-head">
+              <strong>${esc(p.name)}${p.element ? ` <span class="muted" style="font-size:11px;">(${esc(p.element)})</span>` : ''}</strong>
+              <div style="display:flex;gap:4px;align-items:center;">
+                ${reqTxt ? `<span class="tag ${reqMet ? '' : 'tag-danger'}" style="${reqMet ? 'border-color:var(--success);color:var(--success);' : ''}" title="${reqMet ? 'Pré-requisito atendido' : 'Pré-requisito não atendido'}">${reqMet ? '✓' : '⚠'} ${esc(reqTxt)}</span>` : ''}
+                <span class="tag tag-accent">${alreadyHas && !isRepeatablePower(p) ? '✓ Já possui' : tab === 'pp' ? '✦ Transcender' : '+ Adquirir'}</span>
+              </div>
+            </div>
+            <span class="muted" style="font-size:11.5px;">${esc(p.desc)}</span>
+          </button>
+        `;
+      }).join('') || `<p class="muted" style="font-size:12px;margin:6px;">Nenhum poder encontrado.</p>`;
+
+      listEl.querySelectorAll('[data-up-pick-pw]').forEach((btn) => {
+        btn.onclick = async () => {
+          const [kind, pid] = btn.dataset.upPickPw.split(':');
+          if (kind === 'cp') {
+            if (!ch.classPowers) ch.classPowers = [];
+            const pwObj = (cls.powers || []).find((x) => x.id === pid);
+            if (!ch.classPowers.includes(pid) || isRepeatablePower(pwObj)) ch.classPowers.push(pid);
+            if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
+            await saveActiveChar(true);
+            toast(`${pwObj?.name || 'Poder'} adquirido!`);
+            if (['treinamento_militarizado', 'treinamento_pericia', 'mochila_utilidades', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(pid)) {
+              promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
+            } else {
+              openNexUpgradeModal(targetNex);
+            }
+          } else if (kind === 'gp') {
+            if (!ch.generalPowers) ch.generalPowers = [];
+            const gpObj = (D.GENERAL_POWERS || []).find((x) => x.id === pid);
+            if (!ch.generalPowers.includes(pid) || isRepeatablePower(gpObj)) ch.generalPowers.push(pid);
+            if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
+            await saveActiveChar(true);
+            toast(`${gpObj?.name || 'Poder Geral'} adquirido!`);
+            if (['treinamento_militarizado', 'flashback', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(pid)) {
+              promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
+            } else {
+              openNexUpgradeModal(targetNex);
+            }
+          } else {
+            const pp = D.PARANORMAL_POWERS.find((x) => x.id === pid);
+            if (!pp) return;
+            if (!ch.transcendedNex) ch.transcendedNex = [];
+            if (!ch.transcendedNex.includes(targetNex)) ch.transcendedNex.push(targetNex);
+            if (!ch.paranormalPowers) ch.paranormalPowers = [];
+            const existingPp = !pp.repeatable && pid !== 'aprender_ritual' ? ch.paranormalPowers.find((x) => x.id === pid) : null;
+            if (existingPp && ch.nex >= 50 && ch.affinity !== 'none' && !existingPp.affinity) {
+              existingPp.affinity = true;
+            } else {
+              ch.paranormalPowers.push({ id: pid, element: pp.element, ritualId: null, affinity: false });
+            }
+            const newD = computeDerived(ch);
+            ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
+            await saveActiveChar(true);
+            toast(`Transcendência concluída (${pp.name})!`);
+            openNexUpgradeModal(targetNex);
+          }
+        };
       });
+    };
+    renderUpPowerList();
+
+    body.querySelectorAll('[data-up-pw-tab]').forEach((b) => {
+      b.onclick = () => { state._upPwTab = b.dataset.upPwTab; openNexUpgradeModal(targetNex); };
+    });
+    const upPwSearch = body.querySelector('#up-pw-search');
+    if (upPwSearch) {
+      upPwSearch.oninput = () => { state._upPwQuery = upPwSearch.value; renderUpPowerList(); };
     }
 
-    const vCpSel = body.querySelector('#up-vers-cp-sel');
-    const vCpDesc = body.querySelector('#up-vers-cp-desc');
-    if (vCpSel && vCpDesc) {
-      vCpSel.onchange = () => {
-        const pw = (cls.powers || []).find((x) => x.id === vCpSel.value);
-        vCpDesc.textContent = pw ? pw.desc : '';
+    body.querySelectorAll('[data-up-grau-skill]').forEach((b) => {
+      b.onclick = async () => {
+        const sid = b.dataset.upGrauSkill;
+        const tTier = Number(b.dataset.targetTier) || 10;
+        if (!ch.skills[sid]) ch.skills[sid] = { tier: 5, other: 0 };
+        const curT = ch.skills[sid].tier || 0;
+        ch.skills[sid].tier = curT >= tTier ? (tTier === 15 ? 10 : 5) : tTier;
+        await saveActiveChar(true);
+        openNexUpgradeModal(targetNex);
       };
-    }
-    const vCpBtn = body.querySelector('#up-vers-cp-apply');
-    if (vCpBtn && vCpSel) {
-      vCpBtn.onclick = async () => {
-        const pid = vCpSel.value;
+    });
+
+    body.querySelectorAll('[data-up-vers-tab]').forEach((b) => {
+      b.onclick = () => { state._upVersTab = b.dataset.upVersTab; openNexUpgradeModal(targetNex); };
+    });
+    body.querySelectorAll('[data-up-vers-cp]').forEach((b) => {
+      b.onclick = async () => {
+        const pid = b.dataset.upVersCp;
         const pw = (cls.powers || []).find((x) => x.id === pid);
-        if (!pw) return toast('Selecione um poder de classe.');
+        if (!pw) return;
         if (!ch.classPowers) ch.classPowers = [];
         if (!ch.classPowers.includes(pid) || isRepeatablePower(pw)) ch.classPowers.push(pid);
         ch.versatility = { type: 'class_power', id: pid, abilityName: pw.name, abilityDesc: pw.desc };
@@ -6712,121 +7285,22 @@
         toast(`Versatilidade: "${pw.name}" adicionado!`);
         openNexUpgradeModal(targetNex);
       };
-    }
-
-    const vTrSel = body.querySelector('#up-vers-tr-sel');
-    const vTrDesc = body.querySelector('#up-vers-tr-desc');
-    if (vTrSel && vTrDesc) {
-      const syncTrDesc = () => {
-        const tr = (cls.tracks || []).find((x) => x.id === vTrSel.value);
-        vTrDesc.textContent = tr && tr.abilities?.['10'] ? tr.abilities['10'].desc : '';
-      };
-      vTrSel.onchange = syncTrDesc;
-      syncTrDesc();
-    }
-    const vTrBtn = body.querySelector('#up-vers-tr-apply');
-    if (vTrBtn && vTrSel) {
-      vTrBtn.onclick = async () => {
-        const tid = vTrSel.value;
+    });
+    body.querySelectorAll('[data-up-vers-tr]').forEach((b) => {
+      b.onclick = async () => {
+        const tid = b.dataset.upVersTr;
         const tr = (cls.tracks || []).find((x) => x.id === tid);
-        if (!tr || !tr.abilities?.['10']) return toast('Selecione uma trilha.');
-        ch.versatility = {
-          type: 'track_power',
-          trackId: tr.id,
-          trackName: tr.name,
-          abilityName: tr.abilities['10'].name,
-          abilityDesc: tr.abilities['10'].desc
-        };
+        if (!tr || !tr.abilities?.['10']) return;
+        ch.versatility = { type: 'track_power', trackId: tr.id, trackName: tr.name, abilityName: tr.abilities['10'].name, abilityDesc: tr.abilities['10'].desc };
         await saveActiveChar(true);
         toast(`Versatilidade: "${tr.abilities['10'].name}" (${tr.name}) adicionado!`);
-        openNexUpgradeModal(targetNex);
-      };
-    }
-
-    const cpBtn = body.querySelector('#up-cp-apply');
-    if (cpBtn) {
-      cpBtn.onclick = async () => {
-        const pid = body.querySelector('#up-cp-select').value;
-        if (!pid) return toast('Selecione um poder de classe.');
-        if (!ch.classPowers) ch.classPowers = [];
-        const pwObj = (cls.powers || []).find((x) => x.id === pid);
-        if (!ch.classPowers.includes(pid) || isRepeatablePower(pwObj)) ch.classPowers.push(pid);
-        if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
-        await saveActiveChar(true);
-        toast('Poder de Classe adquirido!');
-        openNexUpgradeModal(targetNex);
-      };
-    }
-
-    const gpBtn = body.querySelector('#up-gp-apply');
-    if (gpBtn) {
-      gpBtn.onclick = async () => {
-        const pid = body.querySelector('#up-gp-select').value;
-        if (!pid) return toast('Selecione um poder geral.');
-        if (!ch.generalPowers) ch.generalPowers = [];
-        const gpObj = (D.GENERAL_POWERS || []).find((x) => x.id === pid);
-        if (!ch.generalPowers.includes(pid) || isRepeatablePower(gpObj)) ch.generalPowers.push(pid);
-        if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
-        await saveActiveChar(true);
-        toast('Poder Geral adquirido!');
-        openNexUpgradeModal(targetNex);
-      };
-    }
-
-    const ppSel = body.querySelector('#up-pp-select');
-    const ppRitWrap = body.querySelector('#up-pp-ritual-wrap');
-    const ppRitSel = body.querySelector('#up-pp-ritual-sel');
-    const ppAmaldWrap = body.querySelector('#up-pp-amald-wrap');
-    if (ppSel && ppRitWrap) {
-      ppSel.onchange = () => {
-        const isLearn = ppSel.value === 'aprender_ritual';
-        ppRitWrap.classList.toggle('hidden', !isLearn);
-        if (!isLearn && ppAmaldWrap) ppAmaldWrap.classList.add('hidden');
-      };
-    }
-    if (ppRitSel && ppAmaldWrap) {
-      ppRitSel.onchange = () => ppAmaldWrap.classList.toggle('hidden', ppRitSel.value !== 'amaldiçoar_arma');
-    }
-
-    const ppBtn = body.querySelector('#up-pp-apply');
-    if (ppBtn) {
-      ppBtn.onclick = async () => {
-        const pid = ppSel.value;
-        if (!pid) return toast('Selecione um poder paranormal.');
-        const pp = D.PARANORMAL_POWERS.find((x) => x.id === pid);
-        let chosenEl = pp.element;
-        let chosenRitual = null;
-
-        if (pid === 'aprender_ritual') {
-          chosenRitual = ppRitSel.value;
-          if (!chosenRitual) return toast('Selecione qual ritual deseja aprender ao Transcender.');
-          const rObj = D.RITUAIS.find((r) => r.id === chosenRitual);
-          chosenEl = chosenRitual === 'amaldiçoar_arma' ? body.querySelector('#up-pp-amald-el').value : rObj.element;
-          if (!ch.rituals) ch.rituals = [];
-          if (!ch.rituals.includes(chosenRitual)) ch.rituals.push(chosenRitual);
-          if (chosenRitual === 'amaldiçoar_arma') {
-            if (!ch.ritualElements) ch.ritualElements = {};
-            ch.ritualElements[chosenRitual] = chosenEl;
-          }
-        }
-
-        if (!ch.transcendedNex) ch.transcendedNex = [];
-        if (!ch.transcendedNex.includes(targetNex)) ch.transcendedNex.push(targetNex);
-        if (!ch.paranormalPowers) ch.paranormalPowers = [];
-        const existingPp = !pp.repeatable && pid !== 'aprender_ritual' ? ch.paranormalPowers.find((x) => x.id === pid) : null;
-        if (existingPp && ch.nex >= 50 && ch.affinity !== 'none' && !existingPp.affinity) {
-          existingPp.affinity = true;
+        if (['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(tr.id) && !ch.customChoices?.monstruosoElement) {
+          openMonstruosoElementModal(ch, () => openNexUpgradeModal(targetNex));
         } else {
-          ch.paranormalPowers.push({ id: pid, element: chosenEl, ritualId: chosenRitual, affinity: false });
+          openNexUpgradeModal(targetNex);
         }
-
-        const newD = computeDerived(ch);
-        ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
-        await saveActiveChar(true);
-        toast(`Transcendência concluída (${pp.name})!`);
-        openNexUpgradeModal(targetNex);
       };
-    }
+    });
 
     body.querySelectorAll('[data-up-affinity]').forEach((btn) => {
       btn.onclick = async () => {
