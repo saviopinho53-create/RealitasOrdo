@@ -2684,7 +2684,9 @@
       tbody.innerHTML = list.map((p) => {
         const st = ch.skills[p.id] || { tier: 0, other: 0 };
         const loadPen = p.carga && (curD.overburdened || curD.overMaxCarry) ? -5 : 0;
-        const total = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
+        const equipBonus = getEquipSkillBonus(ch, p.id);
+        const hasKit = p.kit ? hasKitForSkill(ch, p.id) : false;
+        const total = Number(st.tier || 0) + Number(st.other || 0) + equipBonus + loadPen;
         const attrVal = ch.attrs[p.attr.toLowerCase()] ?? 1;
         return `
           <tr>
@@ -2693,7 +2695,7 @@
               <span class="skill-flags">
                 ${p.onlyTrained ? `<span class="skill-flag" title="Somente Treinada">T</span>` : ''}
                 ${p.carga ? `<span class="skill-flag" title="Sofre Penalidade de Carga">C</span>` : ''}
-                ${p.kit ? `<span class="skill-flag" title="Requer Kit">K</span>` : ''}
+                ${p.kit ? `<span class="skill-flag" style="${hasKit ? 'border-color:var(--success);color:var(--success);' : ''}" title="${hasKit ? 'Kit de Perícia no inventário' : 'Requer Kit (-5 sem kit)'}">${hasKit ? 'K✓' : 'K'}</span>` : ''}
               </span>
             </td>
             <td class="mono muted">${p.attr.toUpperCase()} (${attrVal})</td>
@@ -2708,7 +2710,7 @@
             <td>
               <input type="number" data-skill-other="${p.id}" value="${st.other || 0}" style="width:62px;padding:4px 6px;text-align:center;" />
             </td>
-            <td class="mono" style="font-weight:700;color:var(--accent);">${total >= 0 ? '+' + total : total}</td>
+            <td class="mono" style="font-weight:700;color:var(--accent);" title="${equipBonus ? `Inclui +${equipBonus} de utensílio/vestimenta equipado` : ''}">${total >= 0 ? '+' + total : total}${equipBonus ? ` <span class="muted" style="font-size:10px;font-weight:400;">(+${equipBonus} eq)</span>` : ''}</td>
             <td>
               <button class="btn btn-xs" data-roll-skill="${p.id}">🎲</button>
             </td>
@@ -2740,7 +2742,8 @@
           const p = D.PERICIAS.find((x) => x.id === sid);
           const st = ch.skills[sid] || { tier: 0, other: 0 };
           const loadPen = p.carga && (curD.overburdened || curD.overMaxCarry) ? -5 : 0;
-          const bonus = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
+          const equipBonus = getEquipSkillBonus(ch, sid);
+          const bonus = Number(st.tier || 0) + Number(st.other || 0) + equipBonus + loadPen;
           rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
         };
       });
@@ -2870,7 +2873,8 @@
         const p = D.PERICIAS.find((x) => x.id === sid);
         const st = ch.skills[sid] || { tier: 0, other: 0 };
         const loadPen = p.carga && (d.overburdened || d.overMaxCarry) ? -5 : 0;
-        const bonus = Number(st.tier || 0) + Number(st.other || 0) + loadPen;
+        const equipBonus = getEquipSkillBonus(ch, sid);
+        const bonus = Number(st.tier || 0) + Number(st.other || 0) + equipBonus + loadPen;
         rollOrdemDice(ch.attrs[p.attr.toLowerCase()], bonus, p.name, p.onlyTrained && st.tier === 0 ? 'Aviso: perícia exige treinamento' : '');
       };
     });
@@ -3695,6 +3699,11 @@
                     const modNames = (item.mods || []).map((mid) => findModName(mid)).filter(Boolean);
                     const maldObjs = (item.maldicoes || []).map((mid) => findMaldObj(mid)).filter(Boolean);
                     const canWorkshop = ['arma', 'municao', 'protecao', 'acessorio', 'explosivo', 'operacional'].includes(item.type);
+                    const canConfig = CONFIGURABLE_ACCESSORY_IDS.has(item.catalogId);
+                    const skillObj = item.skillId ? D.PERICIAS.find((p) => p.id === item.skillId) : null;
+                    const secSkillObj = item.secondarySkillId ? D.PERICIAS.find((p) => p.id === item.secondarySkillId) : null;
+                    const isAprimorado = (item.mods || []).includes('aprimorado');
+                    const hasFuncAdic = (item.mods || []).includes('funcao_adicional');
                     const profLbl = getProfLabel(item.prof);
 
                     return `
@@ -3704,6 +3713,16 @@
                             <strong>${esc(item.name)}</strong>
                             ${profLbl ? `<span class="tag" style="margin-left:4px;">${profLbl}</span>` : ''}
                             ${item.isFavorite ? `<span class="tag tag-accent" style="margin-left:4px;">★ Favorita</span>` : ''}
+                            ${
+                              canConfig
+                                ? skillObj
+                                  ? item.catalogId === 'kit_pericia'
+                                    ? `<span class="tag" style="margin-left:4px;">Kit: ${esc(skillObj.name)}</span>`
+                                    : `<span class="tag tag-accent" style="margin-left:4px;">+${isAprimorado ? 5 : 2} ${esc(skillObj.name)}</span>`
+                                  : `<span class="tag tag-danger" style="margin-left:4px;">⚠ Escolher perícia</span>`
+                                : ''
+                            }
+                            ${hasFuncAdic && secSkillObj ? `<span class="tag tag-accent" style="margin-left:4px;">+2 ${esc(secSkillObj.name)}</span>` : ''}
                             <div class="mono muted" style="font-size:11px;margin-top:2px;">
                               Cat ${getCatRoman(finalCat)} · ${item.spaces} esp. · Qtd: ${item.qty || 1}
                               ${item.dmg ? ` · Dano ${esc(item.dmg)}` : ''}
@@ -3723,6 +3742,11 @@
                             <button class="btn btn-xs ${item.equipped ? 'btn-primary' : ''}" data-inv-equip="${esc(item.uid)}">
                               ${item.equipped ? 'Equipado' : 'Equipar'}
                             </button>
+                            ${
+                              canConfig
+                                ? `<button class="btn btn-xs" data-inv-edit="${esc(item.uid)}" title="Editar nome e perícia">✎ Editar</button>`
+                                : ''
+                            }
                             ${
                               canWorkshop
                                 ? `<button class="btn btn-xs btn-accent-outline" data-inv-workshop="${esc(item.uid)}">⚙ Oficina</button>`
@@ -3813,6 +3837,10 @@
         btn.onclick = async () => {
           const tpl = D.ITEMS_CATALOG.find((x) => x.id === btn.dataset.addCatalog);
           if (!tpl) return;
+          if (CONFIGURABLE_ACCESSORY_IDS.has(tpl.id)) {
+            openItemConfigModal({ mode: 'add', tpl });
+            return;
+          }
           if (!ch.inventory) ch.inventory = [];
           const hasChuva = (ch.classPowers || []).includes('chuva_de_balas');
           const baseAmmo = tpl.type === 'municao' ? (D.AMMO_DEFAULTS?.[tpl.id]?.max || 20) : 0;
@@ -3912,6 +3940,10 @@
       };
     });
 
+    root.querySelectorAll('[data-inv-edit]').forEach((btn) => {
+      btn.onclick = () => openItemConfigModal({ mode: 'edit', itemUid: btn.dataset.invEdit });
+    });
+
     root.querySelectorAll('[data-inv-workshop]').forEach((btn) => {
       btn.onclick = () => openWorkshopModal(btn.dataset.invWorkshop);
     });
@@ -3944,6 +3976,32 @@
     });
   }
 
+  const CONFIGURABLE_ACCESSORY_IDS = new Set(['kit_pericia', 'utensilio', 'vestimenta']);
+
+  function getEquipSkillBonus(char, skillId) {
+    let bonus = 0;
+    for (const item of char.inventory || []) {
+      if (!item.equipped) continue;
+      const isAprimorado = (item.mods || []).includes('aprimorado');
+      const primaryVal = isAprimorado ? 5 : 2;
+      if ((item.catalogId === 'utensilio' || item.catalogId === 'vestimenta') && item.skillId === skillId) {
+        bonus += primaryVal;
+      }
+      if ((item.mods || []).includes('funcao_adicional') && item.secondarySkillId === skillId) {
+        bonus += 2;
+      }
+    }
+    return bonus;
+  }
+
+  function hasKitForSkill(char, skillId) {
+    return (char.inventory || []).some((item) => {
+      if (item.catalogId === 'kit_pericia' && item.skillId === skillId) return true;
+      if ((item.mods || []).includes('instrumental') && (item.skillId === skillId || !item.skillId)) return true;
+      return false;
+    });
+  }
+
   function findModName(id) {
     for (const group of Object.values(D.MODIFICACOES)) {
       const f = group.find((m) => m.id === id);
@@ -3958,6 +4016,175 @@
       if (f) return f;
     }
     return null;
+  }
+
+  // =========================================================================
+  // MODAL: CONFIGURAR ITEM (KIT DE PERÍCIA, UTENSÍLIO, VESTIMENTA)
+  // =========================================================================
+  function openItemConfigModal({ mode, tpl, itemUid }) {
+    const ch = getActiveChar();
+    if (!ch) return;
+    const isEdit = mode === 'edit';
+    const existingItem = isEdit ? (ch.inventory || []).find((i) => i.uid === itemUid) : null;
+    if (isEdit && !existingItem) return;
+
+    const catalogId = isEdit ? existingItem.catalogId : tpl.id;
+    const baseTpl = tpl || D.ITEMS_CATALOG.find((x) => x.id === catalogId) || existingItem;
+    const isKit = catalogId === 'kit_pericia';
+    const isUtensilio = catalogId === 'utensilio';
+    const isVestimenta = catalogId === 'vestimenta';
+    const hasFuncAdic = isEdit && (existingItem.mods || []).includes('funcao_adicional');
+
+    const modal = document.getElementById('modal-item-config');
+    const body = document.getElementById('modal-item-config-body');
+    if (!modal || !body) return;
+
+    const defaultSkillId = isKit ? 'crime' : 'investigacao';
+    const currentSkillId = (isEdit ? existingItem.skillId : '') || defaultSkillId;
+    const currentSecSkillId = (isEdit ? existingItem.secondarySkillId : '') || '';
+
+    const kitSkills = D.PERICIAS.filter((p) => p.kit);
+    const otherKitSkills = D.PERICIAS.filter((p) => !p.kit);
+    const bonusSkills = D.PERICIAS.filter((p) => p.id !== 'luta' && p.id !== 'pontaria');
+
+    const skillOptionsHtml = isKit
+      ? `
+          <optgroup label="Perícias que exigem Kit (OPRPG)">
+            ${kitSkills.map((p) => `<option value="${p.id}" ${p.id === currentSkillId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </optgroup>
+          <optgroup label="Outras Perícias">
+            ${otherKitSkills.map((p) => `<option value="${p.id}" ${p.id === currentSkillId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </optgroup>
+        `
+      : bonusSkills.map((p) => `<option value="${p.id}" ${p.id === currentSkillId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+
+    const secSkillOptionsHtml = `
+      <option value="">— Selecione uma perícia —</option>
+      ${bonusSkills.map((p) => `<option value="${p.id}" ${p.id === currentSecSkillId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+    `;
+
+    const initialSkillObj = D.PERICIAS.find((p) => p.id === currentSkillId);
+    const initialName = isEdit
+      ? existingItem.name
+      : isKit
+        ? `Kit de Perícia (${initialSkillObj ? initialSkillObj.name : 'Crime'})`
+        : baseTpl.name;
+
+    const titleText = isKit
+      ? (isEdit ? 'Editar Kit de Perícia' : 'Adicionar Kit de Perícia')
+      : isUtensilio
+        ? (isEdit ? 'Editar Utensílio' : 'Adicionar Utensílio')
+        : (isEdit ? 'Editar Vestimenta' : 'Adicionar Vestimenta');
+
+    const hintText = isKit
+      ? 'Selecione a perícia específica para a qual este kit fornece as ferramentas.'
+      : isUtensilio
+        ? 'Defina o nome do utensílio e a perícia beneficiada (+2 quando equipado, ou +5 se Aprimorado; exceto Luta e Pontaria).'
+        : 'Defina o nome da vestimenta e a perícia beneficiada (+2 quando equipada, ou +5 se Aprimorada; exceto Luta e Pontaria).';
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h2>${esc(titleText)}</h2>
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">${esc(hintText)}</p>
+        </div>
+        <button class="btn btn-sm" id="ic-close">✕</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
+        <div>
+          <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Nome do Item</label>
+          <input type="text" id="ic-name" value="${esc(initialName)}" placeholder="${esc(baseTpl.name)}" />
+        </div>
+
+        <div>
+          <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">
+            ${isKit ? 'Perícia do Kit' : 'Perícia Beneficiada'}
+          </label>
+          <select id="ic-skill">${skillOptionsHtml}</select>
+        </div>
+
+        ${
+          hasFuncAdic
+            ? `<div>
+                 <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Perícia Adicional (+2 — Função Adicional)</label>
+                 <select id="ic-skill-sec">${secSkillOptionsHtml}</select>
+               </div>`
+            : ''
+        }
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button class="btn btn-sm" id="ic-cancel">Cancelar</button>
+          <button class="btn btn-sm btn-primary" id="ic-save">${isEdit ? 'Salvar Alterações' : '+ Adicionar ao Inventário'}</button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add('open');
+
+    const nameInput = body.querySelector('#ic-name');
+    const skillSelect = body.querySelector('#ic-skill');
+    if (isKit && nameInput && skillSelect) {
+      skillSelect.onchange = () => {
+        const val = nameInput.value.trim();
+        if (!val || /^Kit de Perícia(\s*\(.*\))?$/i.test(val)) {
+          const p = D.PERICIAS.find((x) => x.id === skillSelect.value);
+          nameInput.value = p ? `Kit de Perícia (${p.name})` : 'Kit de Perícia';
+        }
+      };
+    }
+
+    const closeModal = () => modal.classList.remove('open');
+    body.querySelector('#ic-close').onclick = closeModal;
+    body.querySelector('#ic-cancel').onclick = closeModal;
+
+    body.querySelector('#ic-save').onclick = async () => {
+      const chosenSkillId = skillSelect.value;
+      const chosenSkillObj = D.PERICIAS.find((x) => x.id === chosenSkillId);
+      const rawName = (nameInput.value || '').trim();
+      const finalName = rawName || (isKit && chosenSkillObj ? `Kit de Perícia (${chosenSkillObj.name})` : baseTpl.name);
+      const secSel = body.querySelector('#ic-skill-sec');
+      const secSkillId = secSel ? secSel.value : '';
+
+      if (isEdit) {
+        existingItem.name = finalName;
+        existingItem.skillId = chosenSkillId;
+        if (hasFuncAdic) existingItem.secondarySkillId = secSkillId;
+        await saveActiveChar(true);
+        closeModal();
+        toast(`${finalName} atualizado.`);
+        renderSheet();
+      } else {
+        if (!ch.inventory) ch.inventory = [];
+        ch.inventory.push({
+          uid: uid('inv'),
+          catalogId: tpl.id,
+          name: finalName,
+          type: tpl.type,
+          subtype: tpl.subtype || tpl.type,
+          prof: tpl.prof || '',
+          cat: tpl.cat || 0,
+          spaces: tpl.spaces || 0,
+          qty: 1,
+          equipped: isVestimenta || isUtensilio ? false : false,
+          isFavorite: false,
+          skillId: chosenSkillId,
+          dmg: tpl.dmg || '',
+          crit: tpl.crit || '',
+          range: tpl.range || '',
+          dmgType: tpl.dmgType || '',
+          agile: Boolean(tpl.agile),
+          ammoMax: 0,
+          ammoCurrent: 0,
+          mods: [],
+          maldicoes: []
+        });
+        await saveActiveChar(true);
+        closeModal();
+        toast(`${finalName} adicionado ao inventário.`);
+        renderSheet();
+      }
+    };
   }
 
   // =========================================================================
@@ -4424,7 +4651,7 @@
         if (d.usePD) ch.pd = curPool - cost;
         else ch.pe = curPool - cost;
         await saveActiveChar(true);
-        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT ${d.ritualDT}`);
+        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT ${d.ritualDT}`);
         modal.classList.remove('open');
         renderSheet();
       };
