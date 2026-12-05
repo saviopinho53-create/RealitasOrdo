@@ -136,6 +136,85 @@
     return false;
   }
 
+  function getCharacterProficiencies(char) {
+    const cls = D.CLASSES[char.classId] || D.CLASSES.sobrevivente;
+    const profs = new Set(cls.proficiencies || ['Armas simples']);
+    const cp = new Set(char.classPowers || []);
+    const gp = new Set(char.generalPowers || []);
+    if (char.customChoices?.expansao_conhecimento?.id) cp.add(char.customChoices.expansao_conhecimento.id);
+    if (cp.has('armamento_pesado') || gp.has('treinamento_militarizado')) profs.add('Armas pesadas');
+    if (cp.has('protecao_pesada')) profs.add('Proteções pesadas');
+    if (cp.has('balistica_avancada')) profs.add('Armas táticas de fogo');
+    if (cp.has('ninja_urbano')) profs.add('Armas táticas CaC/disparo');
+    if (cp.has('especialista_protecao_leve')) profs.add('Proteções leves');
+    if (char.origemId === 'operario') profs.add('Ferramenta de Trabalho (1 arma)');
+    return [...profs];
+  }
+
+  function isProficientWithItem(char, item) {
+    if (!item) return true;
+    const profs = getCharacterProficiencies(char);
+    const has = (kw) => profs.some((p) => p.toLowerCase().includes(kw.toLowerCase()));
+    if (item.type === 'protecao') {
+      if (item.catalogId === 'protecao_pesada' || item.subtype === 'pesada') return has('proteções pesadas');
+      if (item.catalogId === 'protecao_leve' || item.subtype === 'leve') return has('proteções leves') || has('proteções pesadas');
+      return true;
+    }
+    if (item.type === 'arma') {
+      if (!item.prof || item.prof === 'simples') return true;
+      if (item.prof === 'pesada') return has('armas pesadas');
+      if (item.prof === 'tatica') {
+        if (has('armas táticas') && !has('armas táticas de fogo') && !has('armas táticas cac')) return true;
+        if (has('armas táticas')) return true;
+        const isFirearm = item.subtype && (item.subtype.includes('fogo') || item.subtype.includes('arma_fogo'));
+        return isFirearm ? has('armas táticas de fogo') : has('armas táticas cac');
+      }
+    }
+    return true;
+  }
+
+  function checkPowerRequirement(char, req) {
+    if (!req) return true;
+    if (typeof req === 'object' && req.element) {
+      const count = (char.paranormalPowers || []).filter((p) => p.element === req.element).length;
+      return count >= (req.count || 1);
+    }
+    const parts = String(req).split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+    const effNex = char.classId === 'sobrevivente' ? 0 : (char.nex || 0);
+    for (const part of parts) {
+      const low = part.toLowerCase();
+      const attrM = part.match(/^(AGI|FOR|INT|PRE|VIG)\s+(\d+)$/i);
+      if (attrM) {
+        if ((char.attrs?.[attrM[1].toLowerCase()] ?? 1) < parseInt(attrM[2], 10)) return false;
+        continue;
+      }
+      const nexM = part.match(/NEX\s+(\d+)%/i);
+      if (nexM) {
+        if (effNex < parseInt(nexM[1], 10)) return false;
+        continue;
+      }
+      if (low.includes('especialista em elemento')) {
+        if (!(char.classPowers || []).includes('especialista_elemento') && char.customChoices?.expansao_conhecimento?.id !== 'especialista_elemento') return false;
+        continue;
+      }
+      const vetM = part.match(/Veterano\s+em\s+(.+)/i);
+      if (vetM) {
+        const sk = D.PERICIAS.find((p) => p.name.toLowerCase() === vetM[1].trim().toLowerCase());
+        if (sk && (char.skills?.[sk.id]?.tier || 0) < 10) return false;
+        continue;
+      }
+      const trM = part.match(/Treinado\s+em\s+(.+)/i);
+      if (trM) {
+        const sk = D.PERICIAS.find((p) => p.name.toLowerCase() === trM[1].trim().toLowerCase());
+        if (sk && (char.skills?.[sk.id]?.tier || 0) < 5) return false;
+        continue;
+      }
+      const directSk = D.PERICIAS.find((p) => p.name.toLowerCase() === low);
+      if (directSk && (char.skills?.[directSk.id]?.tier || 0) < 5) return false;
+    }
+    return true;
+  }
+
   function computeDerived(char) {
     const cls = D.CLASSES[char.classId] || D.CLASSES.combatente;
     const origem = D.ORIGENS.find((o) => o.id === char.origemId) || null;
@@ -495,6 +574,7 @@
       maxRitualCircle,
       extraResources,
       resistances,
+      proficiencies: getCharacterProficiencies(char),
       isMonstruoso,
       monEl,
       monAttrKey,
@@ -2832,6 +2912,10 @@
               }
             </div>
           </div>
+          <div class="badges-row" style="margin-top:8px;">
+            <span class="muted" style="font-size:11px;">Proficiências:</span>
+            ${(d.proficiencies || []).map((pr) => `<span class="tag" style="font-size:10.5px;">${esc(pr)}</span>`).join('')}
+          </div>
         </div>
       </section>
 
@@ -3649,6 +3733,7 @@
                       const matchingAmmo = d.useAmmoCount && isRanged
                         ? (ch.inventory || []).find((it) => it.type === 'municao' && (it.ammoCurrent ?? it.ammoMax ?? 0) > 0)
                         : null;
+                      const hasProf = isProficientWithItem(ch, w);
 
                       return `
                         <div class="attack-card">
@@ -3661,11 +3746,12 @@
                             </div>
                             <div style="display:flex;gap:4px;align-items:center;">
                               ${d.useAmmoCount && isRanged ? `<span class="tag ${matchingAmmo ? 'tag-accent' : 'tag-danger'}">🔫 ${matchingAmmo ? `${matchingAmmo.ammoCurrent}/${matchingAmmo.ammoMax}` : 'Sem Munição'}</span>` : ''}
+                              ${!hasProf ? `<span class="tag tag-danger" title="Penalidade de -2d20 no ataque">⚠ Sem Prof.</span>` : ''}
                               <span class="tag">Cat ${getCatRoman(getItemFinalCategory(w, ch))}</span>
                             </div>
                           </div>
                           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
+                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-no-prof="${hasProf ? '0' : '1'}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
                               🎲 Ataque (+${atkBonus})
                             </button>
                             ${
@@ -3943,7 +4029,8 @@
           }
         }
         const critMin = Number(btn.dataset.critMin) || 20;
-        rollOrdemDice(attrVal, bonus, `Ataque: ${btn.dataset.name}`, `Margem de Crítico: ${critMin}+`, critMin, { attrKey: btn.dataset.attr, skillId: btn.dataset.attr === 'agi' ? 'pontaria' : 'luta', isAttack: true });
+        const noProf = btn.dataset.noProf === '1';
+        rollOrdemDice(attrVal + (noProf ? -2 : 0), bonus, `Ataque: ${btn.dataset.name}`, `Margem de Crítico: ${critMin}+${noProf ? ' · Sem Proficiência (-2d20)' : ''}`, critMin, { attrKey: btn.dataset.attr, skillId: btn.dataset.attr === 'agi' ? 'pontaria' : 'luta', isAttack: true });
       };
     });
 
@@ -4341,7 +4428,10 @@
                       <div class="ability-card-head">
                         <h4>${esc(pw.name)}${count > 1 ? ` <span class="tag tag-accent">${count}x</span>` : ''}</h4>
                         <div style="display:flex;gap:6px;align-items:center;">
-                          ${formatPowerReq(pw.req) ? `<span class="tag">${esc(formatPowerReq(pw.req))}</span>` : ''}
+                          ${formatPowerReq(pw.req) ? (() => {
+                            const met = checkPowerRequirement(ch, pw.req);
+                            return `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}" title="${met ? 'Pré-requisito atendido' : 'Pré-requisito não atendido'}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(pw.req))}</span>`;
+                          })() : ''}
                           ${(() => {
                             const c = owned ? extractPeCost(pw.desc) : 0;
                             return c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(pw.name)}">⚡ -${c} ${d.usePD ? 'PD' : 'PE'}</button>` : '';
@@ -4480,7 +4570,10 @@
                         <h4>${esc(pp.name)}</h4>
                         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                           <span class="tag" style="color:${elObj.color}">${esc(elObj.name)}</span>
-                          ${formatPowerReq(pp.req) ? `<span class="tag">${esc(formatPowerReq(pp.req))}</span>` : ''}
+                          ${formatPowerReq(pp.req) ? (() => {
+                            const met = checkPowerRequirement(ch, pp.req);
+                            return `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}" title="${met ? 'Pré-requisito atendido' : 'Pré-requisito não atendido'}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(pp.req))}</span>`;
+                          })() : ''}
                           ${ownedObj && ['expansao_conhecimento', 'resistir_elemento'].includes(pp.id) ? `<button class="btn btn-xs" data-choice-pp="${pp.id}" title="Escolher opção do poder">⚙</button>` : ''}
                           ${
                             ownedObj && ch.nex >= 50 && ch.affinity !== 'none' && (pp.element === ch.affinity || pp.element === 'variavel')
@@ -4598,7 +4691,10 @@
             <div class="ability-card-head">
               <h4>${esc(gp.name)}${count > 1 ? ` <span class="tag tag-accent">${count}x</span>` : ''}</h4>
               <div style="display:flex;gap:6px;align-items:center;">
-                ${formatPowerReq(gp.req) ? `<span class="tag">${esc(formatPowerReq(gp.req))}</span>` : ''}
+                ${formatPowerReq(gp.req) ? (() => {
+                            const met = checkPowerRequirement(ch, gp.req);
+                            return `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}" title="${met ? 'Pré-requisito atendido' : 'Pré-requisito não atendido'}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(gp.req))}</span>`;
+                          })() : ''}
                 ${owned && hasChoice ? `<button class="btn btn-xs" data-choice-pw="${gp.id}">⚙</button>` : ''}
                 ${rep && owned ? `<button class="btn btn-xs btn-accent-outline" data-add-gp="${gp.id}">+1</button>` : ''}
                 <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-gp="${gp.id}">
@@ -4923,6 +5019,11 @@
             ? `<div class="tag tag-danger">⚠ Itens Amaldiçoados exigem patente Agente Especial ou superior.</div>`
             : ''
         }
+        ${(() => {
+          const vestCount = (ch.inventory || []).filter((it) => it.equipped && (it.catalogId === 'vestimenta' || ['camiseta_psikolera', 'faixas_da_videncia', 'joias_da_mente', 'tenis_lepidos', 'pe_de_coelho_as7'].includes(it.catalogId) || (it.desc || '').toLowerCase().includes('vestimenta'))).length;
+          const maxVest = (ch.generalPowers || []).includes('mochileiro') ? 3 : 2;
+          return vestCount > maxVest ? `<div class="tag tag-danger" style="margin-top:6px;">⚠ Limite de Vestimentas excedido (${vestCount}/${maxVest} equipadas).</div>` : '';
+        })()}
       </div>
 
       <div class="inventory-layout">
@@ -4957,6 +5058,7 @@
                             <strong>${esc(item.name)}</strong>
                             ${profLbl ? `<span class="tag" style="margin-left:4px;">${profLbl}</span>` : ''}
                             ${item.isFavorite ? `<span class="tag tag-accent" style="margin-left:4px;">★ Favorita</span>` : ''}
+                            ${!isProficientWithItem(ch, item) ? `<span class="tag tag-danger" style="margin-left:4px;">⚠ Sem Proficiência</span>` : ''}
                             ${
                               canConfig
                                 ? skillObj
@@ -5872,13 +5974,13 @@
       </div>
       <div style="display:grid;gap:10px;">
         <button class="upgrade-choice-card" data-cast-cost="${baseCost}" data-cast-form="Normal">
-          <strong>Forma Normal — ${baseCost} ${resLabel}</strong>
+          <strong>Forma Normal — ${baseCost} ${resLabel} ${baseCost > d.peLimit ? `<span class="tag tag-danger">⚠ Excede Limite/Turno (${d.peLimit})</span>` : ''}</strong>
           <span class="muted" style="font-size:12px;">${esc(r.desc)}</span>
         </button>
         ${
           r.discente
             ? `<button class="upgrade-choice-card" data-cast-cost="${baseCost + disExtra}" data-cast-form="Discente">
-                 <strong>Forma Discente — ${baseCost + disExtra} ${resLabel}</strong>
+                 <strong>Forma Discente — ${baseCost + disExtra} ${resLabel} ${(baseCost + disExtra) > d.peLimit ? `<span class="tag tag-danger">⚠ Excede Limite/Turno (${d.peLimit})</span>` : ''}</strong>
                  <span class="muted" style="font-size:12px;">${esc(r.discente)}</span>
                </button>`
             : ''
@@ -5886,7 +5988,7 @@
         ${
           r.verdadeiro
             ? `<button class="upgrade-choice-card" data-cast-cost="${baseCost + verExtra}" data-cast-form="Verdadeiro">
-                 <strong>Forma Verdadeira — ${baseCost + verExtra} ${resLabel}</strong>
+                 <strong>Forma Verdadeira — ${baseCost + verExtra} ${resLabel} ${(baseCost + verExtra) > d.peLimit ? `<span class="tag tag-danger">⚠ Excede Limite/Turno (${d.peLimit})</span>` : ''}</strong>
                  <span class="muted" style="font-size:12px;">${esc(r.verdadeiro)}</span>
                </button>`
             : ''
@@ -5907,9 +6009,42 @@
         if (d.usePD) ch.pd = curPool - cost;
         else ch.pe = curPool - cost;
         await saveActiveChar(true);
-        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT ${effDT}`);
-        modal.classList.remove('open');
-        renderSheet();
+        const ocDT = 20 + cost;
+        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT Custo ${ocDT} · DT Alvo ${effDT}`, 20, { attrKey: 'int', skillId: 'ocultismo', isAttack: false });
+        const last = state.rollLog[0];
+        const passed = last ? last.total >= ocDT : true;
+        if (passed) {
+          modal.classList.remove('open');
+          toast(`Passou no Custo do Paranormal (${last ? last.total : ''} ≥ DT ${ocDT})!`);
+          renderSheet();
+          return;
+        }
+        const failBy5 = last && (ocDT - last.total >= 5 || last.chosen === 1);
+        body.innerHTML = `
+          <div class="modal-header">
+            <h2 style="color:#fca5a5;">⚠ Falha no Custo do Paranormal (${last.total} < DT ${ocDT})</h2>
+            <button class="btn btn-sm" id="rc-fail-close">✕</button>
+          </div>
+          <p style="font-size:13px;">Você perdeu <strong>${cost} ${d.usePD ? 'PD' : 'SAN'}</strong>${failBy5 && !d.usePD ? ' e <strong>1 SAN Máxima permanente</strong> (falhou por 5+ ou 1 natural)' : ''} ao conjurar <strong>${esc(r.name)}</strong>.</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+            <button class="btn btn-sm" id="rc-fail-skip">Ignorar</button>
+            <button class="btn btn-sm btn-danger" id="rc-fail-apply">🧠 Descontar (-${cost} ${d.usePD ? 'PD' : 'SAN'}${failBy5 && !d.usePD ? ' / -1 Máx' : ''})</button>
+          </div>
+        `;
+        const closeFail = () => { modal.classList.remove('open'); renderSheet(); };
+        body.querySelector('#rc-fail-close').onclick = closeFail;
+        body.querySelector('#rc-fail-skip').onclick = closeFail;
+        body.querySelector('#rc-fail-apply').onclick = async () => {
+          if (d.usePD) {
+            ch.pd = Math.max(0, (ch.pd ?? d.pdMax) - cost);
+          } else {
+            if (failBy5) ch.bonusSanMax = (ch.bonusSanMax || 0) - 1;
+            ch.san = Math.max(0, (ch.san ?? d.sanMax) - cost);
+          }
+          await saveActiveChar(true);
+          toast(`Custo do Paranormal aplicado (-${cost} ${d.usePD ? 'PD' : 'SAN'}).`);
+          closeFail();
+        };
       };
     });
   }
