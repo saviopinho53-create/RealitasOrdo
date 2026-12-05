@@ -507,7 +507,7 @@
   // =========================================================================
   // ROLAGEM DE DADOS (INCLUINDO ATRIBUTOS NEGATIVOS)
   // =========================================================================
-  function rollOrdemDice(attrValue, bonus = 0, label = 'Teste', extraInfo = '') {
+  function rollOrdemDice(attrValue, bonus = 0, label = 'Teste', extraInfo = '', critMin = 20) {
     const numAttr = Number(attrValue);
     const safeAttr = Number.isFinite(numAttr) ? numAttr : 1;
     const isDisadvantage = safeAttr <= 0;
@@ -518,7 +518,8 @@
     }
     const chosen = isDisadvantage ? Math.min(...rolls) : Math.max(...rolls);
     const total = chosen + bonus;
-    const critNote = chosen === 20 ? 'CRÍTICO NATURAL!' : chosen === 1 ? 'DESASTRE (1)' : '';
+    const isCrit = chosen >= (critMin || 20);
+    const critNote = isCrit ? (chosen === 20 ? 'CRÍTICO NATURAL!' : `CRÍTICO (${chosen} ≥ ${critMin})!`) : chosen === 1 ? 'DESASTRE (1)' : '';
 
     state.rollLog.unshift({
       id: uid('roll'),
@@ -560,6 +561,98 @@
       total,
       critNote: '',
       extraInfo: 'Rolagem de Dano'
+    });
+    if (state.rollLog.length > 25) state.rollLog.pop();
+    renderDiceDrawer(true);
+  }
+
+  function getWeaponCombatProfile(w, ch) {
+    const isRanged = (w.subtype && (w.subtype.includes('fogo') || w.subtype.includes('disparo'))) || (w.range && w.range !== '—' && w.range !== 'Corpo a corpo');
+    const mods = w.mods || [];
+    const malds = w.maldicoes || [];
+    const rawDmg = String(w.dmg || '1d4').trim();
+    const m = rawDmg.match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+    let count = m ? parseInt(m[1], 10) : 1;
+    const sides = m ? parseInt(m[2], 10) : 4;
+    let flat = m && m[3] ? parseInt(m[3], 10) : 0;
+
+    if (mods.includes('calibre_grosso') || malds.includes('empuxo')) count += 1;
+    if (mods.includes('cruel')) flat += 2;
+    if (!isRanged) flat += Number(ch.attrs?.for ?? 0);
+
+    const critStr = String(w.crit || '20/2x').trim();
+    const cm = critStr.match(/^(\d+)(?:\/(\d+)x)?$/i) || critStr.match(/(\d+)x/i);
+    let critMin = 20;
+    let critMult = 2;
+    if (critStr.includes('/')) {
+      const parts = critStr.split('/');
+      critMin = parseInt(parts[0], 10) || 20;
+      critMult = parseInt(parts[1], 10) || 2;
+    } else if (cm) {
+      if (critStr.toLowerCase().includes('x')) critMult = parseInt(cm[1], 10) || 2;
+      else critMin = parseInt(cm[1], 10) || 20;
+    }
+    if (mods.includes('perigosa') || mods.includes('mira_laser')) critMin = Math.max(2, critMin - 2);
+    if (malds.includes('predadora')) {
+      const span = Math.max(1, 21 - critMin);
+      critMin = Math.max(2, 21 - span * 2);
+    }
+
+    const hasLancinante = malds.includes('lancinante');
+    const hasErosiva = malds.includes('erosiva');
+    const fmtFlat = flat === 0 ? '' : flat > 0 ? `+${flat}` : `${flat}`;
+    const baseLabel = `${count}d${sides}${fmtFlat}${hasLancinante ? ' +1d8 Sangue' : ''}${hasErosiva ? ' +1d8 Morte' : ''}`;
+    const critCount = count * critMult;
+    const critLabel = `${critCount}d${sides}${fmtFlat}${hasLancinante ? ` +${critMult}d8 Sangue` : ''}${hasErosiva ? ' +1d8 Morte' : ''}`;
+
+    return {
+      isRanged,
+      count,
+      sides,
+      flat,
+      critMin,
+      critMult,
+      hasLancinante,
+      hasErosiva,
+      baseLabel,
+      critLabel
+    };
+  }
+
+  function rollWeaponDamage(w, ch, isCrit = false) {
+    const prof = getWeaponCombatProfile(w, ch);
+    const diceCount = Math.min(40, isCrit ? prof.count * prof.critMult : prof.count);
+    const rolls = [];
+    for (let i = 0; i < diceCount; i++) rolls.push(Math.floor(Math.random() * prof.sides) + 1);
+    let extraText = [];
+    let extraSum = 0;
+
+    if (prof.hasLancinante) {
+      const lCount = isCrit ? prof.critMult : 1;
+      const lRolls = [];
+      for (let i = 0; i < lCount; i++) lRolls.push(Math.floor(Math.random() * 8) + 1);
+      const lSum = lRolls.reduce((a, b) => a + b, 0);
+      extraSum += lSum;
+      extraText.push(`Sangue [${lRolls.join(',')}]`);
+    }
+    if (prof.hasErosiva) {
+      const eRoll = Math.floor(Math.random() * 8) + 1;
+      extraSum += eRoll;
+      extraText.push(`Morte [${eRoll}]`);
+    }
+
+    const total = rolls.reduce((a, b) => a + b, 0) + prof.flat + extraSum;
+    state.rollLog.unshift({
+      id: uid('dmg'),
+      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      label: `${isCrit ? '⚡ Crítico' : '💥 Dano'}: ${w.name}`,
+      formula: isCrit ? prof.critLabel : prof.baseLabel,
+      rolls,
+      chosen: rolls.reduce((a, b) => a + b, 0),
+      bonus: prof.flat + extraSum,
+      total,
+      critNote: isCrit ? `CRÍTICO ${prof.critMult}x` : '',
+      extraInfo: extraText.length ? `Extras: ${extraText.join(' · ')}` : (isCrit ? 'Acerto Crítico' : 'Rolagem de Dano')
     });
     if (state.rollLog.length > 25) state.rollLog.pop();
     renderDiceDrawer(true);
@@ -881,19 +974,144 @@
     return String(req);
   }
 
+  const SITE_THEME_KEY = 'ordem_site_theme_v1';
+
+  function getSiteTheme() {
+    try {
+      const raw = window.localStorage?.getItem(SITE_THEME_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore */ }
+    return { mode: 'none', customColor: '#38bdf8' };
+  }
+
+  function saveSiteTheme(themeObj) {
+    try {
+      window.localStorage?.setItem(SITE_THEME_KEY, JSON.stringify(themeObj));
+    } catch (e) { /* ignore */ }
+  }
+
+  function hexToRgbTuple(hex) {
+    const m = String(hex || '').trim().match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+    if (!m) return [56, 189, 248];
+    return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+  }
+
+  function applyThemeSpec(spec) {
+    const body = document.body;
+    const clearCustom = () => {
+      ['--accent', '--accent-soft', '--accent-glow', '--border-subtle', '--border-strong'].forEach((v) => body.style.removeProperty(v));
+    };
+    if (!spec || spec.mode === 'none') {
+      clearCustom();
+      body.setAttribute('data-affinity', 'none');
+      return;
+    }
+    if (spec.mode === 'custom' && spec.customColor) {
+      body.setAttribute('data-affinity', 'none');
+      const [r, g, b] = hexToRgbTuple(spec.customColor);
+      body.style.setProperty('--accent', spec.customColor);
+      body.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.16)`);
+      body.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.42)`);
+      body.style.setProperty('--border-subtle', `rgba(${r}, ${g}, ${b}, 0.24)`);
+      body.style.setProperty('--border-strong', `rgba(${r}, ${g}, ${b}, 0.48)`);
+      return;
+    }
+    clearCustom();
+    body.setAttribute('data-affinity', spec.mode);
+  }
+
   function updateThemeForActive() {
     const ch = getActiveChar();
-    const isMon = ch && ['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(ch.trackId);
-    const monEl = ch?.customChoices?.monstruosoElement;
-    let affinity = 'none';
     if (state.view === 'sheet' && ch) {
+      if (ch.customTheme && ch.customTheme.mode && ch.customTheme.mode !== 'auto') {
+        applyThemeSpec(ch.customTheme);
+        return;
+      }
+      const isMon = ['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(ch.trackId);
+      const monEl = ch?.customChoices?.monstruosoElement;
       if (isMon && monEl) {
-        affinity = monEl;
-      } else if (ch.nex >= 50 && ch.affinity && ch.affinity !== 'none') {
-        affinity = ch.affinity;
+        applyThemeSpec({ mode: monEl });
+        return;
+      }
+      if (ch.nex >= 50 && ch.affinity && ch.affinity !== 'none') {
+        applyThemeSpec({ mode: ch.affinity });
+        return;
       }
     }
-    document.body.setAttribute('data-affinity', affinity);
+    applyThemeSpec(getSiteTheme());
+  }
+
+  function openThemeModal(scope = 'site') {
+    const modal = document.getElementById('modal-theme');
+    const body = document.getElementById('modal-theme-body');
+    const ch = scope === 'sheet' ? getActiveChar() : null;
+    if (scope === 'sheet' && !ch) return;
+
+    const current = scope === 'sheet'
+      ? (ch.customTheme || { mode: 'auto', customColor: '#38bdf8' })
+      : getSiteTheme();
+
+    const presets = [
+      ...(scope === 'sheet' ? [{ id: 'auto', name: 'Automático (Afinidade / Site)', color: '#94a3b8' }] : []),
+      { id: 'none', name: 'Azul Tático (Padrão)', color: '#38bdf8' },
+      { id: 'sangue', name: 'Sangue (Carmesim)', color: '#f87171' },
+      { id: 'morte', name: 'Morte (Cinza/Prata)', color: '#e2e8f0' },
+      { id: 'conhecimento', name: 'Conhecimento (Dourado)', color: '#facc15' },
+      { id: 'energia', name: 'Energia (Violeta)', color: '#c084fc' },
+      { id: 'esmeralda', name: 'Esmeralda', color: '#34d399' },
+      { id: 'ciano', name: 'Ciano', color: '#22d3ee' }
+    ];
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h2 style="margin:0;font-size:17px;">🎨 ${scope === 'sheet' ? `Cor da Ficha: ${esc(ch.name)}` : 'Cor / Tema do Site'}</h2>
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">
+            ${scope === 'sheet' ? 'Personalize apenas esta ficha ou deixe no automático.' : 'Altera a paleta global do terminal em todas as telas.'}
+          </p>
+        </div>
+        <button class="btn btn-sm" id="thm-close">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;">
+        ${presets.map((p) => `
+          <button class="btn btn-sm ${current.mode === p.id ? 'btn-primary' : ''}" data-thm-preset="${p.id}" style="justify-content:flex-start;gap:8px;">
+            <span style="width:12px;height:12px;border-radius:50%;background:${p.color};display:inline-block;flex-shrink:0;"></span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.name)}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-card);">
+        <label class="muted" style="font-size:12.5px;flex:1;">Cor Personalizada (Hex):</label>
+        <input type="color" id="thm-custom-color" value="${esc(current.customColor || '#38bdf8')}" style="width:44px;height:32px;padding:2px;cursor:pointer;" />
+        <button class="btn btn-xs btn-accent-outline" id="thm-apply-custom">Aplicar Cor</button>
+      </div>
+    `;
+
+    modal.classList.add('open');
+    const closeThm = () => modal.classList.remove('open');
+    body.querySelector('#thm-close').onclick = closeThm;
+
+    const applyChoice = async (spec) => {
+      if (scope === 'sheet') {
+        ch.customTheme = spec.mode === 'auto' ? null : spec;
+        await saveActiveChar(true);
+        updateThemeForActive();
+        toast('Cor da ficha atualizada!');
+      } else {
+        saveSiteTheme(spec);
+        updateThemeForActive();
+        toast('Tema do site atualizado!');
+      }
+      closeThm();
+    };
+
+    body.querySelectorAll('[data-thm-preset]').forEach((b) => {
+      b.onclick = () => applyChoice({ mode: b.dataset.thmPreset, customColor: current.customColor || '#38bdf8' });
+    });
+    body.querySelector('#thm-apply-custom').onclick = () => {
+      const hex = body.querySelector('#thm-custom-color').value || '#38bdf8';
+      applyChoice({ mode: 'custom', customColor: hex });
+    };
   }
 
   function updateSyncBadge() {
@@ -2004,7 +2222,10 @@
                      </button>`
                   : ''
               }
+              <button class="btn btn-sm" id="sh-interlude" title="Ações de Interlúdio (Dormir, Relaxar, Alimentar-se)">🌙 Interlúdio</button>
+              <button class="btn btn-sm" id="sh-sheet-theme" title="Escolher cor personalizada para esta ficha">🎨 Cor</button>
               <button class="btn btn-sm" id="sh-perm-mods" title="Ajustes Permanentes em PV, PE, SAN, PD e Defesa">⚙ Máx. Perm.</button>
+              <button class="btn btn-sm" id="sh-export-json" title="Exportar ficha em JSON">📤 JSON</button>
               <button class="btn btn-sm" id="sh-save-btn">💾 Salvar</button>
               <button class="btn btn-sm" id="sh-back-lib">${state.campaignPreviewAgent && state.activeId === ch.id ? '← Voltar à Campanha' : 'Biblioteca'}</button>
             </div>
@@ -2167,6 +2388,23 @@
 
     container.querySelector('#sh-back-lib').onclick = () => setView(state.campaignPreviewAgent && state.activeId === ch.id ? 'campaigns' : 'library');
     container.querySelector('#sh-perm-mods').onclick = () => openPermanentModsModal();
+    const interBtn = container.querySelector('#sh-interlude');
+    if (interBtn) interBtn.onclick = () => openInterludeModal();
+    const shThemeBtn = container.querySelector('#sh-sheet-theme');
+    if (shThemeBtn) shThemeBtn.onclick = () => openThemeModal('sheet');
+    const shExpBtn = container.querySelector('#sh-export-json');
+    if (shExpBtn) {
+      shExpBtn.onclick = () => {
+        const blob = new Blob([JSON.stringify(ch, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(ch.name || 'agente').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast('Ficha exportada em JSON!');
+      };
+    }
     const rdBtn = container.querySelector('#sh-edit-rd');
     if (rdBtn) rdBtn.onclick = () => openCustomResistancesModal();
     container.querySelector('#sh-save-btn').onclick = () => saveActiveChar(false);
@@ -2631,6 +2869,110 @@
     });
   }
 
+  function openInterludeModal() {
+    const ch = getActiveChar();
+    if (!ch) return;
+    const d = computeDerived(ch);
+    const modal = document.getElementById('modal-interlude');
+    const body = document.getElementById('modal-interlude-body');
+    const baseRec = d.isSurvivor ? (d.stage || 1) : Math.max(1, Math.floor((d.effNex || 5) / 5));
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h2 style="margin:0;font-size:17px;">🌙 Ações de Interlúdio</h2>
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">Recuperação base do agente: <strong>${baseRec}</strong> (${d.isSurvivor ? `Estágio ${d.stage}` : `NEX ${d.effNex}% / 5`}).</p>
+        </div>
+        <button class="btn btn-sm" id="int-close">✕</button>
+      </div>
+
+      <div style="display:grid;gap:10px;margin-top:10px;">
+        <div class="ability-card">
+          <div class="ability-card-head">
+            <h4>🛏 Dormir (Recupera PV e ${d.usePD ? 'PD' : 'PE'})</h4>
+          </div>
+          <p class="muted" style="font-size:12px;margin:4px 0 8px;">Escolha a condição do descanso:</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-xs" data-int-sleep="0.5">Precária (0.5× → +${Math.max(1, Math.floor(baseRec * 0.5))})</button>
+            <button class="btn btn-xs btn-accent-outline" data-int-sleep="1">Normal (1× → +${baseRec})</button>
+            <button class="btn btn-xs btn-accent-outline" data-int-sleep="2">Confortável (2× → +${baseRec * 2})</button>
+            <button class="btn btn-xs btn-primary" data-int-sleep="3">Luxuosa (3× → +${baseRec * 3})</button>
+          </div>
+        </div>
+
+        <div class="ability-card">
+          <div class="ability-card-head">
+            <h4>☕ Relaxar (Recupera ${d.usePD ? 'PD' : 'Sanidade'})</h4>
+            <button class="btn btn-xs btn-accent-outline" id="int-relax">Recuperar +${baseRec} ${d.usePD ? 'PD' : 'SAN'}</button>
+          </div>
+          <p class="muted" style="font-size:12px;margin:0;">Descanso mental em interlúdio; reduz estresse e recupera ${d.usePD ? 'Determinação' : 'Sanidade'}.</p>
+        </div>
+
+        <div class="ability-card">
+          <div class="ability-card-head">
+            <h4>🍲 Alimentar-se</h4>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-xs" id="int-eat-pv">+1d6 PV</button>
+              <button class="btn btn-xs" id="int-eat-pe">+1d6 ${d.usePD ? 'PD' : 'PE'}</button>
+            </div>
+          </div>
+          <p class="muted" style="font-size:12px;margin:0;">Refeição nutritiva durante a cena de interlúdio.</p>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add('open');
+    const closeInt = () => modal.classList.remove('open');
+    body.querySelector('#int-close').onclick = closeInt;
+
+    body.querySelectorAll('[data-int-sleep]').forEach((b) => {
+      b.onclick = async () => {
+        const mult = Number(b.dataset.intSleep) || 1;
+        const rec = Math.max(1, Math.floor(baseRec * mult));
+        ch.pv = Math.min(d.pvMax, (ch.pv ?? d.pvMax) + rec);
+        if (ch.pv > 0) ch.dyingRounds = 0;
+        if (d.usePD) {
+          ch.pd = Math.min(d.pdMax, (ch.pd ?? d.pdMax) + rec);
+          if (ch.pd > 0) ch.insaneRounds = 0;
+        } else {
+          ch.pe = Math.min(d.peMax, (ch.pe ?? d.peMax) + rec);
+        }
+        await saveActiveChar(true);
+        closeInt();
+        toast(`Dormiu: +${rec} PV e +${rec} ${d.usePD ? 'PD' : 'PE'}!`);
+        renderSheet();
+      };
+    });
+
+    body.querySelector('#int-relax').onclick = async () => {
+      if (d.usePD) {
+        ch.pd = Math.min(d.pdMax, (ch.pd ?? d.pdMax) + baseRec);
+        if (ch.pd > 0) ch.insaneRounds = 0;
+      } else {
+        ch.san = Math.min(d.sanMax, (ch.san ?? d.sanMax) + baseRec);
+        if (ch.san > 0) ch.insaneRounds = 0;
+      }
+      await saveActiveChar(true);
+      closeInt();
+      toast(`Relaxou: +${baseRec} ${d.usePD ? 'PD' : 'SAN'}!`);
+      renderSheet();
+    };
+
+    const eatRoll = async (targetKey, label) => {
+      const r = Math.floor(Math.random() * 6) + 1;
+      const maxV = targetKey === 'pv' ? d.pvMax : targetKey === 'pd' ? d.pdMax : d.peMax;
+      ch[targetKey] = Math.min(maxV, (ch[targetKey] ?? maxV) + r);
+      if (targetKey === 'pv' && ch.pv > 0) ch.dyingRounds = 0;
+      if (targetKey === 'pd' && ch.pd > 0) ch.insaneRounds = 0;
+      await saveActiveChar(true);
+      closeInt();
+      toast(`Alimentou-se: +${r} ${label} (1d6)!`);
+      renderSheet();
+    };
+    body.querySelector('#int-eat-pv').onclick = () => eatRoll('pv', 'PV');
+    body.querySelector('#int-eat-pe').onclick = () => eatRoll(d.usePD ? 'pd' : 'pe', d.usePD ? 'PD' : 'PE');
+  }
+
   // =========================================================================
   // ABA 1: ATRIBUTOS, PERÍCIAS & COMBATE
   // =========================================================================
@@ -2674,11 +3016,12 @@
                 ? `<p class="muted" style="font-size:12.5px;margin:0;">Nenhuma arma no inventário. Adicione armas na aba <strong>Inventário & Catálogo</strong>.</p>`
                 : weapons
                     .map((w) => {
-                      const isRanged = (w.subtype && (w.subtype.includes('fogo') || w.subtype.includes('disparo'))) || (w.range && w.range !== '—' && w.range !== 'Corpo a corpo');
+                      const wp = getWeaponCombatProfile(w, ch);
+                      const isRanged = wp.isRanged;
                       const skillId = isRanged ? 'pontaria' : 'luta';
                       const attrKey = isRanged ? 'agi' : w.agile ? 'agi' : 'for';
                       const skillState = ch.skills[skillId] || { tier: 0, other: 0 };
-                      let atkBonus = Number(skillState.tier || 0) + Number(skillState.other || 0);
+                      let atkBonus = Number(skillState.tier || 0) + Number(skillState.other || 0) + getEquipSkillBonus(ch, skillId);
                       if ((w.mods || []).includes('certeira') || (w.mods || []).includes('alongada')) atkBonus += 2;
                       const profLbl = getProfLabel(w.prof);
                       const matchingAmmo = d.useAmmoCount && isRanged
@@ -2691,7 +3034,7 @@
                             <div>
                               <strong>${esc(w.name)}</strong>
                               <div class="mono muted" style="font-size:11px;">
-                                ${profLbl ? `${profLbl} · ` : ''}${isRanged ? 'Pontaria' : 'Luta'} (${attrKey.toUpperCase()}) · Dano ${esc(w.dmg || '—')} · Crít ${esc(w.crit || '20/2x')} · ${esc(w.range || 'Corpo a corpo')}
+                                ${profLbl ? `${profLbl} · ` : ''}${isRanged ? 'Pontaria' : 'Luta'} (${attrKey.toUpperCase()}) · Dano ${esc(wp.baseLabel)} · Crít ${wp.critMin}/${wp.critMult}x · ${esc(w.range || 'Corpo a corpo')}
                               </div>
                             </div>
                             <div style="display:flex;gap:4px;align-items:center;">
@@ -2700,12 +3043,13 @@
                             </div>
                           </div>
                           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
+                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
                               🎲 Ataque (+${atkBonus})
                             </button>
                             ${
                               w.dmg && w.dmg !== '—'
-                                ? `<button class="btn btn-xs" data-roll-dmg="${esc(w.dmg)}" data-name="${esc(w.name)}">💥 Dano (${esc(w.dmg)})</button>`
+                                ? `<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0">💥 Dano (${esc(wp.baseLabel)})</button>
+                                   <button class="btn btn-xs btn-danger" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="1">⚡ Crítico (${esc(wp.critLabel)})</button>`
                                 : ''
                             }
                           </div>
@@ -2976,7 +3320,15 @@
             renderOverviewTab(root, ch, computeDerived(ch));
           }
         }
-        rollOrdemDice(attrVal, bonus, `Ataque: ${btn.dataset.name}`);
+        const critMin = Number(btn.dataset.critMin) || 20;
+        rollOrdemDice(attrVal, bonus, `Ataque: ${btn.dataset.name}`, `Margem de Crítico: ${critMin}+`, critMin);
+      };
+    });
+
+    root.querySelectorAll('[data-roll-wpn-dmg]').forEach((btn) => {
+      btn.onclick = () => {
+        const w = (ch.inventory || []).find((x) => x.uid === btn.dataset.rollWpnDmg);
+        if (w) rollWeaponDamage(w, ch, btn.dataset.crit === '1');
       };
     });
 
@@ -5996,7 +6348,7 @@
       state.campaignUnsub = FB.subscribeCampaign(camp.id, (updated) => {
         const idx = state.campaigns.findIndex((x) => x.id === updated.id);
         const prev = idx >= 0 ? state.campaigns[idx] : null;
-        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {} }) : '';
+        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {}, cl: c.clues || [], gm: c.gmNotes || '' }) : '';
         const changed = sig(prev) !== sig(updated) || Boolean(prev?._cloudSynced) !== Boolean(updated._cloudSynced);
         if (idx >= 0) state.campaigns[idx] = updated;
         else state.campaigns.unshift(updated);
@@ -6145,6 +6497,50 @@
             `}
         </div>
       </div>
+
+      <!-- Diário de Investigação & Pistas (Tempo Real) -->
+      <div class="panel" style="margin-top:16px;">
+        <div class="panel-header">
+          <h3 class="panel-title">🕵️ Diário de Investigação & Pistas (${(camp.clues || []).length})</h3>
+        </div>
+        <div class="powers-layout">
+          <div>
+            <div style="display:grid;gap:8px;margin-bottom:12px;">
+              <input type="text" id="clue-title-inp" placeholder="Título da pista ou anotação..." />
+              <textarea id="clue-desc-inp" rows="2" placeholder="Detalhes da pista, local ou evidência..."></textarea>
+              <button class="btn btn-xs btn-primary" id="clue-add-btn" style="justify-self:start;">+ Adicionar Pista Compartilhada</button>
+            </div>
+            ${
+              (camp.clues || []).length === 0
+                ? `<p class="muted" style="font-size:12.5px;">Nenhuma pista registrada na investigação ainda.</p>`
+                : (camp.clues || []).map((cl) => `
+                    <div class="ability-card">
+                      <div class="ability-card-head">
+                        <div>
+                          <h4>🔍 ${esc(cl.title)}</h4>
+                          <div class="mono muted" style="font-size:10.5px;">Por ${esc(cl.author || 'Agente')} · ${esc(cl.time || '')}</div>
+                        </div>
+                        ${isGM || cl.authorUid === actor.uid ? `<button class="btn btn-xs btn-danger" data-del-clue="${esc(cl.id)}">✕</button>` : ''}
+                      </div>
+                      ${cl.desc ? `<p style="margin:6px 0 0;font-size:12.5px;white-space:pre-wrap;">${esc(cl.desc)}</p>` : ''}
+                    </div>
+                  `).join('')
+            }
+          </div>
+          ${
+            isGM
+              ? `<div>
+                   <h4 style="margin:0 0 6px;font-size:13.5px;">🔒 Notas Privadas do Mestre</h4>
+                   <p class="muted" style="font-size:11.5px;margin:0 0 8px;">Visível apenas para o Mestre (oculto para jogadores).</p>
+                   <textarea id="camp-gm-notes" rows="6" placeholder="Segredos da cena, planos dos vilões, DTs ocultas...">${esc(camp.gmNotes || '')}</textarea>
+                   <button class="btn btn-xs btn-accent-outline" id="camp-gm-notes-save" style="margin-top:8px;">💾 Salvar Notas do Mestre</button>
+                 </div>`
+              : `<div style="padding:18px;border:1px dashed var(--border-subtle);border-radius:var(--radius-md);text-align:center;">
+                   <p class="muted" style="font-size:12.5px;margin:0;">Todas as pistas adicionadas aqui são sincronizadas em tempo real para todos os membros da mesa.</p>
+                 </div>`
+          }
+        </div>
+      </div>
     `;
 
     container.querySelector('#camp-back-list').onclick = () => {
@@ -6219,6 +6615,60 @@
         setView('sheet');
       };
     });
+
+    const addClueBtn = container.querySelector('#clue-add-btn');
+    if (addClueBtn) {
+      addClueBtn.onclick = async () => {
+        const tInp = container.querySelector('#clue-title-inp');
+        const dInp = container.querySelector('#clue-desc-inp');
+        const title = (tInp?.value || '').trim();
+        const desc = (dInp?.value || '').trim();
+        if (!title) return toast('Informe o título da pista.');
+        const nextClues = [
+          {
+            id: uid('clue'),
+            title,
+            desc,
+            author: actor.name,
+            authorUid: actor.uid,
+            time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          },
+          ...(camp.clues || [])
+        ];
+        const updated = await FB.updateCampaign(camp.id, { clues: nextClues });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        toast('Pista adicionada ao diário!');
+        renderCampaigns();
+      };
+    }
+
+    container.querySelectorAll('[data-del-clue]').forEach((b) => {
+      b.onclick = async () => {
+        const nextClues = (camp.clues || []).filter((c) => c.id !== b.dataset.delClue);
+        const updated = await FB.updateCampaign(camp.id, { clues: nextClues });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        renderCampaigns();
+      };
+    });
+
+    const saveGmNotesBtn = container.querySelector('#camp-gm-notes-save');
+    if (saveGmNotesBtn) {
+      saveGmNotesBtn.onclick = async () => {
+        const notesVal = container.querySelector('#camp-gm-notes')?.value || '';
+        const updated = await FB.updateCampaign(camp.id, { gmNotes: notesVal });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
+        toast('Notas privadas do Mestre salvas!');
+      };
+    }
 
     container.querySelectorAll('[data-camp-rem-ag]').forEach((b) => {
       b.onclick = async () => {
@@ -6418,6 +6868,8 @@
       };
     });
 
+    const siteThemeBtn = document.getElementById('btn-site-theme');
+    if (siteThemeBtn) siteThemeBtn.onclick = () => openThemeModal('site');
     document.getElementById('btn-quick-roll').onclick = () => rollOrdemDice(1, 0, 'Rolagem Livre (1d20)');
     document.getElementById('btn-firebase-cfg').onclick = openFirebaseModal;
     document.getElementById('dice-drawer-toggle').onclick = () => document.getElementById('dice-drawer').classList.toggle('collapsed');
