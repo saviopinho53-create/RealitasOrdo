@@ -2987,11 +2987,16 @@
     const tgtSel = body.querySelector('#ad-target');
     const prevEl = body.querySelector('#ad-preview');
 
+    const massiveThreshold = Math.max(1, Math.floor(d.pvMax / 2));
+
     const updatePrev = () => {
       const raw = Math.max(0, Number(amtInp.value) || 0);
       const rd = getMatchingRdValue(d.resistances, typeSel.value);
       const fin = Math.max(0, raw - rd);
-      prevEl.innerHTML = `Dano bruto: <strong>${raw}</strong> · RD (${esc(typeSel.value)}): <strong>${rd}</strong> → <strong style="color:#f87171;">Dano Final: ${fin}</strong>`;
+      const curPv = ch.pv ?? d.pvMax;
+      const isMassive = tgtSel.value === 'pv' && fin >= massiveThreshold && (curPv - fin) > 0;
+      prevEl.innerHTML = `Dano bruto: <strong>${raw}</strong> · RD (${esc(typeSel.value)}): <strong>${rd}</strong> → <strong style="color:#f87171;">Dano Final: ${fin}</strong>` +
+        (isMassive ? `<div style="margin-top:6px;color:#fca5a5;font-size:12px;font-weight:600;">⚠ DANO MASSIVO (≥ ${massiveThreshold} PV)! Exige Fortitude DT 15 ou cai a 0 PV (Morrendo).</div>` : '');
       return fin;
     };
     typeSel.onchange = () => {
@@ -2999,6 +3004,7 @@
       else tgtSel.value = 'pv';
       updatePrev();
     };
+    tgtSel.onchange = updatePrev;
     amtInp.oninput = updatePrev;
     updatePrev();
 
@@ -3013,9 +3019,61 @@
       const curV = ch[tgt] ?? maxV;
       ch[tgt] = Math.max(0, curV - fin);
       await saveActiveChar(true);
-      closeAd();
-      toast(`Sofreu ${fin} de dano (${typeSel.value}) em ${tgt.toUpperCase()}.`);
-      renderSheet();
+
+      const triggeredMassive = tgt === 'pv' && fin >= massiveThreshold && ch.pv > 0;
+      if (!triggeredMassive) {
+        closeAd();
+        toast(`Sofreu ${fin} de dano (${typeSel.value}) em ${tgt.toUpperCase()}.`);
+        renderSheet();
+        return;
+      }
+
+      // Etapa de Teste de Dano Massivo (Fortitude DT 15)
+      const fortSt = ch.skills?.fortitude || { tier: 0, other: 0 };
+      const fortBonus = Number(fortSt.tier || 0) + Number(fortSt.other || 0) + getEquipSkillBonus(ch, 'fortitude');
+      const vigVal = ch.attrs?.vig ?? 1;
+      body.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <h2 style="margin:0;font-size:17px;color:#fca5a5;">⚠ Dano Massivo (${fin} PV ≥ ${massiveThreshold})</h2>
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">Regra OPRPG: faça um teste de <strong>Fortitude DT 15</strong>. Se falhar, cai inconsciente e Morrendo (0 PV).</p>
+          </div>
+          <button class="btn btn-sm" id="dm-close">✕</button>
+        </div>
+        <div style="display:grid;gap:10px;margin-top:12px;">
+          <div id="dm-roll-res" class="ability-card" style="margin:0;font-size:12.5px;">
+            Vigor: <strong>${vigVal}</strong> · Bônus de Fortitude: <strong>+${fortBonus}</strong> · <strong>DT 15</strong>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="btn btn-sm btn-accent-outline" id="dm-roll">🎲 Rolar Fortitude (+${fortBonus})</button>
+            <button class="btn btn-sm" id="dm-pass">✓ Passou (Manter ${ch.pv} PV)</button>
+            <button class="btn btn-sm btn-danger" id="dm-fail">💀 Falhou (0 PV + Morrendo)</button>
+          </div>
+        </div>
+      `;
+      body.querySelector('#dm-close').onclick = () => { closeAd(); renderSheet(); };
+      body.querySelector('#dm-pass').onclick = () => {
+        closeAd();
+        toast(`Resistiu ao Dano Massivo! PV atual: ${ch.pv}/${d.pvMax}.`);
+        renderSheet();
+      };
+      body.querySelector('#dm-fail').onclick = async () => {
+        ch.pv = 0;
+        if (!ch.conditions) ch.conditions = [];
+        if (!ch.conditions.includes('inconsciente')) ch.conditions.push('inconsciente');
+        await saveActiveChar(true);
+        closeAd();
+        toast(`${ch.name} falhou no Dano Massivo e caiu Morrendo (0 PV)!`);
+        renderSheet();
+      };
+      body.querySelector('#dm-roll').onclick = () => {
+        rollOrdemDice(vigVal, fortBonus, 'Fortitude (Dano Massivo)', 'DT 15 — Falha cai a 0 PV');
+        const last = state.rollLog[0];
+        if (last) {
+          const ok = last.total >= 15;
+          body.querySelector('#dm-roll-res').innerHTML = `Resultado: <strong>${last.total}</strong> (${esc(last.formula)} → [${last.rolls.join(', ')}]) · <strong style="color:${ok ? 'var(--success)' : '#f87171'};">${ok ? 'PASSOU (DT 15)!' : 'FALHOU (DT 15)! Clique em "Falhou" para cair a 0 PV.'}</strong>`;
+        }
+      };
     };
   }
 
