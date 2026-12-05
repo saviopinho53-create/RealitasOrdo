@@ -22,6 +22,7 @@
     activeCampaignId: null,
     pendingCampInvite: null,
     campaignUnsub: null,
+    subscribedCampaignId: null,
     activeId: null,
     rollLog: [],
     filters: {
@@ -914,6 +915,11 @@
     else if (viewName === 'sheet') renderSheet();
     else if (viewName === 'creatures') renderCreatures();
     else if (viewName === 'campaigns') renderCampaigns();
+    if (viewName !== 'campaigns' && state.campaignUnsub) {
+      state.campaignUnsub();
+      state.campaignUnsub = null;
+      state.subscribedCampaignId = null;
+    }
   }
 
   // =========================================================================
@@ -5771,12 +5777,12 @@
     const container = document.getElementById('view-campaigns');
     const actor = FB.getActor();
 
-    if (state.campaignUnsub) {
-      state.campaignUnsub();
-      state.campaignUnsub = null;
-    }
-
     if (!state.activeCampaignId) {
+      if (state.campaignUnsub) {
+        state.campaignUnsub();
+        state.campaignUnsub = null;
+        state.subscribedCampaignId = null;
+      }
       container.innerHTML = `
         <div class="panel" style="margin-bottom:16px;">
           <div class="panel-header">
@@ -5897,13 +5903,24 @@
       : 'https://ordem-paranormal-dbb9b.web.app/';
     const shareUrl = `${baseHref}?cid=${encodeURIComponent(camp.id)}&camp=${encodeURIComponent(camp.code)}`;
 
-    state.campaignUnsub = FB.subscribeCampaign(camp.id, (updated) => {
-      const idx = state.campaigns.findIndex((x) => x.id === updated.id);
-      if (idx >= 0) state.campaigns[idx] = updated;
-      if (state.view === 'campaigns' && state.activeCampaignId === updated.id) {
-        renderCampaigns();
-      }
-    });
+    const prevSelAgent = container.querySelector('#camp-add-agent-sel')?.value || '';
+    const prevSelThreat = container.querySelector('#cmb-threat-sel')?.value || '';
+
+    if (state.subscribedCampaignId !== camp.id) {
+      if (state.campaignUnsub) state.campaignUnsub();
+      state.subscribedCampaignId = camp.id;
+      state.campaignUnsub = FB.subscribeCampaign(camp.id, (updated) => {
+        const idx = state.campaigns.findIndex((x) => x.id === updated.id);
+        const prev = idx >= 0 ? state.campaigns[idx] : null;
+        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {} }) : '';
+        const changed = sig(prev) !== sig(updated) || Boolean(prev?._cloudSynced) !== Boolean(updated._cloudSynced);
+        if (idx >= 0) state.campaigns[idx] = updated;
+        else state.campaigns.unshift(updated);
+        if (changed && state.view === 'campaigns' && state.activeCampaignId === updated.id) {
+          renderCampaigns();
+        }
+      });
+    }
 
     container.innerHTML = `
       <div class="panel" style="margin-bottom:16px;">
@@ -6055,6 +6072,15 @@
       };
     }
 
+    if (prevSelAgent) {
+      const selAg = container.querySelector('#camp-add-agent-sel');
+      if (selAg) selAg.value = prevSelAgent;
+    }
+    if (prevSelThreat) {
+      const selTh = container.querySelector('#cmb-threat-sel');
+      if (selTh) selTh.value = prevSelThreat;
+    }
+
     container.querySelector('#camp-add-agent-btn').onclick = async () => {
       const aid = container.querySelector('#camp-add-agent-sel').value;
       const ch = (state.characters || []).find((x) => x.id === aid);
@@ -6064,9 +6090,13 @@
       const idx = nextAgents.findIndex((a) => a.id === ch.id);
       if (idx >= 0) nextAgents[idx] = payload;
       else nextAgents.push(payload);
-      await FB.updateCampaign(camp.id, { agents: nextAgents });
-      state.campaigns = await FB.listCampaigns();
-      toast(`${ch.name} adicionado à campanha!`);
+      const updated = await FB.updateCampaign(camp.id, { agents: nextAgents });
+      if (updated) {
+        const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+        if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        if (updated._cloudError) toast(`Salvo localmente (Nuvem: ${updated._cloudError}).`);
+        else toast(`${ch.name} adicionado à campanha!`);
+      }
       renderCampaigns();
     };
 
@@ -6089,16 +6119,23 @@
     container.querySelectorAll('[data-camp-rem-ag]').forEach((b) => {
       b.onclick = async () => {
         const nextAgents = (camp.agents || []).filter((a) => a.id !== b.dataset.campRemAg);
-        await FB.updateCampaign(camp.id, { agents: nextAgents });
-        state.campaigns = await FB.listCampaigns();
+        const updated = await FB.updateCampaign(camp.id, { agents: nextAgents });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+        }
         renderCampaigns();
       };
     });
 
     if (isGM) {
       const saveCombat = async (nextCombat) => {
-        await FB.updateCampaign(camp.id, { combat: nextCombat });
-        state.campaigns = await FB.listCampaigns();
+        const updated = await FB.updateCampaign(camp.id, { combat: nextCombat });
+        if (updated) {
+          const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+          if (cIdx >= 0) state.campaigns[cIdx] = updated;
+          if (updated._cloudError) toast(`Erro na nuvem: ${updated._cloudError}`);
+        }
         renderCampaigns();
       };
 
