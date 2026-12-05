@@ -1979,6 +1979,8 @@
     const isMorrendo = pvCur === 0;
     const isPerturbado = d.usePD ? pdCur < Math.floor(d.pdMax / 2) && pdCur > 0 : sanCur <= Math.floor(d.sanMax / 2) && sanCur > 0;
     const isEnlouquecendo = d.usePD ? pdCur === 0 : sanCur === 0;
+    const dyingRounds = Math.max(0, Math.min(3, Number(ch.dyingRounds) || 0));
+    const insaneRounds = Math.max(0, Math.min(3, Number(ch.insaneRounds) || 0));
 
     const nextNexIdx = D.NEX_STEPS.indexOf(ch.nex) + 1;
     const nextNexVal = !d.isSurvivor && nextNexIdx > 0 && nextNexIdx < D.NEX_STEPS.length ? D.NEX_STEPS[nextNexIdx] : null;
@@ -2013,8 +2015,8 @@
             <span class="tag">${d.origem ? esc(d.origem.name) : 'Sem Origem'}</span>
             <span class="tag">${esc(d.patente.name)}</span>
             ${ch.affinity && ch.affinity !== 'none' ? `<span class="tag tag-accent">✦ Afinidade: ${esc(D.ELEMENTS[ch.affinity]?.name || ch.affinity)}</span>` : ''}${d.isMonstruoso && d.monEl ? `<span class="tag" style="border-color:${D.ELEMENTS[d.monEl]?.color};color:${D.ELEMENTS[d.monEl]?.color};">☣ Monstruoso: ${esc(D.ELEMENTS[d.monEl]?.name)} (PE: ${d.peAttrKey.toUpperCase()})</span>` : ''}
-            ${isMorrendo ? `<span class="tag tag-danger">⚠ MORRENDO</span>` : isMachucado ? `<span class="tag tag-warn">⚠ MACHUCADO</span>` : ''}
-            ${isEnlouquecendo ? `<span class="tag tag-danger">⚠ ${d.usePD ? 'EFEITO DE MEDO (PD 0)' : 'ENLOUQUECENDO'}</span>` : isPerturbado ? `<span class="tag tag-warn">⚠ PERTURBADO</span>` : ''}
+            ${isMorrendo ? `<span class="tag tag-danger">⚠ MORRENDO (${dyingRounds}/3)</span>` : isMachucado ? `<span class="tag tag-warn">⚠ MACHUCADO</span>` : ''}
+            ${isEnlouquecendo ? `<span class="tag tag-danger">⚠ ${d.usePD ? 'PD 0' : 'ENLOUQUECENDO'} (${insaneRounds}/3)</span>` : isPerturbado ? `<span class="tag tag-warn">⚠ PERTURBADO</span>` : ''}
             ${d.overMaxCarry ? `<span class="tag tag-danger">⚠ CARGA EXCEDIDA (>2x)</span>` : d.overburdened ? `<span class="tag tag-warn">⚠ SOBRECARGA (-5 DEF / -3m)</span>` : ''}
             ${(ch.conditions || []).map((cid) => {
               const cObj = (D.CONDICOES || []).find((x) => x.id === cid);
@@ -2078,10 +2080,46 @@
         <div class="vitals-block">
           ${renderVitalRow('pv', 'PONTOS DE VIDA (PV)', pvCur, d.pvMax, 'var(--pv-color)')}
           ${
+            isMorrendo
+              ? `<div class="vital-row" style="padding:8px 10px;border:1px solid rgba(239,68,68,0.45);border-radius:8px;background:rgba(239,68,68,0.08);margin-bottom:8px;">
+                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                     <div>
+                       <strong style="color:#fca5a5;font-size:12.5px;">💀 MORRENDO (0 PV) — Rodadas: ${dyingRounds}/3</strong>
+                       ${dyingRounds >= 3 ? `<div style="color:#f87171;font-size:11px;font-weight:700;">☠ Limite de 3 rodadas atingido!</div>` : ''}
+                     </div>
+                     <div style="display:flex;gap:4px;align-items:center;">
+                       ${[1, 2, 3].map((n) => `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #ef4444;background:${dyingRounds >= n ? '#ef4444' : 'transparent'};"></span>`).join('')}
+                       <button class="btn btn-xs" data-round-counter="dyingRounds" data-delta="-1" style="margin-left:6px;">-1</button>
+                       <button class="btn btn-xs btn-danger" data-round-counter="dyingRounds" data-delta="1">+1 Rodada</button>
+                       <button class="btn btn-xs" data-round-counter="dyingRounds" data-delta="0" title="Zerar contador">↺</button>
+                     </div>
+                   </div>
+                 </div>`
+              : ''
+          }
+          ${
             d.usePD
               ? renderVitalRow('pd', 'PONTOS DE DETERMINAÇÃO (PD)', pdCur, d.pdMax, 'var(--pe-color)')
               : `${renderVitalRow('pe', 'PONTOS DE ESFORÇO (PE)', peCur, d.peMax, 'var(--pe-color)')}
                  ${renderVitalRow('san', 'SANIDADE (SAN)', sanCur, d.sanMax, 'var(--san-color)')}`
+          }
+          ${
+            isEnlouquecendo
+              ? `<div class="vital-row" style="padding:8px 10px;border:1px solid rgba(168,85,247,0.5);border-radius:8px;background:rgba(168,85,247,0.1);margin-bottom:8px;">
+                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                     <div>
+                       <strong style="color:#d8b4fe;font-size:12.5px;">🧠 ${d.usePD ? '0 PD' : 'ENLOUQUECENDO (0 SAN)'} — Rodadas: ${insaneRounds}/3</strong>
+                       ${insaneRounds >= 3 ? `<div style="color:#c084fc;font-size:11px;font-weight:700;">🌀 Limite de 3 rodadas atingido!</div>` : ''}
+                     </div>
+                     <div style="display:flex;gap:4px;align-items:center;">
+                       ${[1, 2, 3].map((n) => `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #a855f7;background:${insaneRounds >= n ? '#a855f7' : 'transparent'};"></span>`).join('')}
+                       <button class="btn btn-xs" data-round-counter="insaneRounds" data-delta="-1" style="margin-left:6px;">-1</button>
+                       <button class="btn btn-xs btn-accent-outline" data-round-counter="insaneRounds" data-delta="1">+1 Rodada</button>
+                       <button class="btn btn-xs" data-round-counter="insaneRounds" data-delta="0" title="Zerar contador">↺</button>
+                     </div>
+                   </div>
+                 </div>`
+              : ''
           }
           ${(d.extraResources || [])
             .map((er) => {
@@ -2315,6 +2353,8 @@
       if (inp) {
         inp.onchange = async () => {
           ch[key] = Math.max(0, Number(inp.value) || 0);
+          if (key === 'pv' && ch.pv > 0) ch.dyingRounds = 0;
+          if ((key === 'san' || key === 'pd') && ch[key] > 0) ch.insaneRounds = 0;
           await saveActiveChar(true);
           renderSheet();
         };
@@ -2323,10 +2363,23 @@
         b.onclick = async () => {
           const maxVal = key === 'pv' ? d.pvMax : key === 'pe' ? d.peMax : key === 'pd' ? d.pdMax : d.sanMax;
           ch[key] = Math.max(0, (ch[key] ?? maxVal) + Number(b.dataset.delta));
+          if (key === 'pv' && ch.pv > 0) ch.dyingRounds = 0;
+          if ((key === 'san' || key === 'pd') && ch[key] > 0) ch.insaneRounds = 0;
           await saveActiveChar(true);
           renderSheet();
         };
       });
+    });
+
+    container.querySelectorAll('[data-round-counter]').forEach((b) => {
+      b.onclick = async () => {
+        const field = b.dataset.roundCounter;
+        const delta = Number(b.dataset.delta);
+        if (delta === 0) ch[field] = 0;
+        else ch[field] = Math.max(0, Math.min(3, (Number(ch[field]) || 0) + delta));
+        await saveActiveChar(true);
+        renderSheet();
+      };
     });
 
     (d.extraResources || []).forEach((er) => {
