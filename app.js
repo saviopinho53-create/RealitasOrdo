@@ -25,6 +25,7 @@
     subscribedCampaignId: null,
     campaignPreviewAgent: null,
     campaignPreviewCampId: null,
+    secretRoll: false,
     activeId: null,
     rollLog: [],
     filters: {
@@ -507,6 +508,36 @@
   // =========================================================================
   // ROLAGEM DE DADOS (INCLUINDO ATRIBUTOS NEGATIVOS)
   // =========================================================================
+  function pushCampaignRoll(entry) {
+    const ch = getActiveChar();
+    const targetCampId = state.activeCampaignId || state.campaignPreviewCampId || (ch && (state.campaigns || []).find((c) => (c.agents || []).some((a) => a.id === ch.id))?.id);
+    if (!targetCampId) return;
+    const camp = (state.campaigns || []).find((c) => c.id === targetCampId);
+    if (!camp) return;
+    const actor = FB.getActor();
+    const isGm = camp.gmUid === actor.uid;
+    const payload = {
+      id: entry.id,
+      time: entry.time,
+      actorName: actor.name,
+      charName: ch ? ch.name : '',
+      label: entry.label,
+      formula: entry.formula,
+      rolls: entry.rolls,
+      total: entry.total,
+      critNote: entry.critNote || '',
+      secret: Boolean(isGm && state.secretRoll)
+    };
+    const nextRolls = [payload, ...(camp.rolls || [])].slice(0, 25);
+    camp.rolls = nextRolls;
+    FB.updateCampaign(camp.id, { rolls: nextRolls }).then((updated) => {
+      if (updated) {
+        const idx = state.campaigns.findIndex((x) => x.id === camp.id);
+        if (idx >= 0) state.campaigns[idx] = updated;
+      }
+    }).catch(() => {});
+  }
+
   function rollOrdemDice(attrValue, bonus = 0, label = 'Teste', extraInfo = '', critMin = 20) {
     const numAttr = Number(attrValue);
     const safeAttr = Number.isFinite(numAttr) ? numAttr : 1;
@@ -521,7 +552,7 @@
     const isCrit = chosen >= (critMin || 20);
     const critNote = isCrit ? (chosen === 20 ? 'CRÍTICO NATURAL!' : `CRÍTICO (${chosen} ≥ ${critMin})!`) : chosen === 1 ? 'DESASTRE (1)' : '';
 
-    state.rollLog.unshift({
+    const rollEntry = {
       id: uid('roll'),
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       label,
@@ -532,8 +563,10 @@
       total,
       critNote,
       extraInfo
-    });
+    };
+    state.rollLog.unshift(rollEntry);
     if (state.rollLog.length > 25) state.rollLog.pop();
+    pushCampaignRoll(rollEntry);
     renderDiceDrawer(true);
   }
 
@@ -550,7 +583,7 @@
     for (let i = 0; i < count; i++) rolls.push(Math.floor(Math.random() * sides) + 1);
     const total = rolls.reduce((a, b) => a + b, 0) + mod;
 
-    state.rollLog.unshift({
+    const dmgEntry = {
       id: uid('dmg'),
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       label: `Dano: ${label}`,
@@ -561,8 +594,10 @@
       total,
       critNote: '',
       extraInfo: 'Rolagem de Dano'
-    });
+    };
+    state.rollLog.unshift(dmgEntry);
     if (state.rollLog.length > 25) state.rollLog.pop();
+    pushCampaignRoll(dmgEntry);
     renderDiceDrawer(true);
   }
 
@@ -642,7 +677,7 @@
     }
 
     const total = rolls.reduce((a, b) => a + b, 0) + prof.flat + extraSum;
-    state.rollLog.unshift({
+    const wpnEntry = {
       id: uid('dmg'),
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       label: `${isCrit ? '⚡ Crítico' : '💥 Dano'}: ${w.name}`,
@@ -653,8 +688,10 @@
       total,
       critNote: isCrit ? `CRÍTICO ${prof.critMult}x` : '',
       extraInfo: extraText.length ? `Extras: ${extraText.join(' · ')}` : (isCrit ? 'Acerto Crítico' : 'Rolagem de Dano')
-    });
+    };
+    state.rollLog.unshift(wpnEntry);
     if (state.rollLog.length > 25) state.rollLog.pop();
+    pushCampaignRoll(wpnEntry);
     renderDiceDrawer(true);
   }
 
@@ -2226,6 +2263,7 @@
               <button class="btn btn-sm" id="sh-sheet-theme" title="Escolher cor personalizada para esta ficha">🎨 Cor</button>
               <button class="btn btn-sm" id="sh-perm-mods" title="Ajustes Permanentes em PV, PE, SAN, PD e Defesa">⚙ Máx. Perm.</button>
               <button class="btn btn-sm" id="sh-export-json" title="Exportar ficha em JSON">📤 JSON</button>
+              <button class="btn btn-sm" id="sh-print-pdf" title="Imprimir ou Salvar Ficha em PDF">🖨 PDF</button>
               <button class="btn btn-sm" id="sh-save-btn">💾 Salvar</button>
               <button class="btn btn-sm" id="sh-back-lib">${state.campaignPreviewAgent && state.activeId === ch.id ? '← Voltar à Campanha' : 'Biblioteca'}</button>
             </div>
@@ -2392,6 +2430,8 @@
     if (interBtn) interBtn.onclick = () => openInterludeModal();
     const shThemeBtn = container.querySelector('#sh-sheet-theme');
     if (shThemeBtn) shThemeBtn.onclick = () => openThemeModal('sheet');
+    const shPrintBtn = container.querySelector('#sh-print-pdf');
+    if (shPrintBtn) shPrintBtn.onclick = () => window.print();
     const shExpBtn = container.querySelector('#sh-export-json');
     if (shExpBtn) {
       shExpBtn.onclick = () => {
@@ -3340,6 +3380,11 @@
   // =========================================================================
   // ABA 2: HABILIDADES, PODERES GERAIS & TRANSCENDER
   // =========================================================================
+  function extractPeCost(desc) {
+    const m = String(desc || '').match(/(\d+)\s*PE\b/i);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
   function isRepeatablePower(pw) {
     return Boolean(pw && (pw.repeatable || (pw.desc || '').toLowerCase().includes('repetível')));
   }
@@ -3478,6 +3523,10 @@
                        <h4>${esc(cls.baseAbility.name)}</h4>
                        <div style="display:flex;gap:6px;align-items:center;">
                          <span class="tag tag-accent">Base da Classe</span>
+                         ${(() => {
+                           const c = extractPeCost(cls.baseAbility.desc);
+                           return c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(cls.baseAbility.name)}">⚡ Usar (-${c} ${d.usePD ? 'PD' : 'PE'})</button>` : '';
+                         })()}
                          ${ch.classId === 'especialista' ? `<button class="btn btn-xs btn-accent-outline" id="pw-perito-choice">⚙ Perícias</button>` : ''}
                        </div>
                      </div>
@@ -3535,7 +3584,13 @@
                     <div class="ability-card">
                       <div class="ability-card-head">
                         <h4>${esc(d.track.abilities[lvl].name)}</h4>
-                        <span class="tag tag-accent">${esc(d.track.name)} ${d.isSurvivor ? `Estágio ${lvl}` : `${lvl}%`}</span>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                          ${(() => {
+                            const c = extractPeCost(d.track.abilities[lvl].desc);
+                            return c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(d.track.abilities[lvl].name)}">⚡ Usar (-${c} ${d.usePD ? 'PD' : 'PE'})</button>` : '';
+                          })()}
+                          <span class="tag tag-accent">${esc(d.track.name)} ${d.isSurvivor ? `Estágio ${lvl}` : `${lvl}%`}</span>
+                        </div>
                       </div>
                       <p>${esc(d.track.abilities[lvl].desc)}</p>
                     </div>
@@ -3583,6 +3638,10 @@
                         <h4>${esc(pw.name)}${count > 1 ? ` <span class="tag tag-accent">${count}x</span>` : ''}</h4>
                         <div style="display:flex;gap:6px;align-items:center;">
                           ${formatPowerReq(pw.req) ? `<span class="tag">${esc(formatPowerReq(pw.req))}</span>` : ''}
+                          ${(() => {
+                            const c = owned ? extractPeCost(pw.desc) : 0;
+                            return c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(pw.name)}">⚡ -${c} ${d.usePD ? 'PD' : 'PE'}</button>` : '';
+                          })()}
                           ${owned && hasChoice ? `<button class="btn btn-xs" data-choice-pw="${pw.id}">⚙</button>` : ''}
                           ${rep && owned ? `<button class="btn btn-xs btn-accent-outline" data-add-cp="${pw.id}">+1</button>` : ''}
                           <button class="btn btn-xs ${owned ? 'btn-danger' : 'btn-accent-outline'}" data-toggle-cp="${pw.id}">
@@ -3932,6 +3991,24 @@
         renderPowersTab(root, ch, d);
       };
     }
+    root.querySelectorAll('[data-spend-pe]').forEach((btn) => {
+      btn.onclick = async () => {
+        const cost = Number(btn.dataset.spendPe) || 0;
+        const name = btn.dataset.spendName || 'Habilidade';
+        const resKey = d.usePD ? 'pd' : 'pe';
+        const maxV = d.usePD ? d.pdMax : d.peMax;
+        const curV = ch[resKey] ?? maxV;
+        if (curV < cost) {
+          toast(`${resKey.toUpperCase()} insuficiente (${curV}/${cost})!`);
+          return;
+        }
+        ch[resKey] = curV - cost;
+        await saveActiveChar(true);
+        toast(`Usou ${name} (-${cost} ${resKey.toUpperCase()}). Restante: ${ch[resKey]}/${maxV}`);
+        renderSheet();
+      };
+    });
+
     const peritoBtn = root.querySelector('#pw-perito-choice');
     if (peritoBtn) {
       peritoBtn.onclick = () => promptPowerChoice(ch, 'perito_base', () => renderSheet());
@@ -5831,6 +5908,24 @@
     return [c.element || 'realidade'];
   }
 
+  function parseCreatureAttacks(attacksStr) {
+    if (!attacksStr) return [];
+    const parts = String(attacksStr).split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+    const out = [];
+    for (const p of parts) {
+      const m = p.match(/^(.+?)\s+([+-]\d+)\s*(?:\(([^)]+)\))?/);
+      if (m) {
+        const dmgMatch = (m[3] || '').match(/(\d+d\d+(?:[+-]\d+)?)/i);
+        out.push({
+          label: m[1].trim(),
+          atkBonus: parseInt(m[2], 10),
+          dmgFormula: dmgMatch ? dmgMatch[1] : ''
+        });
+      }
+    }
+    return out;
+  }
+
   function openCreatureSheetModal(c) {
     if (!c) return;
     const modal = document.getElementById('modal-confirm');
@@ -5879,7 +5974,19 @@
       </div>
 
       ${c.resistances ? `<div class="ability-card" style="--el-color:${primaryEl.color};"><h4>Resistências & Imunidades</h4><p>${esc(c.resistances)}</p></div>` : ''}
-      ${c.attacks ? `<div class="ability-card" style="--el-color:${primaryEl.color};"><h4>⚔ Ações & Ataques</h4><p>${esc(c.attacks)}</p></div>` : ''}
+      ${c.attacks ? (() => {
+        const parsedAtks = parseCreatureAttacks(c.attacks);
+        return `<div class="ability-card" style="--el-color:${primaryEl.color};">
+          <h4>⚔ Ações & Ataques</h4>
+          <p>${esc(c.attacks)}</p>
+          ${parsedAtks.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            ${parsedAtks.map((a) => `
+              <button class="btn btn-xs btn-accent-outline" data-cr-atk="${a.atkBonus}" data-cr-name="${esc(c.name + ' — ' + a.label)}">🎲 ${esc(a.label)} (${a.atkBonus >= 0 ? '+' + a.atkBonus : a.atkBonus})</button>
+              ${a.dmgFormula ? `<button class="btn btn-xs" data-cr-dmg="${esc(a.dmgFormula)}" data-cr-name="${esc(c.name + ' — ' + a.label)}">💥 ${esc(a.dmgFormula)}</button>` : ''}
+            `).join('')}
+          </div>` : ''}
+        </div>`;
+      })() : ''}
 
       <div style="margin-top:10px;">
         <h4 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;color:var(--text-secondary);">Habilidades & Enigmas</h4>
@@ -5902,6 +6009,12 @@
       modal.classList.remove('open');
       modal.querySelector('.modal-dialog').style.maxWidth = '440px';
     };
+    body.querySelectorAll('[data-cr-atk]').forEach((b) => {
+      b.onclick = () => rollOrdemDice(1, Number(b.dataset.crAtk) || 0, b.dataset.crName, 'Rolagem de Ameaça');
+    });
+    body.querySelectorAll('[data-cr-dmg]').forEach((b) => {
+      b.onclick = () => rollDamageFormula(b.dataset.crDmg, b.dataset.crName);
+    });
     modal.classList.add('open');
   }
 
@@ -6348,7 +6461,7 @@
       state.campaignUnsub = FB.subscribeCampaign(camp.id, (updated) => {
         const idx = state.campaigns.findIndex((x) => x.id === updated.id);
         const prev = idx >= 0 ? state.campaigns[idx] : null;
-        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {}, cl: c.clues || [], gm: c.gmNotes || '' }) : '';
+        const sig = (c) => c ? JSON.stringify({ n: c.name, a: c.agents || [], m: c.members || [], cb: c.combat || {}, cl: c.clues || [], gm: c.gmNotes || '', rl: c.rolls || [] }) : '';
         const changed = sig(prev) !== sig(updated) || Boolean(prev?._cloudSynced) !== Boolean(updated._cloudSynced);
         if (idx >= 0) state.campaigns[idx] = updated;
         else state.campaigns.unshift(updated);
@@ -6498,6 +6611,33 @@
         </div>
       </div>
 
+      <!-- Feed de Rolagens da Mesa (Tempo Real) -->
+      <div class="panel" style="margin-top:16px;">
+        <div class="panel-header">
+          <h3 class="panel-title">🎲 Rolagens da Mesa em Tempo Real</h3>
+          ${isGM ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" id="camp-secret-roll-chk" ${state.secretRoll ? 'checked' : ''} style="width:auto;" /> 🔒 Rolagem Secreta</label>` : ''}
+        </div>
+        ${(() => {
+          const visibleRolls = (camp.rolls || []).filter((r) => isGM || !r.secret);
+          if (visibleRolls.length === 0) return `<p class="muted" style="font-size:12.5px;margin:0;">Nenhuma rolagem registrada na mesa ainda.</p>`;
+          return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:240px;overflow-y:auto;">
+            ${visibleRolls.slice(0, 12).map((r) => `
+              <div class="ability-card" style="margin:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:12.5px;">${esc(r.label)}</strong>
+                  <span class="tag tag-accent">${r.total}</span>
+                </div>
+                <div class="mono muted" style="font-size:11px;margin-top:3px;">
+                  ${esc(r.charName || r.actorName || 'Agente')} · ${esc(r.formula)} → [${(r.rolls || []).join(', ')}]
+                  ${r.critNote ? `· <span style="color:var(--accent);">${esc(r.critNote)}</span>` : ''}
+                  ${r.secret ? `· <span class="tag" style="font-size:10px;">🔒 Secreta</span>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>`;
+        })()}
+      </div>
+
       <!-- Diário de Investigação & Pistas (Tempo Real) -->
       <div class="panel" style="margin-top:16px;">
         <div class="panel-header">
@@ -6615,6 +6755,15 @@
         setView('sheet');
       };
     });
+
+    const campSecChk = container.querySelector('#camp-secret-roll-chk');
+    if (campSecChk) {
+      campSecChk.onchange = () => {
+        state.secretRoll = campSecChk.checked;
+        const dSec = document.getElementById('dice-secret-chk');
+        if (dSec) dSec.checked = state.secretRoll;
+      };
+    }
 
     const addClueBtn = container.querySelector('#clue-add-btn');
     if (addClueBtn) {
@@ -6789,6 +6938,51 @@
     }
   }
 
+
+  function openGmScreenModal() {
+    const modal = document.getElementById('modal-gm-screen');
+    const body = document.getElementById('modal-gm-screen-body');
+    if (!modal || !body) return;
+    body.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h2 style="margin:0;font-size:18px;">🛡 Escudo do Mestre — Referência Rápida</h2>
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">DTs, Ações de Combate, Cobertura e Limites de Patente (OPRPG).</p>
+        </div>
+        <button class="btn btn-sm" id="gm-scr-close">✕</button>
+      </div>
+      <div style="display:grid;gap:12px;max-height:70vh;overflow-y:auto;margin-top:10px;">
+        <div class="ability-card">
+          <h4>🎯 Dificuldades (DTs) de Testes</h4>
+          <div class="mono" style="font-size:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px;">
+            <div>Fácil: <strong>10</strong></div>
+            <div>Média: <strong>15</strong></div>
+            <div>Difícil: <strong>20</strong></div>
+            <div>Muito Difícil: <strong>25</strong></div>
+            <div>Formidável: <strong>30</strong></div>
+            <div>Quase Impossível: <strong>35+</strong></div>
+          </div>
+          <p class="muted" style="font-size:11.5px;margin:6px 0 0;">Ajuda: aliado treinado rola teste (DT 10 dá +1, +1 por cada 10 acima). Flanquear: +2 em testes de ataque corpo a corpo.</p>
+        </div>
+
+        <div class="ability-card">
+          <h4>⚔ Ações de Combate & Cobertura</h4>
+          <p style="font-size:12px;margin:4px 0;"><strong>Turno padrão:</strong> 1 Ação Padrão + 1 Ação de Movimento (ou 1 Ação Completa) + Ações Livres + 1 Reação Especial por rodada (Esquiva: +Reflexos na Def; Bloqueio: +Fortitude em RD; Contra-ataque: se errar CaC).</p>
+          <p class="muted" style="font-size:11.5px;margin:4px 0 0;"><strong>Cobertura Leve:</strong> +5 Defesa · <strong>Cobertura Total:</strong> não pode ser alvo direto · <strong>Camuflagem Leve:</strong> 20% falha · <strong>Camuflagem Total:</strong> 50% falha.</p>
+        </div>
+
+        <div class="ability-card">
+          <h4>🎖 Patentes & Limite de Categoria</h4>
+          <div class="mono" style="font-size:11.5px;display:grid;gap:4px;margin-top:6px;">
+            ${(D.PATENTES || []).map((p) => `<div><strong>${esc(p.name)}</strong> — Crédito: ${esc(p.credit)} · Limites: I(${p.limits?.I ?? 0}) II(${p.limits?.II ?? 0}) III(${p.limits?.III ?? 0}) IV(${p.limits?.IV ?? 0})</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    modal.classList.add('open');
+    body.querySelector('#gm-scr-close').onclick = () => modal.classList.remove('open');
+  }
+
   // =========================================================================
   // INICIALIZAÇÃO
   // =========================================================================
@@ -6868,6 +7062,12 @@
       };
     });
 
+    const gmScreenBtn = document.getElementById('btn-gm-screen');
+    if (gmScreenBtn) gmScreenBtn.onclick = () => openGmScreenModal();
+    const diceSecChk = document.getElementById('dice-secret-chk');
+    if (diceSecChk) {
+      diceSecChk.onchange = () => { state.secretRoll = diceSecChk.checked; };
+    }
     const siteThemeBtn = document.getElementById('btn-site-theme');
     if (siteThemeBtn) siteThemeBtn.onclick = () => openThemeModal('site');
     document.getElementById('btn-quick-roll').onclick = () => rollOrdemDice(1, 0, 'Rolagem Livre (1d20)');
