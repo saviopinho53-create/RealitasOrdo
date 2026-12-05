@@ -730,31 +730,56 @@
     renderDiceDrawer(true);
   }
 
-  function getWeaponCombatProfile(w, ch) {
+  function getWeaponCombatProfile(w, ch, opts = {}) {
     const isRanged = (w.subtype && (w.subtype.includes('fogo') || w.subtype.includes('disparo'))) || (w.range && w.range !== '—' && w.range !== 'Corpo a corpo');
     const mods = w.mods || [];
     const malds = w.maldicoes || [];
-    const rawDmg = String(w.dmg || '1d4').trim();
-    const m = rawDmg.match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+    const descLow = String(w.desc || '').toLowerCase();
+    const isMotosserra = w.catalogId === 'motosserra' || descLow.includes('6 no dado rola dado extra');
+    const isDoubleBarrel = w.catalogId === 'espingarda_cano_duplo';
+    const isAuto = descLow.includes('automática');
+    const hasCompensador = mods.includes('compensador');
+
+    let rawDmg = String(w.dmg || '1d4').trim();
+    if (rawDmg.includes('/')) {
+      const dmgParts = rawDmg.split('/');
+      rawDmg = opts.twoHanded && dmgParts[1] ? dmgParts[1].trim() : dmgParts[0].trim();
+    }
+    if (isDoubleBarrel && opts.doubleBarrel) rawDmg = '6d6';
+    if (w.catalogId === 'baioneta' && opts.fixedBayonet) rawDmg = '1d6';
+    if (w.catalogId === 'dupla_obsessiva' && opts.frenzy) rawDmg = '1d6+2d4 Sangue';
+
+    // Parse primary dice + optional secondary dice (e.g. "1d8+1d12 Sangue")
+    const m = rawDmg.match(/^(\d+)d(\d+)(?:\+(\d+)d(\d+)\s*([A-Za-zÀ-ÿ]+)?)?([+-]\d+)?/i);
     let count = m ? parseInt(m[1], 10) : 1;
     const sides = m ? parseInt(m[2], 10) : 4;
-    let flat = m && m[3] ? parseInt(m[3], 10) : 0;
+    const secCount = m && m[3] ? parseInt(m[3], 10) : 0;
+    const secSides = m && m[4] ? parseInt(m[4], 10) : 0;
+    const secLabel = m && m[5] ? m[5] : '';
+    let flat = m && m[6] ? parseInt(m[6], 10) : 0;
 
     if (mods.includes('calibre_grosso') || malds.includes('empuxo')) count += 1;
+    if (isAuto && opts.burst) count += 1;
     if (mods.includes('cruel')) flat += 2;
     if (!isRanged) flat += Number(ch.attrs?.for ?? 0);
 
-    const critStr = String(w.crit || '20/2x').trim();
-    const cm = critStr.match(/^(\d+)(?:\/(\d+)x)?$/i) || critStr.match(/(\d+)x/i);
+    let critStr = String(w.crit || '20/x2').trim();
+    if (w.catalogId === 'dupla_obsessiva' && opts.frenzy) critStr = '18/x2';
+
     let critMin = 20;
     let critMult = 2;
     if (critStr.includes('/')) {
-      const parts = critStr.split('/');
-      critMin = parseInt(parts[0], 10) || 20;
-      critMult = parseInt(parts[1], 10) || 2;
-    } else if (cm) {
-      if (critStr.toLowerCase().includes('x')) critMult = parseInt(cm[1], 10) || 2;
-      else critMin = parseInt(cm[1], 10) || 20;
+      const [left, right] = critStr.split('/');
+      const lm = left.match(/(\d+)/);
+      const rm = right.match(/(\d+)/);
+      if (lm) critMin = parseInt(lm[1], 10) || 20;
+      if (rm) critMult = parseInt(rm[1], 10) || 2;
+    } else if (/x/i.test(critStr)) {
+      const xm = critStr.match(/(\d+)/);
+      if (xm) critMult = parseInt(xm[1], 10) || 2;
+    } else {
+      const mm = critStr.match(/(\d+)/);
+      if (mm) critMin = parseInt(mm[1], 10) || 20;
     }
     if (mods.includes('perigosa') || mods.includes('mira_laser')) critMin = Math.max(2, critMin - 2);
 
@@ -776,42 +801,95 @@
 
     if (ch.classId === 'combatente' && ch.trackId === 'aniquilador' && effNex >= 99 && w.isFavorite) {
       critMin = Math.max(2, critMin - 2);
-      count += 1;
     }
 
-    if (malds.includes('predadora')) {
-      const span = Math.max(1, 21 - critMin);
-      critMin = Math.max(2, 21 - span * 2);
+    const cpSet = new Set(ch.classPowers || []);
+    const gpSet = new Set(ch.generalPowers || []);
+    if (ch.customChoices?.expansao_conhecimento?.id) cpSet.add(ch.customChoices.expansao_conhecimento.id);
+    if (ch.classId === 'combatente' && ch.trackId === 'aniquilador' && effNex >= 40 && w.isFavorite) {
+      critMult += 1;
+    }
+    if (ch.classId === 'combatente' && ch.trackId === 'aniquilador' && effNex >= 65 && w.isFavorite) {
+      critMult += 1;
+    }
+    if (isRanged && cpSet.has('tiro_certeiro')) {
+      flat += Number(ch.attrs?.agi ?? 0);
+    }
+    if (ch.origemId === 'operario' && ch.customChoices?.operario && w.name === ch.customChoices.operario) {
+      flat += 1;
+      critMin = Math.max(2, critMin - 1);
+    }
+    if (gpSet.has('ataque_furtivo') && ch.attrs?.agi) {
+      // bônus situacional exibido no texto
+    }
+    if (isRanged && ch.classId === 'combatente' && ch.trackId === 'atirador_elite' && effNex >= 10) {
+      flat += Number(ch.attrs?.int ?? 0);
     }
 
     const hasLancinante = malds.includes('lancinante');
     const hasErosiva = malds.includes('erosiva');
-    const fmtFlat = flat === 0 ? '' : flat > 0 ? `+${flat}` : `${flat}`;
-    const baseLabel = `${count}d${sides}${fmtFlat}${hasLancinante ? ' +1d8 Sangue' : ''}${hasErosiva ? ' +1d8 Morte' : ''}`;
-    const critCount = count * critMult;
-    const critLabel = `${critCount}d${sides}${fmtFlat}${hasLancinante ? ` +${critMult}d8 Sangue` : ''}${hasErosiva ? ' +1d8 Morte' : ''}`;
+    const bang = isMotosserra ? '!' : '';
+    const secSuffix = secCount ? `+${secCount}d${secSides}${secLabel ? ' ' + secLabel : ''}` : '';
+    const baseLabel = `${count}d${sides}${bang}${secSuffix}${flat ? (flat > 0 ? `+${flat}` : flat) : ''}${hasLancinante ? '+1d8 S' : ''}${hasErosiva ? '+1d8 M' : ''}`;
+    const critLabel = `${count * critMult}d${sides}${bang}${secSuffix}${flat ? (flat > 0 ? `+${flat}` : flat) : ''}${hasLancinante ? `+${critMult}d8 S` : ''}${hasErosiva ? '+1d8 M' : ''}`;
 
     return {
       isRanged,
       count,
       sides,
+      secCount,
+      secSides,
+      secLabel,
       flat,
       critMin,
       critMult,
+      baseLabel,
+      critLabel,
       hasLancinante,
       hasErosiva,
-      baseLabel,
-      critLabel
+      explodeMax: isMotosserra,
+      attackDiceDelta: isMotosserra ? -1 : 0,
+      isDoubleBarrel,
+      isAuto,
+      hasCompensador
     };
   }
 
-  function rollWeaponDamage(w, ch, isCrit = false) {
-    const prof = getWeaponCombatProfile(w, ch);
+  function rollWeaponDamage(w, ch, isCrit = false, opts = {}) {
+    const prof = getWeaponCombatProfile(w, ch, opts);
     const diceCount = Math.min(40, isCrit ? prof.count * prof.critMult : prof.count);
     const rolls = [];
-    for (let i = 0; i < diceCount; i++) rolls.push(Math.floor(Math.random() * prof.sides) + 1);
+    let explodedCount = 0;
+
+    if (prof.explodeMax) {
+      let pending = diceCount;
+      while (pending > 0 && rolls.length < 60) {
+        const r = Math.floor(Math.random() * prof.sides) + 1;
+        rolls.push(r);
+        pending--;
+        if (r === prof.sides && rolls.length < 60) {
+          pending++;
+          explodedCount++;
+        }
+      }
+    } else {
+      for (let i = 0; i < diceCount; i++) rolls.push(Math.floor(Math.random() * prof.sides) + 1);
+    }
+
     let extraText = [];
     let extraSum = 0;
+
+    if (explodedCount > 0) {
+      extraText.push(`Explosão (${prof.sides}): +${explodedCount} dado(s)`);
+    }
+
+    if (prof.secCount > 0 && prof.secSides > 0) {
+      const sRolls = [];
+      for (let i = 0; i < prof.secCount; i++) sRolls.push(Math.floor(Math.random() * prof.secSides) + 1);
+      const sSum = sRolls.reduce((a, b) => a + b, 0);
+      extraSum += sSum;
+      extraText.push(`${prof.secLabel || 'Extra'} [${sRolls.join(',')}]`);
+    }
 
     if (prof.hasLancinante) {
       const lCount = isCrit ? prof.critMult : 1;
@@ -827,18 +905,19 @@
       extraText.push(`Morte [${eRoll}]`);
     }
 
+    const modeTag = opts.doubleBarrel ? ' (2 Canos)' : opts.burst ? ' (Rajada)' : opts.twoHanded ? ' (2 Mãos)' : opts.frenzy ? ' (Frenesi)' : opts.fixedBayonet ? ' (Fixada)' : '';
     const total = rolls.reduce((a, b) => a + b, 0) + prof.flat + extraSum;
     const wpnEntry = {
       id: uid('dmg'),
       time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      label: `${isCrit ? '⚡ Crítico' : '💥 Dano'}: ${w.name}`,
+      label: `${isCrit ? '⚡ Crítico' : '💥 Dano'}: ${w.name}${modeTag}`,
       formula: isCrit ? prof.critLabel : prof.baseLabel,
       rolls,
       chosen: rolls.reduce((a, b) => a + b, 0),
       bonus: prof.flat + extraSum,
       total,
       critNote: isCrit ? `CRÍTICO ${prof.critMult}x` : '',
-      extraInfo: extraText.length ? `Extras: ${extraText.join(' · ')}` : (isCrit ? 'Acerto Crítico' : 'Rolagem de Dano')
+      extraInfo: extraText.length ? extraText.join(' · ') : (isCrit ? 'Acerto Crítico' : 'Rolagem de Dano')
     };
     state.rollLog.unshift(wpnEntry);
     if (state.rollLog.length > 25) state.rollLog.pop();
@@ -3759,13 +3838,59 @@
                             </div>
                           </div>
                           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-no-prof="${hasProf ? '0' : '1'}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
-                              🎲 Ataque (+${atkBonus})
+                            <button class="btn btn-accent-outline btn-xs" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-no-prof="${hasProf ? '0' : '1'}" data-extra-dice="${wp.attackDiceDelta || 0}" data-name="${esc(w.name)}" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">
+                              🎲 Ataque (+${atkBonus})${wp.attackDiceDelta ? ` (${wp.attackDiceDelta}d20)` : ''}
                             </button>
                             ${
+                              wp.isDoubleBarrel
+                                ? `<button class="btn btn-xs btn-accent-outline" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-no-prof="${hasProf ? '0' : '1'}" data-extra-dice="-1" data-name="${esc(w.name)} (2 Canos)" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">🔥 2 Canos (-1d20)</button>`
+                                : ''
+                            }
+                            ${
+                              w.catalogId === 'pistola_pesada'
+                                ? `<button class="btn btn-xs btn-accent-outline" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-no-prof="${hasProf ? '0' : '1'}" data-extra-dice="-1" data-name="${esc(w.name)} (1 Mão)" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">🎲 1 Mão (-1d20)</button>`
+                                : ''
+                            }
+                            ${
+                              wp.isAuto
+                                ? `<button class="btn btn-xs btn-accent-outline" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="${wp.critMin}" data-no-prof="${hasProf ? '0' : '1'}" data-extra-dice="${wp.hasCompensador ? 0 : -1}" data-name="${esc(w.name)} (Rajada)" data-ammo-uid="${matchingAmmo ? esc(matchingAmmo.uid) : ''}">🔥 Rajada${wp.hasCompensador ? '' : ' (-1d20)'}</button>`
+                                : ''
+                            }
+                            ${
+                              w.catalogId === 'dupla_obsessiva'
+                                ? `<button class="btn btn-xs btn-accent-outline" data-roll-atk="${esc(w.uid)}" data-attr="${attrKey}" data-bonus="${atkBonus}" data-crit-min="18" data-no-prof="${hasProf ? '0' : '1'}" data-extra-dice="0" data-name="${esc(w.name)} (Frenesi)" data-ammo-uid="">🔥 Frenesi (18+)</button>`
+                                : ''
+                            }
+                            ${
                               w.dmg && w.dmg !== '—'
-                                ? `<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0">💥 Dano (${esc(wp.baseLabel)})</button>
-                                   <button class="btn btn-xs btn-danger" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="1">⚡ Crítico (${esc(wp.critLabel)})</button>`
+                                ? (() => {
+                                    const btns = [
+                                      `<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0">💥 Dano (${esc(wp.baseLabel)})</button>`,
+                                      `<button class="btn btn-xs btn-danger" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="1">⚡ Crítico (${esc(wp.critLabel)})</button>`
+                                    ];
+                                    if (wp.isDoubleBarrel) {
+                                      const dbP = getWeaponCombatProfile(w, ch, { doubleBarrel: true });
+                                      btns.push(`<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0" data-mode="doubleBarrel">💥 2 Canos (${esc(dbP.baseLabel)})</button>`);
+                                      btns.push(`<button class="btn btn-xs btn-danger" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="1" data-mode="doubleBarrel">⚡ Crít. 2 Canos (${esc(dbP.critLabel)})</button>`);
+                                    }
+                                    if (wp.isAuto) {
+                                      const bP = getWeaponCombatProfile(w, ch, { burst: true });
+                                      btns.push(`<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0" data-mode="burst">🔥 Rajada (${esc(bP.baseLabel)})</button>`);
+                                    }
+                                    if (String(w.dmg).includes('/') && w.catalogId !== 'cajado') {
+                                      const thP = getWeaponCombatProfile(w, ch, { twoHanded: true });
+                                      btns.push(`<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0" data-mode="twoHanded">💥 2 Mãos (${esc(thP.baseLabel)})</button>`);
+                                    }
+                                    if (w.catalogId === 'baioneta') {
+                                      const fbP = getWeaponCombatProfile(w, ch, { fixedBayonet: true });
+                                      btns.push(`<button class="btn btn-xs" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0" data-mode="fixedBayonet">💥 Fixada (${esc(fbP.baseLabel)})</button>`);
+                                    }
+                                    if (w.catalogId === 'dupla_obsessiva') {
+                                      const frP = getWeaponCombatProfile(w, ch, { frenzy: true });
+                                      btns.push(`<button class="btn btn-xs btn-danger" data-roll-wpn-dmg="${esc(w.uid)}" data-crit="0" data-mode="frenzy">🔥 Frenesi (${esc(frP.baseLabel)})</button>`);
+                                    }
+                                    return btns.join('');
+                                  })()
                                 : ''
                             }
                           </div>
@@ -4038,14 +4163,20 @@
         }
         const critMin = Number(btn.dataset.critMin) || 20;
         const noProf = btn.dataset.noProf === '1';
-        rollOrdemDice(attrVal + (noProf ? -2 : 0), bonus, `Ataque: ${btn.dataset.name}`, `Margem de Crítico: ${critMin}+${noProf ? ' · Sem Proficiência (-2d20)' : ''}`, critMin, { attrKey: btn.dataset.attr, skillId: btn.dataset.attr === 'agi' ? 'pontaria' : 'luta', isAttack: true });
+        const extraDice = Number(btn.dataset.extraDice) || 0;
+        const penParts = [`Margem de Crítico: ${critMin}+`];
+        if (noProf) penParts.push('Sem Proficiência (-2d20)');
+        if (extraDice < 0) penParts.push(`Penalidade (${extraDice}d20)`);
+        rollOrdemDice(attrVal + (noProf ? -2 : 0) + extraDice, bonus, `Ataque: ${btn.dataset.name}`, penParts.join(' · '), critMin, { attrKey: btn.dataset.attr, skillId: btn.dataset.attr === 'agi' ? 'pontaria' : 'luta', isAttack: true });
       };
     });
 
     root.querySelectorAll('[data-roll-wpn-dmg]').forEach((btn) => {
       btn.onclick = () => {
         const w = (ch.inventory || []).find((x) => x.uid === btn.dataset.rollWpnDmg);
-        if (w) rollWeaponDamage(w, ch, btn.dataset.crit === '1');
+        const mode = btn.dataset.mode || '';
+        const opts = mode ? { [mode]: true } : {};
+        if (w) rollWeaponDamage(w, ch, btn.dataset.crit === '1', opts);
       };
     });
 
