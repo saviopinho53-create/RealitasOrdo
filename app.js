@@ -3017,42 +3017,6 @@
       toast(`Sofreu ${fin} de dano (${typeSel.value}) em ${tgt.toUpperCase()}.`);
       renderSheet();
     };
-    const avClr = root.querySelector('#bio-avatar-clear');
-    if (avClr) {
-      avClr.onclick = async () => {
-        ch.avatarUrl = '';
-        await saveActiveChar(true);
-        renderSheet();
-      };
-    }
-    const avFile = root.querySelector('#bio-avatar-file');
-    if (avFile) {
-      avFile.onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = async () => {
-            const canvas = document.createElement('canvas');
-            const size = 160;
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-            const minSide = Math.min(img.width, img.height);
-            const sx = (img.width - minSide) / 2;
-            const sy = (img.height - minSide) / 2;
-            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-            ch.avatarUrl = canvas.toDataURL('image/jpeg', 0.8);
-            await saveActiveChar(true);
-            toast('Avatar atualizado!');
-            renderSheet();
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-      };
-    }
   }
 
   function openInterludeModal() {
@@ -5549,6 +5513,42 @@
       await saveActiveChar(false);
       renderSheet();
     };
+    const avClr = root.querySelector('#bio-avatar-clear');
+    if (avClr) {
+      avClr.onclick = async () => {
+        ch.avatarUrl = '';
+        await saveActiveChar(true);
+        renderSheet();
+      };
+    }
+    const avFile = root.querySelector('#bio-avatar-file');
+    if (avFile) {
+      avFile.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = async () => {
+            const canvas = document.createElement('canvas');
+            const size = 160;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            ch.avatarUrl = canvas.toDataURL('image/jpeg', 0.8);
+            await saveActiveChar(true);
+            toast('Avatar atualizado!');
+            renderSheet();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      };
+    }
   }
 
   // =========================================================================
@@ -7358,9 +7358,33 @@
               if (!selected.has(c.uid) || c.kind !== 'threat') return c;
               return { ...c, pv: Math.max(0, (c.pv ?? c.pvMax) - dmg) };
             });
+            const selectedAgentIds = new Set(
+              list.filter((c) => selected.has(c.uid) && c.kind === 'agent' && c.agentId).map((c) => c.agentId)
+            );
+            let nextAgents = camp.agents || [];
+            if (selectedAgentIds.size > 0) {
+              nextAgents = nextAgents.map((ag) => {
+                if (!selectedAgentIds.has(ag.id)) return ag;
+                const dAg = computeDerived(ag);
+                const curPv = ag.pv ?? dAg.pvMax;
+                const nextPv = Math.max(0, curPv - dmg);
+                const localAg = (state.characters || []).find((lc) => lc.id === ag.id);
+                if (localAg) {
+                  localAg.pv = nextPv;
+                  FB.saveCharacter(localAg).catch(() => {});
+                }
+                return { ...ag, pv: nextPv, syncedAt: Date.now() };
+              });
+            }
             closeAr();
             toast(`Aplicado ${dmg} de dano em ${selected.size} alvo(s) (${factor === 0.5 ? 'metade' : 'total'}).`);
-            saveCombat({ ...combat, combatants: nextList });
+            FB.updateCampaign(camp.id, { combat: { ...combat, combatants: nextList }, agents: nextAgents }).then((updated) => {
+              if (updated) {
+                const cIdx = state.campaigns.findIndex((x) => x.id === camp.id);
+                if (cIdx >= 0) state.campaigns[cIdx] = updated;
+              }
+              renderCampaigns();
+            });
           };
           body.querySelector('#ar-half').onclick = () => applyArea(0.5);
           body.querySelector('#ar-full').onclick = () => applyArea(1);
