@@ -769,6 +769,7 @@
     if (state.rollLog.length > 25) state.rollLog.pop();
     pushCampaignRoll(rollEntry);
     renderDiceDrawer(true);
+    return rollEntry;
   }
 
   function rollDamageFormula(formula, label) {
@@ -801,6 +802,7 @@
     if (state.rollLog.length > 25) state.rollLog.pop();
     pushCampaignRoll(dmgEntry);
     renderDiceDrawer(true);
+    return dmgEntry;
   }
 
   function weaponUsesAmmo(w) {
@@ -7437,45 +7439,103 @@
           else ch.activeRituals.push(entry);
         }
         await saveActiveChar(true);
+        renderSheet();
         const ocDT = 20 + cost;
-        rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT Custo ${ocDT} · DT Alvo ${effDT}`, 20, { attrKey: 'int', skillId: 'ocultismo', isAttack: false, rollType: 'ritual' });
-        if (effectDice) {
-          rollDamageFormula(effectDice, `${r.name} (${form})`);
-        }
-        const last = state.rollLog[0];
-        const passed = last ? last.total >= ocDT : true;
-        if (passed) {
-          modal.classList.remove('open');
-          toast(`Passou no Custo do Paranormal (${last ? last.total : ''} ≥ DT ${ocDT})!`);
-          renderSheet();
-          return;
-        }
-        const failBy5 = last && (ocDT - last.total >= 5 || last.chosen === 1);
+        const ocBonus = (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo');
+
         body.innerHTML = `
           <div class="modal-header">
-            <h2 style="color:#fca5a5;">⚠ Falha no Custo do Paranormal (${last.total} < DT ${ocDT})</h2>
-            <button class="btn btn-sm" id="rc-fail-close">✕</button>
+            <div>
+              <h2>⚡ ${esc(r.name)}${esc(elLabel)} — ${esc(form)}</h2>
+              <div class="mono muted" style="font-size:12px;">Gastou ${cost} ${resLabel} · DT do Ritual: ${effDT} · DT Custo do Paranormal: ${ocDT}</div>
+            </div>
+            <button class="btn btn-sm" id="rc-step2-close">✕</button>
           </div>
-          <p style="font-size:13px;">Você perdeu <strong>${cost} ${d.usePD ? 'PD' : 'SAN'}</strong>${failBy5 && !d.usePD ? ' e <strong>1 SAN Máxima permanente</strong> (falhou por 5+ ou 1 natural)' : ''} ao conjurar <strong>${esc(r.name)}</strong>.</p>
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-            <button class="btn btn-sm" id="rc-fail-skip">Ignorar</button>
-            <button class="btn btn-sm btn-danger" id="rc-fail-apply">🧠 Descontar (-${cost} ${d.usePD ? 'PD' : 'SAN'}${failBy5 && !d.usePD ? ' / -1 Máx' : ''})</button>
+
+          <div style="display:grid;gap:12px;">
+            <div class="ability-card" style="margin:0;">
+              <div class="ability-card-head">
+                <h4>🧠 Custo do Paranormal (Ocultismo vs DT ${ocDT})</h4>
+                <button type="button" class="btn btn-sm btn-accent-outline" id="rc-roll-oc">🎲 Rolar Ocultismo</button>
+              </div>
+              <div id="rc-oc-result" class="muted" style="font-size:12.5px;">Clique para testar Ocultismo (${ch.attrs.int}d20 + ${ocBonus}) contra DT ${ocDT}.</div>
+            </div>
+
+            <div class="ability-card" style="margin:0;">
+              <div class="ability-card-head">
+                <h4>💥 Dano / Efeito do Ritual</h4>
+                ${effectDice
+                  ? `<button type="button" class="btn btn-sm btn-primary" id="rc-roll-dmg">🎲 Rolar ${esc(effectDice)}</button>`
+                  : `<span class="tag">Sem dados automáticos</span>`}
+              </div>
+              <div id="rc-dmg-result" class="muted" style="font-size:12.5px;">
+                ${effectDice ? `Clique para rolar os dados de efeito (${esc(effectDice)}).` : 'Este ritual não possui fórmula de dano/cura fixa nesta forma.'}
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+            <button type="button" class="btn btn-sm" id="rc-step2-done">Concluir</button>
           </div>
         `;
-        const closeFail = () => { modal.classList.remove('open'); renderSheet(); };
-        body.querySelector('#rc-fail-close').onclick = closeFail;
-        body.querySelector('#rc-fail-skip').onclick = closeFail;
-        body.querySelector('#rc-fail-apply').onclick = async () => {
-          if (d.usePD) {
-            ch.pd = Math.max(0, (ch.pd ?? d.pdMax) - cost);
-          } else {
-            if (failBy5) ch.bonusSanMax = (ch.bonusSanMax || 0) - 1;
-            ch.san = Math.max(0, (ch.san ?? d.sanMax) - cost);
-          }
-          await saveActiveChar(true);
-          toast(`Custo do Paranormal aplicado (-${cost} ${d.usePD ? 'PD' : 'SAN'}).`);
-          closeFail();
-        };
+
+        const closeStep2 = () => { modal.classList.remove('open'); renderSheet(); };
+        body.querySelector('#rc-step2-close').onclick = closeStep2;
+        body.querySelector('#rc-step2-done').onclick = closeStep2;
+
+        const ocBtn = body.querySelector('#rc-roll-oc');
+        const ocResEl = body.querySelector('#rc-oc-result');
+        if (ocBtn && ocResEl) {
+          ocBtn.onclick = () => {
+            const ocRoll = rollOrdemDice(
+              ch.attrs.int,
+              ocBonus,
+              `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`,
+              `${form} · Gastou ${cost} ${resLabel} · DT Custo ${ocDT} · DT Alvo ${effDT}`,
+              20,
+              { attrKey: 'int', skillId: 'ocultismo', isAttack: false, rollType: 'ritual' }
+            );
+            const passed = ocRoll ? ocRoll.total >= ocDT : true;
+            if (passed) {
+              ocResEl.innerHTML = `<span style="color:var(--success);font-weight:700;">✓ Passou (${ocRoll.total} ≥ DT ${ocDT})</span> <span class="mono muted">· [${ocRoll.rolls.join(', ')}] + ${ocBonus}</span>`;
+              toast(`Passou no Custo do Paranormal (${ocRoll.total} ≥ DT ${ocDT})!`);
+            } else {
+              const failBy5 = ocDT - ocRoll.total >= 5 || ocRoll.chosen === 1;
+              const sanLbl = d.usePD ? 'PD' : 'SAN';
+              ocResEl.innerHTML = `
+                <div style="color:#fca5a5;font-weight:700;margin-bottom:6px;">⚠ Falhou (${ocRoll.total} < DT ${ocDT}) — Perde ${cost} ${sanLbl}${failBy5 && !d.usePD ? ' e 1 SAN Máx. permanente' : ''} <span class="mono muted" style="font-weight:400;">· [${ocRoll.rolls.join(', ')}] + ${ocBonus}</span></div>
+                <button type="button" class="btn btn-xs btn-danger" id="rc-fail-apply-inline">🧠 Descontar (-${cost} ${sanLbl}${failBy5 && !d.usePD ? ' / -1 Máx' : ''})</button>
+              `;
+              const applyBtn = ocResEl.querySelector('#rc-fail-apply-inline');
+              if (applyBtn) {
+                applyBtn.onclick = async () => {
+                  if (d.usePD) {
+                    ch.pd = Math.max(0, (ch.pd ?? d.pdMax) - cost);
+                  } else {
+                    if (failBy5) ch.bonusSanMax = (ch.bonusSanMax || 0) - 1;
+                    ch.san = Math.max(0, (ch.san ?? d.sanMax) - cost);
+                  }
+                  await saveActiveChar(true);
+                  renderSheet();
+                  applyBtn.disabled = true;
+                  applyBtn.textContent = `✓ Descontado (-${cost} ${sanLbl})`;
+                  toast(`Custo do Paranormal aplicado (-${cost} ${sanLbl}).`);
+                };
+              }
+            }
+          };
+        }
+
+        const dmgBtn = body.querySelector('#rc-roll-dmg');
+        const dmgResEl = body.querySelector('#rc-dmg-result');
+        if (dmgBtn && dmgResEl && effectDice) {
+          dmgBtn.onclick = () => {
+            const dRoll = rollDamageFormula(effectDice, `${r.name} (${form})`);
+            if (dRoll) {
+              dmgResEl.innerHTML = `<span style="color:var(--accent);font-weight:700;">💥 Total: ${dRoll.total}</span> <span class="mono muted">· ${esc(dRoll.formula)} → [${dRoll.rolls.join(', ')}]${dRoll.bonus ? (dRoll.bonus > 0 ? ' + ' + dRoll.bonus : ' ' + dRoll.bonus) : ''}</span>`;
+            }
+          };
+        }
       };
     });
   }
