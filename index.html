@@ -117,6 +117,13 @@
     <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;padding:6px 12px;border-bottom:1px solid var(--border-subtle);cursor:pointer;color:var(--text-secondary);">
       <input type="checkbox" id="dice-secret-chk" style="width:auto;" /> 🔒 Rolagem Secreta (oculta na mesa)
     </label>
+    <div class="dice-filter-bar" id="dice-drawer-filters">
+      <button type="button" class="dice-filter-pill active" data-dice-filter="all">Todos</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="ataque">Ataque</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="pericia">Perícia</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="ritual">Ritual</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="dano">Dano</button>
+    </div>
     <div class="dice-drawer-body" id="dice-drawer-body">
       <div class="muted" style="font-size:12px;">Clique em qualquer atributo, perícia ou ataque para rolar os dados.</div>
     </div>
