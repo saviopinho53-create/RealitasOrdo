@@ -1040,6 +1040,35 @@
       toast('Modo offline ativo — alterações salvas localmente.');
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+
+      if (e.key === 'Escape') {
+        const openModal = document.querySelector('.modal-backdrop.open');
+        if (openModal) { openModal.classList.remove('open'); return; }
+        const openPop = document.querySelector('.rules-popover:not(.hidden)');
+        if (openPop) { openPop.classList.add('hidden'); return; }
+        const drawer = document.getElementById('dice-drawer');
+        if (drawer && !drawer.classList.contains('collapsed')) { drawer.classList.add('collapsed'); return; }
+      }
+
+      if (document.querySelector('.modal-backdrop.open')) return;
+
+      if (e.key === 'r' || e.key === 'R') {
+        const drawer = document.getElementById('dice-drawer');
+        if (drawer) drawer.classList.toggle('collapsed');
+        return;
+      }
+
+      if (state.view === 'sheet' && ['1', '2', '3', '4', '5'].includes(e.key)) {
+        const tabs = ['overview', 'powers', 'inventory', 'rituals', 'bio'];
+        state.sheetTab = tabs[Number(e.key) - 1];
+        renderSheet();
+      }
+    });
+
     renderDiceDrawer(false);
         };
       });
@@ -1595,8 +1624,13 @@
           </select>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" id="lib-export-backup" title="Exportar todas as fichas, criaturas e campanhas em JSON">💾 Backup</button>
+          <label class="btn" style="cursor:pointer;" title="Restaurar um arquivo de backup completo (.json)">
+            📦 Restaurar
+            <input type="file" id="lib-import-backup" accept=".json" style="display:none;" />
+          </label>
           <label class="btn" style="cursor:pointer;">
-            📥 Importar JSON
+            📥 Importar Ficha
             <input type="file" id="lib-import-json" accept=".json" style="display:none;" />
           </label>
           <button class="btn btn-primary" id="lib-new-agent">+ Recrutar Novo Agente</button>
@@ -1643,6 +1677,96 @@
       setView('creator');
     };
 
+
+    const expBackupBtn = container.querySelector('#lib-export-backup');
+    if (expBackupBtn) {
+      expBackupBtn.onclick = () => {
+        const payload = {
+          app: 'C.R.I.S. // Ordem Paranormal',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          characters: state.characters || [],
+          customCreatures: state.customCreatures || [],
+          campaigns: state.campaigns || []
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cris-ordem-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast(`Backup completo exportado (${payload.characters.length} fichas).`);
+      };
+    }
+
+    const impBackupInp = container.querySelector('#lib-import-backup');
+    if (impBackupInp) {
+      impBackupInp.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            let chCount = 0;
+            let crCount = 0;
+            let cpCount = 0;
+            if (Array.isArray(parsed.characters) || Array.isArray(parsed.customCreatures) || Array.isArray(parsed.campaigns)) {
+              for (const ag of (parsed.characters || [])) {
+                if (!ag || !ag.name) continue;
+                const rec = { ...ag, id: ag.id || uid('agent'), skills: ag.skills || makeEmptySkills(), generalPowers: ag.generalPowers || [], ritualElements: ag.ritualElements || {} };
+                const idx = state.characters.findIndex((x) => x.id === rec.id);
+                if (idx >= 0) state.characters[idx] = rec;
+                else state.characters.unshift(rec);
+                await FB.saveCharacter(rec);
+                chCount++;
+              }
+              for (const cr of (parsed.customCreatures || [])) {
+                if (!cr || !cr.name) continue;
+                const rec = { ...cr, id: cr.id || uid('creature') };
+                const idx = state.customCreatures.findIndex((x) => x.id === rec.id);
+                if (idx >= 0) state.customCreatures[idx] = rec;
+                else state.customCreatures.unshift(rec);
+                await FB.saveCustomCreature(rec);
+                crCount++;
+              }
+              for (const cp of (parsed.campaigns || [])) {
+                if (!cp || !cp.name) continue;
+                const existing = (state.campaigns || []).find((x) => x.id === cp.id);
+                if (existing) {
+                  const updated = await FB.updateCampaign(existing.id, cp);
+                  if (updated) {
+                    const idx = state.campaigns.findIndex((x) => x.id === existing.id);
+                    if (idx >= 0) state.campaigns[idx] = updated;
+                  }
+                } else {
+                  const created = await FB.createCampaign({ name: cp.name, desc: cp.desc || '' });
+                  if (created) {
+                    const merged = await FB.updateCampaign(created.id, { ...cp, id: created.id });
+                    state.campaigns.unshift(merged || created);
+                  }
+                }
+                cpCount++;
+              }
+              toast(`Backup restaurado: ${chCount} fichas, ${crCount} criaturas, ${cpCount} campanhas.`);
+              renderLibrary();
+            } else if (parsed && parsed.name) {
+              const imported = { ...parsed, id: uid('agent'), name: parsed.name + ' (Importado)', skills: parsed.skills || makeEmptySkills(), generalPowers: parsed.generalPowers || [], ritualElements: parsed.ritualElements || {} };
+              state.characters.unshift(imported);
+              await FB.saveCharacter(imported);
+              toast(`Agente "${imported.name}" importado com sucesso.`);
+              renderLibrary();
+            } else {
+              toast('Arquivo de backup inválido.');
+            }
+          } catch (err) {
+            toast('Erro ao ler arquivo de backup JSON.');
+          }
+        };
+        reader.readAsText(file);
+      };
+    }
 
     container.querySelector('#lib-import-json').onchange = (e) => {
       const file = e.target.files[0];
@@ -3248,6 +3372,25 @@
         <button type="button" class="btn btn-xs btn-accent-outline" id="sh-edit-macros" style="margin-left:auto;">★ Fixar Atalhos (${(ch.quickMacros || []).length}/6)</button>
       </div>
 
+      ${(ch.activeRituals || []).length > 0 ? `
+        <div class="active-rituals-bar" id="active-rituals-bar">
+          <span class="quick-macro-title" style="color:#c084fc;">✦ Rituais Ativos (${ch.activeRituals.length})</span>
+          ${ch.activeRituals.map((ar, idx) => {
+            const elColor = D.ELEMENTS[ar.element]?.color || '#c084fc';
+            const resLbl = d.usePD ? 'PD' : 'PE';
+            return `
+              <div class="active-ritual-chip" style="border-color:${elColor};">
+                <strong style="color:${elColor};">${esc(ar.name)}</strong>
+                <span class="muted">(${esc(ar.form || 'Normal')} · ${esc(ar.duration || 'Cena')})</span>
+                ${ar.isSustained ? `<button type="button" class="btn btn-xs btn-accent-outline" data-sustain-ritual="${idx}" title="Pagar manutenção de 1 ${resLbl}/rodada">⚡ -1 ${resLbl}</button>` : ''}
+                <button type="button" class="btn btn-xs" data-end-ritual="${idx}" title="Encerrar ritual" style="padding:1px 5px;">✕</button>
+              </div>
+            `;
+          }).join('')}
+          <button type="button" class="btn btn-xs" id="sh-clear-active-rituals" style="margin-left:auto;">Encerrar Cena</button>
+        </div>
+      ` : ''}
+
       <div class="sheet-tabs">
         <button class="sheet-tab ${state.sheetTab === 'overview' ? 'active' : ''}" data-tab="overview">Atributos, Perícias & Combate</button>
         <button class="sheet-tab ${state.sheetTab === 'powers' ? 'active' : ''}" data-tab="powers">Habilidades, Poderes Gerais & Transcender</button>
@@ -3617,6 +3760,48 @@
         if (m) executeQuickMacro(ch, m);
       };
     });
+
+    container.querySelectorAll('[data-sustain-ritual]').forEach((b) => {
+      b.onclick = async () => {
+        const ar = (ch.activeRituals || [])[Number(b.dataset.sustainRitual)];
+        if (!ar) return;
+        const poolKey = d.usePD ? 'pd' : 'pe';
+        const maxV = d.usePD ? d.pdMax : d.peMax;
+        const curV = ch[poolKey] ?? maxV;
+        if (curV < 1) {
+          toast(`${poolKey.toUpperCase()} insuficiente para manter "${ar.name}".`);
+          return;
+        }
+        ch[poolKey] = curV - 1;
+        await saveActiveChar(true);
+        renderSheet();
+        const trk = document.getElementById(`vital-track-${poolKey}`);
+        if (trk) {
+          trk.classList.add('flash-spend');
+          setTimeout(() => trk.classList.remove('flash-spend'), 400);
+        }
+        toast(`Mantido "${ar.name}" (-1 ${poolKey.toUpperCase()}).`);
+      };
+    });
+    container.querySelectorAll('[data-end-ritual]').forEach((b) => {
+      b.onclick = async () => {
+        const idx = Number(b.dataset.endRitual);
+        if (!Array.isArray(ch.activeRituals)) return;
+        const removed = ch.activeRituals.splice(idx, 1)[0];
+        await saveActiveChar(true);
+        renderSheet();
+        if (removed) toast(`Ritual "${removed.name}" encerrado.`);
+      };
+    });
+    const clearArBtn = container.querySelector('#sh-clear-active-rituals');
+    if (clearArBtn) {
+      clearArBtn.onclick = async () => {
+        ch.activeRituals = [];
+        await saveActiveChar(true);
+        renderSheet();
+        toast('Todos os rituais ativos da cena foram encerrados.');
+      };
+    }
 
     container.querySelectorAll('[data-tab]').forEach((t) => {
       t.onclick = () => {
@@ -7196,6 +7381,10 @@
         ${hasAntena ? `<span class="tag tag-accent">✦ A Antena (+3 DT)</span>` : ''}
         ${alquebradoExtra ? `<span class="tag tag-danger">⚠ Alquebrado (+1 ${resLabel})</span>` : ''}
       </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:10px;cursor:pointer;color:var(--text-secondary);">
+        <input type="checkbox" id="rc-keep-active" style="width:auto;" ${/sustentad|cena|dia/i.test(String(r.duration || '')) ? 'checked' : ''} />
+        <span>✦ Manter ritual ativo na cena / sustentado (${esc(r.duration || 'Instantânea')})</span>
+      </label>
       <div style="display:grid;gap:10px;">
         <button class="upgrade-choice-card" data-cast-cost="${baseCost}" data-cast-form="Normal" data-cast-dice="${esc(normDice)}">
           <strong>Forma Normal — ${baseCost} ${resLabel}${normDice ? ` · 🎲 ${esc(normDice)}` : ''} ${baseCost > d.peLimit ? `<span class="tag tag-danger">⚠ Excede Limite/Turno (${d.peLimit})</span>` : ''}</strong>
@@ -7239,6 +7428,14 @@
         }
         if (d.usePD) ch.pd = curPool - cost;
         else ch.pe = curPool - cost;
+        const keepActiveChk = body.querySelector('#rc-keep-active');
+        if (keepActiveChk && keepActiveChk.checked) {
+          if (!Array.isArray(ch.activeRituals)) ch.activeRituals = [];
+          const existingIdx = ch.activeRituals.findIndex((x) => x.id === r.id && x.element === effEl);
+          const entry = { id: r.id, name: r.name, element: effEl, form, duration: r.duration || 'Cena', isSustained: /sustentad/i.test(String(r.duration || '')) };
+          if (existingIdx >= 0) ch.activeRituals[existingIdx] = entry;
+          else ch.activeRituals.push(entry);
+        }
         await saveActiveChar(true);
         const ocDT = 20 + cost;
         rollOrdemDice(ch.attrs.int, (ch.skills.ocultismo?.tier || 0) + (ch.skills.ocultismo?.other || 0) + getEquipSkillBonus(ch, 'ocultismo'), `Ocultismo (Custo do Paranormal: ${r.name}${elLabel})`, `${form} · Gastou ${cost} ${resLabel} · DT Custo ${ocDT} · DT Alvo ${effDT}`, 20, { attrKey: 'int', skillId: 'ocultismo', isAttack: false, rollType: 'ritual' });
