@@ -5135,10 +5135,20 @@ textarea::placeholder {
 }
 
 #view-campaigns .camp-mini-bar {
-  background: rgba(26, 18, 12, 0.12);
-  border: 1px solid rgba(26, 18, 12, 0.35);
-  height: 7px;
-  border-radius: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+  border: none;
+}
+
+#view-campaigns .camp-mini-bar .vital-bar-track {
+  background: rgba(26, 18, 12, 0.16);
+  border: 1px solid rgba(26, 18, 12, 0.48);
+  height: 9px;
+  border-radius: 2px;
   overflow: hidden;
 }
 
