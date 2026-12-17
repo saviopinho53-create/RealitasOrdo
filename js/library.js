@@ -155,14 +155,15 @@ export function renderLibrary() {
           <option value="ocultista" ${clsFilter === 'ocultista' ? 'selected' : ''}>Ocultista</option>
         </select>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn" id="lib-export-backup" title="Exportar todas as fichas, criaturas e campanhas em JSON">💾 Backup</button>
+      <div class="library-actions">
+        <button class="btn" id="lib-print-blank" title="Abrir e imprimir a ficha oficial em branco (PDF)">Imprimir Ficha em Branco</button>
+        <button class="btn" id="lib-export-backup" title="Exportar todas as fichas, criaturas e campanhas em JSON">Backup</button>
         <label class="btn" style="cursor:pointer;" title="Restaurar um arquivo de backup completo (.json)">
-          📦 Restaurar
+          Restaurar
           <input type="file" id="lib-import-backup" accept=".json" style="display:none;" />
         </label>
         <label class="btn" style="cursor:pointer;">
-          📥 Importar Ficha
+          Importar Ficha
           <input type="file" id="lib-import-json" accept=".json" style="display:none;" />
         </label>
         <button class="btn btn-primary" id="lib-new-agent">+ Recrutar Novo Agente</button>
@@ -208,6 +209,42 @@ export function renderLibrary() {
     initCreatorState();
     setView('creator');
   };
+
+  const printBlankBtn = container.querySelector('#lib-print-blank');
+  if (printBlankBtn) {
+    printBlankBtn.onclick = () => {
+      const pdfUrl = './ficha-em-branco.pdf';
+      const isMobile = window.matchMedia('(max-width: 919px)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      if (isMobile) {
+        window.open(pdfUrl, '_blank', 'noopener');
+        return;
+      }
+      try {
+        let frame = document.getElementById('blank-sheet-print-frame');
+        if (frame) frame.remove();
+        frame = document.createElement('iframe');
+        frame.id = 'blank-sheet-print-frame';
+        frame.style.position = 'fixed';
+        frame.style.right = '0';
+        frame.style.bottom = '0';
+        frame.style.width = '0';
+        frame.style.height = '0';
+        frame.style.border = '0';
+        frame.src = pdfUrl;
+        frame.onload = () => {
+          try {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+          } catch (err) {
+            window.open(pdfUrl, '_blank', 'noopener');
+          }
+        };
+        document.body.appendChild(frame);
+      } catch (err) {
+        window.open(pdfUrl, '_blank', 'noopener');
+      }
+    };
+  }
 
 
   const expBackupBtn = container.querySelector('#lib-export-backup');
