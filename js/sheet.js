@@ -1099,7 +1099,31 @@ export function openSurvivorTransitionModal() {
   body.querySelectorAll('[data-tr-class]').forEach((card) => {
     card.onclick = async () => {
       const targetCls = card.dataset.trClass;
-      ch.survivorHistory = { fromStage: ch.stage || 1, fromTrack: ch.trackId || '' };
+      const fromStage = ch.stage || 1;
+      const fromTrack = ch.trackId || '';
+
+      if (targetCls === 'ocultista') {
+        const ritCount = (fromTrack === 'esoterico' && fromStage >= 4) ? 4 : 3;
+        startNexUpgradeSession(ch, {
+          nextNex: 5,
+          ritualGainCount: ritCount,
+          mutateDraft: (draft) => {
+            draft.survivorHistory = { fromStage, fromTrack };
+            draft.classId = 'ocultista';
+            draft.trackId = '';
+            draft.nex = 5;
+            draft.survivorTransition = { pvBonus: 0, peBonus: 2, sanBonus: 8 };
+            if (!draft.skills) draft.skills = {};
+            if (!draft.skills.ocultismo) draft.skills.ocultismo = { tier: 0, other: 0 };
+            if (!draft.skills.vontade) draft.skills.vontade = { tier: 0, other: 0 };
+            draft.skills.ocultismo.tier = Math.max(5, draft.skills.ocultismo.tier || 0);
+            draft.skills.vontade.tier = Math.max(5, draft.skills.vontade.tier || 0);
+          }
+        });
+        return;
+      }
+
+      ch.survivorHistory = { fromStage, fromTrack };
       ch.classId = targetCls;
       ch.trackId = '';
       ch.nex = 5;
@@ -1110,10 +1134,6 @@ export function openSurvivorTransitionModal() {
         ch.skills.fortitude.tier = Math.max(5, ch.skills.fortitude.tier || 0);
       } else if (targetCls === 'especialista') {
         ch.survivorTransition = { pvBonus: 4, peBonus: 1, sanBonus: 4 };
-      } else if (targetCls === 'ocultista') {
-        ch.survivorTransition = { pvBonus: 0, peBonus: 2, sanBonus: 8 };
-        ch.skills.ocultismo.tier = Math.max(5, ch.skills.ocultismo.tier || 0);
-        ch.skills.vontade.tier = Math.max(5, ch.skills.vontade.tier || 0);
       }
 
       const newD = computeDerived(ch);
@@ -1125,7 +1145,6 @@ export function openSurvivorTransitionModal() {
       modal.classList.remove('open');
       toast(`${ch.name} agora é ${D.CLASSES[targetCls].name} (NEX 5%)!`);
       renderSheet();
-      if (targetCls === 'ocultista') openNexUpgradeModal(5);
     };
   });
 }
@@ -1517,7 +1536,7 @@ export function openPermanentModsModal() {
 }
 
 
-export function startNexUpgradeSession(ch, { nextNex = null, nextLevel = null } = {}) {
+export function startNexUpgradeSession(ch, { nextNex = null, nextLevel = null, ritualGainCount = null, mutateDraft = null } = {}) {
   if (!ch) return;
   const draft = JSON.parse(JSON.stringify(ch));
   const origClassId = ch.classId;
@@ -1525,6 +1544,7 @@ export function startNexUpgradeSession(ch, { nextNex = null, nextLevel = null } 
   const origTrackId = ch.trackId;
   const origVersatility = ch.versatility ? JSON.parse(JSON.stringify(ch.versatility)) : null;
 
+  if (typeof mutateDraft === 'function') mutateDraft(draft);
   if (nextLevel !== null) draft.level = nextLevel;
   if (nextNex !== null) draft.nex = nextNex;
   const monActivated = syncMonstruosoAffinity(draft);
@@ -1538,15 +1558,16 @@ export function startNexUpgradeSession(ch, { nextNex = null, nextLevel = null } 
   state._nexUpgradeDraft = {
     draft,
     targetNex,
-    origClassId,
+    origClassId: typeof mutateDraft === 'function' ? draft.classId : origClassId,
     origAffinity,
     origTrackId,
     origVersatility,
     monActivated,
+    ritualGainCount,
     picks: {
       attr: null,
-      power: null,        // { kind: 'cp'|'gp'|'pp', id, addedIndex, prevAffinityFlip?, ritualAddedId?, ritualPrevEl? }
-      ritual: null,       // ritualId added via Ocultista gain
+      power: null,        // { kind: 'cp'|'gp'|'pp', id, ritualAddedId? }
+      rituals: [],        // ritualIds added via Ocultista gain (3 on NEX 5%, 1 on later NEX)
       versPowerId: null   // classPower id added via Versatilidade
     }
   };
@@ -1608,7 +1629,13 @@ export function openNexUpgradeModal(targetNex) {
   if (isAffinityUnlock && (!ch.affinity || ch.affinity === 'none')) pendingItems.push('Afinidade Elemental');
   if (isTrainingGrade && upgradedCount < requiredGrau) pendingItems.push(`Grau de Treinamento (${upgradedCount}/${requiredGrau})`);
   if (isVersatility && !ch.versatility) pendingItems.push('Versatilidade');
-  if (isOcultistaRitualGain && !picks.ritual && eligibleOcultistaRituals.length > 0) pendingItems.push('Ritual de Ocultista');
+  const isInitialOcultista = targetNex === 5 && ch.classId === 'ocultista';
+  const ritualGainLimit = sess.ritualGainCount || (isInitialOcultista ? ((ch.survivorHistory?.fromTrack === 'esoterico' && (ch.survivorHistory?.fromStage || 1) >= 4) ? 4 : 3) : 1);
+  const requiredRituals = Math.min(ritualGainLimit, eligibleOcultistaRituals.length);
+  const pickedRituals = picks.rituals || [];
+  if (isOcultistaRitualGain && pickedRituals.length < requiredRituals) {
+    pendingItems.push(requiredRituals > 1 ? `Rituais Iniciais (${pickedRituals.length}/${requiredRituals})` : 'Ritual de Ocultista');
+  }
 
   const allReady = pendingItems.length === 0;
 
@@ -1631,7 +1658,7 @@ export function openNexUpgradeModal(targetNex) {
       ${isTrainingGrade ? `<span class="tag ${upgradedCount >= requiredGrau ? 'tag-accent' : 'tag-warn'}">${upgradedCount >= requiredGrau ? '✓ ' : ''}Grau (${upgradedCount}/${requiredGrau})</span>` : ''}
       ${isAffinityUnlock ? `<span class="tag ${ch.affinity && ch.affinity !== 'none' ? 'tag-accent' : 'tag-warn'}">${ch.affinity && ch.affinity !== 'none' ? `✓ ${D.ELEMENTS[ch.affinity]?.name}` : 'Afinidade Elemental'}</span>` : ''}
       ${isVersatility ? `<span class="tag ${ch.versatility ? 'tag-accent' : 'tag-warn'}">${ch.versatility ? '✓ Versatilidade' : 'Versatilidade'}</span>` : ''}
-      ${isOcultistaRitualGain ? `<span class="tag ${picks.ritual ? 'tag-accent' : 'tag-warn'}">${picks.ritual ? '✓ Ritual' : 'Aprender Ritual'}</span>` : ''}
+      ${isOcultistaRitualGain ? `<span class="tag ${pickedRituals.length >= requiredRituals ? 'tag-accent' : 'tag-warn'}">${pickedRituals.length >= requiredRituals ? '✓ ' : ''}Rituais (${pickedRituals.length}/${requiredRituals})</span>` : ''}
       ${isNewCircle ? `<span class="tag tag-accent">${d.maxRitualCircle}º Círculo</span>` : ''}
     </div>
 
@@ -1674,8 +1701,8 @@ export function openNexUpgradeModal(targetNex) {
       isOcultistaRitualGain
         ? `<div class="ability-card" style="--el-color:var(--accent);margin-bottom:14px;">
              <div class="ability-card-head">
-               <h4>Escolhido pelo Outro Lado — Aprender Ritual (NEX ${targetNex}%)</h4>
-               <span class="tag ${picks.ritual ? 'tag-accent' : 'tag-warn'}">${picks.ritual ? `✓ ${esc(D.RITUAIS.find((r) => r.id === picks.ritual)?.name || 'Selecionado')}` : `Escolha 1 (até ${d.maxRitualCircle}º Círculo)`}</span>
+               <h4>Escolhido pelo Outro Lado — ${requiredRituals > 1 ? `Escolha ${requiredRituals} Rituais Iniciais` : 'Aprender Ritual'} (NEX ${targetNex}%)</h4>
+               <span class="tag ${pickedRituals.length >= requiredRituals ? 'tag-accent' : 'tag-warn'}">${pickedRituals.length} / ${requiredRituals} selecionado(s) (até ${d.maxRitualCircle}º Círculo)</span>
              </div>
              <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center;">
                <input type="text" id="up-oc-rit-search" placeholder="Buscar ritual por nome ou efeito..." value="${esc(state._upRitQuery || '')}" style="flex:1;min-width:160px;padding:6px 10px;font-size:12.5px;" />
@@ -1693,7 +1720,7 @@ export function openNexUpgradeModal(targetNex) {
                  })
                  .map((r) => {
                    const elObj = D.ELEMENTS[r.element] || { name: 'Variável', color: 'var(--accent)' };
-                   const isPicked = picks.ritual === r.id;
+                   const isPicked = pickedRituals.includes(r.id);
                    return `
                      <button type="button" class="ritual-pick-card ${isPicked ? 'selected' : ''}" style="--el-color:${elObj.color};" data-up-learn-rit="${esc(r.id)}">
                        <div class="ritual-pick-head">
@@ -1962,20 +1989,39 @@ export function openNexUpgradeModal(targetNex) {
   body.querySelectorAll('[data-up-learn-rit]').forEach((btn) => {
     btn.onclick = () => {
       const rid = btn.dataset.upLearnRit;
-      // Revert previous staged ritual pick if switching
-      if (picks.ritual && picks.ritual !== rid && !(liveCh.rituals || []).includes(picks.ritual)) {
-        ch.rituals = (ch.rituals || []).filter((x) => x !== picks.ritual);
+      if (!picks.rituals) picks.rituals = [];
+      // Toggle off if already selected in this session
+      if (picks.rituals.includes(rid)) {
+        picks.rituals = picks.rituals.filter((x) => x !== rid);
+        if (!(liveCh.rituals || []).includes(rid)) {
+          ch.rituals = (ch.rituals || []).filter((x) => x !== rid);
+        }
+        openNexUpgradeModal(targetNex);
+        return;
+      }
+      // If limit is 1, replace previous staged pick; if >1, enforce limit
+      if (picks.rituals.length >= requiredRituals) {
+        if (requiredRituals === 1) {
+          const prevRid = picks.rituals[0];
+          picks.rituals = [];
+          if (prevRid && !(liveCh.rituals || []).includes(prevRid)) {
+            ch.rituals = (ch.rituals || []).filter((x) => x !== prevRid);
+          }
+        } else {
+          toast(`Você já escolheu ${requiredRituals} rituais. Clique em um selecionado para trocar.`);
+          return;
+        }
       }
       if (rid === 'amaldiçoar_arma') {
         openChooseElementForRitualModal(rid, () => {
-          picks.ritual = rid;
+          if (!picks.rituals.includes(rid)) picks.rituals.push(rid);
           openNexUpgradeModal(targetNex);
         }, ch);
         return;
       }
       if (!ch.rituals) ch.rituals = [];
       if (!ch.rituals.includes(rid)) ch.rituals.push(rid);
-      picks.ritual = rid;
+      picks.rituals.push(rid);
       openNexUpgradeModal(targetNex);
     };
   });
@@ -2017,7 +2063,7 @@ export function openNexUpgradeModal(targetNex) {
     } else if (prev.kind === 'pp') {
       ch.paranormalPowers = JSON.parse(JSON.stringify(liveCh.paranormalPowers || []));
       ch.transcendedNex = JSON.parse(JSON.stringify(liveCh.transcendedNex || []));
-      if (prev.ritualAddedId && picks.ritual !== prev.ritualAddedId && !(liveCh.rituals || []).includes(prev.ritualAddedId)) {
+      if (prev.ritualAddedId && !(picks.rituals || []).includes(prev.ritualAddedId) && !(liveCh.rituals || []).includes(prev.ritualAddedId)) {
         ch.rituals = (ch.rituals || []).filter((x) => x !== prev.ritualAddedId);
       }
     }
