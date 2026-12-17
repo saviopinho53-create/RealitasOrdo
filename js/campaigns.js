@@ -273,7 +273,7 @@ export function renderCampaigns() {
         Agentes <span class="camp-tab-cnt">${(camp.agents || []).length}</span>
       </button>
       <button type="button" class="camp-subtab ${cTab === 'combate' ? 'active' : ''}" data-camp-tab="combate">
-        Combate <span class="camp-tab-cnt">${combatants.length}</span>
+        Combate <span class="camp-tab-cnt">${(combat.combatants || []).length}</span>
       </button>
       <button type="button" class="camp-subtab ${cTab === 'rolagens' ? 'active' : ''}" data-camp-tab="rolagens">
         Rolagens <span class="camp-tab-cnt">${(camp.rolls || []).length}</span>
@@ -349,7 +349,7 @@ export function renderCampaigns() {
                            ${d.usePD
                              ? `<div class="camp-mini-bar">
                                   <div class="camp-mini-bar-top"><span>PD</span><strong style="color:${isInsane ? 'var(--danger)' : 'inherit'};">${pdCur}/${d.pdMax}</strong></div>
-                                  <div class="vital-bar-track"><div class="vital-bar-fill" style="width:${pdPct}%;background:var(--pe-color);"></div></div>
+                                  <div class="vital-bar-track"><div class="vital-bar-fill" style="width:${pdPct}%;background:var(--pd-color);"></div></div>
                                 </div>`
                              : `<div class="camp-mini-bar">
                                   <div class="camp-mini-bar-top"><span>PE</span><strong>${peCur}/${d.peMax}</strong></div>
@@ -607,11 +607,11 @@ export function renderCampaigns() {
       renderCampaigns();
     };
   });
-  container.querySelector('#camp-back-list').onclick = () => {
+  if (container.querySelector('#camp-back-list')) container.querySelector('#camp-back-list').onclick = () => {
     state.activeCampaignId = null;
     renderCampaigns();
   };
-  container.querySelector('#camp-copy-invite').onclick = async () => {
+  if (container.querySelector('#camp-copy-invite')) container.querySelector('#camp-copy-invite').onclick = async () => {
     try {
       if (navigator.clipboard) await navigator.clipboard.writeText(shareUrl);
     } catch (e) { /* ignore */ }
@@ -636,7 +636,7 @@ export function renderCampaigns() {
     if (selTh) selTh.value = prevSelThreat;
   }
 
-  container.querySelector('#camp-add-agent-btn').onclick = async () => {
+  if (container.querySelector('#camp-add-agent-btn')) container.querySelector('#camp-add-agent-btn').onclick = async () => {
     const aid = container.querySelector('#camp-add-agent-sel').value;
     const ch = (state.characters || []).find((x) => x.id === aid);
     if (!ch) return toast('Selecione um agente do seu banco local.');
@@ -836,7 +836,7 @@ export function renderCampaigns() {
       renderCampaigns();
     };
 
-    container.querySelector('#cmb-add-threat').onclick = () => {
+    if (container.querySelector('#cmb-add-threat')) container.querySelector('#cmb-add-threat').onclick = () => {
       const tid = container.querySelector('#cmb-threat-sel').value;
       const t = getAllCreatures().find((x) => x.id === tid);
       if (!t) return toast('Selecione uma ameaça.');
@@ -859,7 +859,7 @@ export function renderCampaigns() {
       saveCombat(next);
     };
 
-    container.querySelector('#cmb-add-all-agents').onclick = () => {
+    if (container.querySelector('#cmb-add-all-agents')) container.querySelector('#cmb-add-all-agents').onclick = () => {
       const cur = [...(combat.combatants || [])];
       for (const ag of camp.agents || []) {
         if (cur.some((c) => c.agentId === ag.id)) continue;
@@ -878,12 +878,12 @@ export function renderCampaigns() {
       saveCombat({ ...combat, combatants: cur });
     };
 
-    container.querySelector('#cmb-sort-init').onclick = () => {
+    if (container.querySelector('#cmb-sort-init')) container.querySelector('#cmb-sort-init').onclick = () => {
       const sorted = [...(combat.combatants || [])].sort((a, b) => (b.init || 0) - (a.init || 0));
       saveCombat({ ...combat, turnIdx: 0, combatants: sorted });
     };
 
-    container.querySelector('#cmb-next-turn').onclick = () => {
+    if (container.querySelector('#cmb-next-turn')) container.querySelector('#cmb-next-turn').onclick = () => {
       const len = (combat.combatants || []).length;
       if (!len) return;
       let nextIdx = (combat.turnIdx || 0) + 1;
@@ -1034,7 +1034,7 @@ export function renderCampaigns() {
       };
     }
 
-    container.querySelector('#cmb-clear').onclick = () => {
+    if (container.querySelector('#cmb-clear')) container.querySelector('#cmb-clear').onclick = () => {
       saveCombat({ round: 1, turnIdx: 0, combatants: [] });
     };
 
