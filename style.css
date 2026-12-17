@@ -5622,3 +5622,392 @@ body::before {
   font-size: 0.7rem;
   color: #553d29;
 }
+
+/* =========================================================================
+   v8: RESPONSIVIDADE MOBILE COMPLETA (WIZARD, PENTAGRAMA, FICHA, MODAIS)
+   ========================================================================= */
+.wiz-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 919px) {
+  /* Modo folha única no celular/tablet estreito */
+  .wiz-page.mob-hidden {
+    display: none !important;
+  }
+  .wiz-page.mob-active {
+    display: block !important;
+  }
+  html, body {
+    overflow-x: hidden !important;
+  }
+
+  /* Topbar compacta e limpa no celular */
+  .topbar {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .topbar .brand {
+    font-size: 0.95rem !important;
+  }
+
+  .topbar .nav-tabs {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px !important;
+  }
+
+  .topbar .nav-tab {
+    flex: 1;
+    text-align: center;
+    padding: 6px 4px !important;
+    font-size: 0.72rem !important;
+  }
+
+  .topbar .topbar-actions {
+    gap: 5px !important;
+  }
+
+  /* Wizard: ocupar largura toda da tela sem espremer a folha */
+  .wiz-desk-stage {
+    padding: 8px 8px 24px !important;
+  }
+
+  .wiz-stepper {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 5px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 10px !important;
+  }
+
+  .wiz-step-line {
+    display: none !important;
+  }
+
+  .wiz-step-pill {
+    width: 100% !important;
+    padding: 7px 4px !important;
+    font-size: 0.72rem !important;
+    text-align: center !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wiz-spread-shell {
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  /* Esconder setas laterais que esmagavam a folha no celular */
+  .wiz-nav-arrow {
+    display: none !important;
+  }
+
+  .wiz-mobile-nav {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 8px 10px;
+    background: rgba(20, 14, 10, 0.82);
+    border: 1px solid rgba(235, 220, 190, 0.28);
+    border-radius: 2px;
+  }
+
+  .wiz-mob-indicator {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: #e8d8b7;
+  }
+
+  .wiz-mob-btn {
+    min-width: 96px;
+  }
+
+  .wiz-spread {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .wiz-page {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 16px 14px !important;
+    box-shadow:
+      3px 4px 0 -1px #c7b089,
+      0 12px 26px rgba(0, 0, 0, 0.65),
+      inset 0 0 28px rgba(105, 72, 34, 0.14) !important;
+  }
+
+  .wiz-doc-title {
+    font-size: 1.35rem !important;
+    line-height: 1.1;
+  }
+
+  .wiz-section-head {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    align-items: center !important;
+  }
+
+  .wiz-pts-badge {
+    font-size: 0.74rem !important;
+    padding: 3px 8px !important;
+  }
+
+  /* Pentagrama 100% proporcional, sem colisão e sem vazar da folha */
+  .pentagram-wrap {
+    max-width: 276px !important;
+    margin: 26px auto 34px !important;
+    overflow: visible !important;
+  }
+
+  .pentagram-wrap.is-mini {
+    max-width: 230px !important;
+    margin: 22px auto 26px !important;
+  }
+
+  .pent-circle {
+    width: 44px !important;
+    height: 44px !important;
+    border-width: 2px !important;
+    box-shadow: 0 0 0 2px #efe2c4, 0 0 0 3.5px #1a120c !important;
+  }
+
+  .pentagram-wrap.is-mini .pent-circle {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .pent-val {
+    font-size: 1.05rem !important;
+  }
+
+  .pent-adj {
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 12px !important;
+  }
+
+  .pent-minus { left: -11px !important; bottom: -6px !important; }
+  .pent-plus { right: -11px !important; bottom: -6px !important; }
+
+  /* Etiquetas centradas acima/abaixo dos nós para nunca vazar da folha */
+  .pent-label {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    text-align: center !important;
+    line-height: 1.05 !important;
+  }
+
+  .pent-label strong {
+    font-size: 0.78rem !important;
+    border-bottom-width: 1px !important;
+  }
+
+  .pent-label small {
+    font-size: 0.62rem !important;
+  }
+
+  .pent-pos-agi { top: -32px !important; }
+  .pent-pos-for { top: -32px !important; }
+  .pent-pos-int { top: -32px !important; }
+  .pent-pos-pre { top: 48px !important; }
+  .pent-pos-vig { top: 48px !important; }
+
+  .pentagram-wrap.is-mini .pent-pos-agi,
+  .pentagram-wrap.is-mini .pent-pos-for,
+  .pentagram-wrap.is-mini .pent-pos-int { top: -28px !important; }
+  .pentagram-wrap.is-mini .pent-pos-pre,
+  .pentagram-wrap.is-mini .pent-pos-vig { top: 40px !important; }
+
+  /* Polaroids, Origens, Classes e Perícias no celular */
+  .wiz-polaroids-3 {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .wiz-polaroid {
+    padding: 5px 5px 8px !important;
+    transform: none !important;
+  }
+
+  .wiz-pol-img {
+    height: 68px !important;
+    font-size: 0.62rem !important;
+  }
+
+  .wiz-pol-cap {
+    font-size: 0.64rem !important;
+    margin-top: 4px !important;
+  }
+
+  .wiz-book-tabs-4 {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .wiz-class-tabs {
+    flex-wrap: wrap !important;
+    gap: 5px !important;
+  }
+
+  .wiz-class-tab {
+    flex: 1 1 30%;
+    font-size: 0.72rem !important;
+    padding: 6px 6px !important;
+  }
+
+  .wiz-skills-grid {
+    grid-template-columns: 1fr !important;
+    max-height: 320px !important;
+  }
+
+  .wiz-id-card-top {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 10px !important;
+  }
+
+  .wiz-id-fields {
+    width: 100% !important;
+  }
+
+  /* Ficha do Agente no celular: abas viram barra horizontal no topo da folha */
+  .desk-sheet-stage {
+    padding: 6px 6px 28px !important;
+  }
+
+  .paper-sheet-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .paper-side-tabs {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 3px !important;
+    width: 100% !important;
+    margin: 0 0 -1px 0 !important;
+    padding: 0 2px !important;
+    z-index: 4;
+  }
+
+  .paper-side-tab {
+    writing-mode: horizontal-tb !important;
+    transform: none !important;
+    flex: 1 0 auto !important;
+    padding: 8px 8px !important;
+    font-size: 0.72rem !important;
+    text-align: center !important;
+    border-radius: 3px 3px 0 0 !important;
+    border-bottom: none !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  .paper-sheet {
+    width: 100% !important;
+    padding: 14px 12px 20px !important;
+    transform: none !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  .paper-sheet::before,
+  .paper-sheet::after {
+    display: none !important;
+  }
+
+  .paper-sheet .overview-grid,
+  .paper-sheet .creator-grid,
+  .paper-sheet .powers-layout,
+  .paper-sheet .arsenal-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .paper-sheet .vital-top {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .paper-sheet .vital-btns {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .paper-sheet .telemetry-strip {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 5px !important;
+  }
+
+  .paper-subpage-bar {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  /* Modais, Gaveta de Dados e Campanhas no celular */
+  .modal-dialog {
+    width: calc(100vw - 14px) !important;
+    max-width: 100% !important;
+    max-height: 90vh !important;
+    padding: 14px 12px !important;
+    margin: 7px !important;
+  }
+
+  .upgrade-cards-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .attr-upgrade-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  #dice-drawer {
+    width: calc(100vw - 16px) !important;
+    right: 8px !important;
+    left: 8px !important;
+    bottom: 8px !important;
+  }
+
+  #view-campaigns .camp-grid,
+  #view-library .cards-grid,
+  #view-creatures .cards-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .wiz-char-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .pentagram-wrap {
+    max-width: 248px !important;
+  }
+
+  .pent-circle {
+    width: 40px !important;
+    height: 40px !important;
+  }
+}
