@@ -831,6 +831,12 @@ export function renderCreator() {
           <svg viewBox="0 0 24 44" width="22" height="40"><path d="M6 4L20 22L6 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
+
+      <div class="wiz-mobile-nav">
+        <button type="button" class="btn btn-sm wiz-mob-btn" id="wiz-mob-prev" ${cr.step <= 1 ? 'disabled' : ''}>← Anterior</button>
+        <span class="wiz-mob-indicator">Etapa ${cr.step} de 6</span>
+        <button type="button" class="btn btn-primary btn-sm wiz-mob-btn" id="wiz-mob-next" ${cr.step >= 6 ? 'disabled' : ''}>Próxima →</button>
+      </div>
     </div>
   `;
 
@@ -841,10 +847,16 @@ export function renderCreator() {
       renderCreator();
     };
   });
+  const goPrev = () => { if (cr.step > 1) { cr.step -= 1; renderCreator(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  const goNext = () => { if (cr.step < 6) { cr.step += 1; renderCreator(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   const prevBtn = container.querySelector('#wiz-prev');
   const nextBtn = container.querySelector('#wiz-next');
-  if (prevBtn) prevBtn.onclick = () => { if (cr.step > 1) { cr.step -= 1; renderCreator(); } };
-  if (nextBtn) nextBtn.onclick = () => { if (cr.step < 6) { cr.step += 1; renderCreator(); } };
+  const mobPrev = container.querySelector('#wiz-mob-prev');
+  const mobNext = container.querySelector('#wiz-mob-next');
+  if (prevBtn) prevBtn.onclick = goPrev;
+  if (nextBtn) nextBtn.onclick = goNext;
+  if (mobPrev) mobPrev.onclick = goPrev;
+  if (mobNext) mobNext.onclick = goNext;
 
   // Step 2: Pentagram attribute controls
   container.querySelectorAll('[data-attr-inc]').forEach((b) => {
