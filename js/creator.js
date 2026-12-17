@@ -168,7 +168,8 @@ function renderPentagramSvg(attrs, interactive = true) {
 
 export function initCreatorState() {
   state.creator = {
-    step: 1, // 1: Introdução, 2: Atributos, 3: Origem, 4: Classe, 5: Autenticação
+    step: 1, // 1: Introdução, 2: Atributos, 3: Origem, 4: Classe, 5: Perícias, 6: Autenticação
+    mobileSubPage: 0, // 0 ou 1 no modo página única (mobile <= 919px)
     docNo: `${Math.floor(100000 + Math.random() * 899999)}/${Math.floor(100 + Math.random() * 899)}`,
     name: '',
     player: '',
@@ -794,7 +795,7 @@ export function renderCreator() {
       ${cr.classId === 'ocultista' && (cr.selectedRituals || []).length < 3 ? `
         <div class="wiz-fixed-row" style="justify-content:space-between;margin-top:8px;border-color:#8b1e1e;background:rgba(139,30,30,0.09);">
           <span class="wiz-fixed-lbl" style="color:#8b1e1e;">Ocultista precisa escolher 3 rituais iniciais (${(cr.selectedRituals || []).length}/3).</span>
-          <button type="button" class="wiz-mini-toggle active" data-go-step="5">Escolher Rituais</button>
+          <button type="button" class="wiz-mini-toggle active" data-go-step="5" data-go-sub="1">Escolher Rituais</button>
         </div>
       ` : ''}
       <div class="wiz-sign-wrap">
@@ -822,9 +823,9 @@ export function renderCreator() {
           <svg viewBox="0 0 24 44" width="22" height="40"><path d="M18 4L4 22L18 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
 
-        <div class="wiz-spread">
-          <div class="wiz-page wiz-page-left">${leftPageHtml}</div>
-          <div class="wiz-page wiz-page-right">${rightPageHtml}</div>
+        <div class="wiz-spread" data-mob-page="${cr.mobileSubPage ? 1 : 0}" data-step="${cr.step}">
+          <div class="wiz-page wiz-page-left ${((cr.step === 2 && cr.mobileSubPage === 1) || (cr.step !== 2 && !cr.mobileSubPage)) ? 'mob-active' : 'mob-hidden'}">${leftPageHtml}</div>
+          <div class="wiz-page wiz-page-right ${((cr.step === 2 && !cr.mobileSubPage) || (cr.step !== 2 && cr.mobileSubPage === 1)) ? 'mob-active' : 'mob-hidden'}">${rightPageHtml}</div>
         </div>
 
         <button type="button" class="wiz-nav-arrow wiz-next" id="wiz-next" aria-label="Próxima página" ${cr.step >= 6 ? 'disabled' : ''}>
@@ -833,9 +834,9 @@ export function renderCreator() {
       </div>
 
       <div class="wiz-mobile-nav">
-        <button type="button" class="btn btn-sm wiz-mob-btn" id="wiz-mob-prev" ${cr.step <= 1 ? 'disabled' : ''}>← Anterior</button>
-        <span class="wiz-mob-indicator">Etapa ${cr.step} de 6</span>
-        <button type="button" class="btn btn-primary btn-sm wiz-mob-btn" id="wiz-mob-next" ${cr.step >= 6 ? 'disabled' : ''}>Próxima →</button>
+        <button type="button" class="btn btn-sm wiz-mob-btn" id="wiz-mob-prev" ${(cr.step <= 1 && !cr.mobileSubPage) ? 'disabled' : ''}>← Anterior</button>
+        <span class="wiz-mob-indicator">Folha ${(cr.step - 1) * 2 + (cr.mobileSubPage ? 2 : 1)} / 12</span>
+        <button type="button" class="btn btn-primary btn-sm wiz-mob-btn" id="wiz-mob-next" ${(cr.step >= 6 && cr.mobileSubPage === 1) ? 'disabled' : ''}>Próxima →</button>
       </div>
     </div>
   `;
@@ -844,19 +845,59 @@ export function renderCreator() {
   container.querySelectorAll('[data-go-step]').forEach((b) => {
     b.onclick = () => {
       cr.step = Number(b.dataset.goStep) || 1;
+      cr.mobileSubPage = b.dataset.goSub ? Number(b.dataset.goSub) : 0;
       renderCreator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
   });
-  const goPrev = () => { if (cr.step > 1) { cr.step -= 1; renderCreator(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
-  const goNext = () => { if (cr.step < 6) { cr.step += 1; renderCreator(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  const goPrevDesktop = () => {
+    if (cr.step > 1) {
+      cr.step -= 1;
+      cr.mobileSubPage = 0;
+      renderCreator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+  const goNextDesktop = () => {
+    if (cr.step < 6) {
+      cr.step += 1;
+      cr.mobileSubPage = 0;
+      renderCreator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+  const goPrevMobile = () => {
+    if (cr.mobileSubPage === 1) {
+      cr.mobileSubPage = 0;
+    } else if (cr.step > 1) {
+      cr.step -= 1;
+      cr.mobileSubPage = 1;
+    } else {
+      return;
+    }
+    renderCreator();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const goNextMobile = () => {
+    if (!cr.mobileSubPage) {
+      cr.mobileSubPage = 1;
+    } else if (cr.step < 6) {
+      cr.step += 1;
+      cr.mobileSubPage = 0;
+    } else {
+      return;
+    }
+    renderCreator();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const prevBtn = container.querySelector('#wiz-prev');
   const nextBtn = container.querySelector('#wiz-next');
   const mobPrev = container.querySelector('#wiz-mob-prev');
   const mobNext = container.querySelector('#wiz-mob-next');
-  if (prevBtn) prevBtn.onclick = goPrev;
-  if (nextBtn) nextBtn.onclick = goNext;
-  if (mobPrev) mobPrev.onclick = goPrev;
-  if (mobNext) mobNext.onclick = goNext;
+  if (prevBtn) prevBtn.onclick = goPrevDesktop;
+  if (nextBtn) nextBtn.onclick = goNextDesktop;
+  if (mobPrev) mobPrev.onclick = goPrevMobile;
+  if (mobNext) mobNext.onclick = goNextMobile;
 
   // Step 2: Pentagram attribute controls
   container.querySelectorAll('[data-attr-inc]').forEach((b) => {
