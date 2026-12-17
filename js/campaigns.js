@@ -242,31 +242,53 @@ export function renderCampaigns() {
     });
   }
 
+  const validCampTabs = ['agentes', 'combate', 'rolagens', 'pistas', 'sessoes'];
+  if (!validCampTabs.includes(state.campTab)) state.campTab = 'agentes';
+  const cTab = state.campTab;
+
   container.innerHTML = `
-    <div class="panel" style="margin-bottom:16px;">
-      <div class="panel-header">
-        <div>
-          <h2 class="panel-title">
-            ${esc(camp.name)}
-            <span class="tag ${isGM ? 'tag-accent' : ''}">${isGM ? '👑 Mestre' : '🎭 Jogador'}</span>
-            <span class="tag" style="margin-left:4px;">Código: ${esc(camp.code)}</span>
-            ${camp._cloudSynced ? `<span class="tag" style="border-color:var(--success);color:var(--success);margin-left:4px;">☁ Online</span>` : `<span class="tag" title="Entre com Google para sincronizar na nuvem" style="margin-left:4px;">💾 Local</span>`}
+    <div class="panel camp-top-panel" style="margin-bottom:12px;">
+      <div class="panel-header camp-top-header">
+        <div class="camp-top-info">
+          <h2 class="panel-title camp-title-row">
+            <span>${esc(camp.name)}</span>
+            <span class="tag ${isGM ? 'tag-accent' : ''}">${isGM ? 'Mestre' : 'Jogador'}</span>
+            <span class="tag">Código: ${esc(camp.code)}</span>
+            ${camp._cloudSynced ? `<span class="tag" style="border-color:var(--success);color:var(--success);">Online</span>` : `<span class="tag" title="Entre com Google para sincronizar na nuvem">Local</span>`}
           </h2>
           ${camp.desc ? `<div class="muted" style="font-size:12.5px;margin-top:4px;">${esc(camp.desc)}</div>` : ''}
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <input type="text" readonly value="${esc(shareUrl)}" id="camp-invite-link-inp" style="width:200px;font-size:11px;padding:5px 8px;" onclick="this.select()" />
-          <button class="btn btn-sm btn-accent-outline" id="camp-copy-invite">📋 Copiar Link</button>
-          <button class="btn btn-sm" id="camp-copy-code">🔑 Copiar Código</button>
-          ${isGM ? `<button class="btn btn-sm" id="camp-export-json" title="Baixar backup completo da campanha em JSON">📤 Exportar</button>` : ''}
+        <div class="camp-header-actions">
+          <input type="text" readonly value="${esc(shareUrl)}" id="camp-invite-link-inp" style="width:190px;font-size:11px;padding:5px 8px;" onclick="this.select()" />
+          <button class="btn btn-sm btn-accent-outline" id="camp-copy-invite">Copiar Link</button>
+          <button class="btn btn-sm" id="camp-copy-code">Código</button>
+          ${isGM ? `<button class="btn btn-sm" id="camp-export-json" title="Baixar backup completo da campanha em JSON">Exportar</button>` : ''}
           <button class="btn btn-sm" id="camp-back-list">← Voltar</button>
         </div>
       </div>
     </div>
 
-    <div class="powers-layout">
-      <!-- Coluna 1: Agentes da Campanha (Tempo Real) -->
-      <div class="panel">
+    <nav class="camp-subtabs" aria-label="Seções da campanha">
+      <button type="button" class="camp-subtab ${cTab === 'agentes' ? 'active' : ''}" data-camp-tab="agentes">
+        Agentes <span class="camp-tab-cnt">${(camp.agents || []).length}</span>
+      </button>
+      <button type="button" class="camp-subtab ${cTab === 'combate' ? 'active' : ''}" data-camp-tab="combate">
+        Combate <span class="camp-tab-cnt">${combatants.length}</span>
+      </button>
+      <button type="button" class="camp-subtab ${cTab === 'rolagens' ? 'active' : ''}" data-camp-tab="rolagens">
+        Rolagens <span class="camp-tab-cnt">${(camp.rolls || []).length}</span>
+      </button>
+      <button type="button" class="camp-subtab ${cTab === 'pistas' ? 'active' : ''}" data-camp-tab="pistas">
+        Pistas <span class="camp-tab-cnt">${(camp.clues || []).length}</span>
+      </button>
+      <button type="button" class="camp-subtab ${cTab === 'sessoes' ? 'active' : ''}" data-camp-tab="sessoes">
+        Sessões <span class="camp-tab-cnt">${(camp.sessions || []).length}</span>
+      </button>
+    </nav>
+
+    <div class="camp-section-body">
+      <!-- Subseção 1: Agentes da Campanha -->
+      <div class="panel camp-tab-pane ${cTab === 'agentes' ? '' : 'hidden'}">
         <div class="panel-header">
           <h3 class="panel-title">🕵️ Agentes na Mesa (${(camp.agents || []).length})</h3>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -350,8 +372,8 @@ export function renderCampaigns() {
             }).join('')}
       </div>
 
-      <!-- Coluna 2: Combate (Visível e Gerenciável APENAS pelo Mestre) -->
-      <div class="panel">
+      <!-- Subseção 2: Combate & Iniciativa -->
+      <div class="panel camp-tab-pane ${cTab === 'combate' ? '' : 'hidden'}">
         <div class="panel-header">
           <h3 class="panel-title">⚔ Combate & Iniciativa</h3>
           <span class="tag tag-accent">Rodada ${combat.round || 1}</span>
@@ -428,8 +450,8 @@ export function renderCampaigns() {
       </div>
     </div>
 
-    <!-- Feed de Rolagens da Mesa (Tempo Real) -->
-    <div class="panel" style="margin-top:16px;">
+    <!-- Subseção 3: Rolagens da Mesa (Tempo Real) -->
+    <div class="panel camp-tab-pane ${cTab === 'rolagens' ? '' : 'hidden'}">
       <div class="panel-header">
         <h3 class="panel-title">🎲 Rolagens da Mesa em Tempo Real</h3>
         ${isGM ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -469,7 +491,7 @@ export function renderCampaigns() {
       ];
       const curAl = alerts.find((x) => x.id === sc.alert) || alerts[0];
       return `
-        <div class="panel" style="margin-top:16px;">
+        <div class="panel camp-tab-pane ${cTab === 'pistas' ? '' : 'hidden'}" style="margin-bottom:14px;">
           <div class="panel-header" style="margin-bottom:0;">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               <h3 class="panel-title">🔦 Cena de Investigação & Furtividade</h3>
@@ -489,8 +511,8 @@ export function renderCampaigns() {
       `;
     })()}
 
-    <!-- Diário de Investigação & Pistas (Tempo Real) -->
-    <div class="panel" style="margin-top:16px;">
+    <!-- Subseção 4: Diário de Investigação & Pistas -->
+    <div class="panel camp-tab-pane ${cTab === 'pistas' ? '' : 'hidden'}">
       <div class="panel-header">
         <h3 class="panel-title">🕵️ Diário de Investigação & Pistas (${(camp.clues || []).length})</h3>
       </div>
@@ -533,8 +555,8 @@ export function renderCampaigns() {
       </div>
     </div>
 
-    <!-- Histórico de Sessões & Marcos da Campanha -->
-    <div class="panel" style="margin-top:16px;">
+    <!-- Subseção 5: Histórico de Sessões -->
+    <div class="panel camp-tab-pane ${cTab === 'sessoes' ? '' : 'hidden'}">
       <div class="panel-header">
         <h3 class="panel-title">📖 Histórico de Sessões (${(camp.sessions || []).length})</h3>
       </div>
@@ -579,6 +601,12 @@ export function renderCampaigns() {
       toast('Backup completo da campanha exportado!');
     };
   }
+  container.querySelectorAll('[data-camp-tab]').forEach((btn) => {
+    btn.onclick = () => {
+      state.campTab = btn.dataset.campTab;
+      renderCampaigns();
+    };
+  });
   container.querySelector('#camp-back-list').onclick = () => {
     state.activeCampaignId = null;
     renderCampaigns();
