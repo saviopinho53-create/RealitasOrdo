@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07090e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Ordo Realitas // Arquivo Oficial de Agentes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Special+Elite&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-affinity="none">
+  <div class="app-shell">
+    <!-- GRÃO 35MM SUTIL SOBRE A MESA -->
+  <svg class="film-grain" width="100%" height="100%" aria-hidden="true">
+    <filter id="grain-35mm">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#grain-35mm)" />
+  </svg>
+
+  <!-- BARRA SUPERIOR DISCRETA SOBRE A MESA -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-text">
+          <h1>ORDO: <span>REALITAS</span></h1>
+        </div>
+      </div>
+
+      <nav class="nav-pills" aria-label="Navegação principal">
+        <button class="nav-pill active" id="nav-library" data-view="library">Biblioteca</button>
+        <button class="nav-pill" id="nav-sheet" data-view="sheet" disabled>Ficha</button>
+        <button class="nav-pill" id="nav-creator" data-view="creator">+ Recrutar</button>
+        <button class="nav-pill" id="nav-creatures" data-view="creatures">Bestiário</button>
+        <button class="nav-pill" id="nav-campaigns" data-view="campaigns">Campanhas</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="btn-gm-screen" title="Escudo do Mestre (DTs, Ações, Patentes)">Escudo</button>
+        <button class="btn btn-sm" id="btn-quick-roll" title="Abrir rolador de dados (d4 a d100)">Rolador</button>
+        <button class="btn btn-sm" id="dice-drawer-toggle" title="Abrir/Fechar Histórico de Rolagens">Dados (<span id="dice-drawer-count">0</span>)</button>
+        <button class="sync-badge" id="btn-firebase-cfg" title="Configurar Sincronização">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-label">Local</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="main-content">
+      <!-- VIEW 1: BIBLIOTECA DE AGENTES -->
+      <section id="view-library"></section>
+
+      <!-- VIEW 2: CRIADOR DE AGENTES -->
+      <section id="view-creator" class="hidden"></section>
+
+      <!-- VIEW 3: FICHA / DOSSIÊ COMPLETO -->
+      <section id="view-sheet" class="hidden"></section>
+
+      <!-- VIEW 4: BESTIÁRIO DE CRIATURAS -->
+      <section id="view-creatures" class="hidden"></section>
+
+      <!-- VIEW 5: CAMPANHAS & COMBATE -->
+      <section id="view-campaigns" class="hidden"></section>
+    </main>
+  </div>
+
+  <!-- MODAL: PROGRESSÃO RÁPIDA DE NEX & UPGRADE CARDS -->
+  <div class="modal-backdrop" id="modal-nex-upgrade" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-nex-upgrade-body"></div>
+  </div>
+
+  <!-- MODAL: OFICINA DE EQUIPAMENTO (MELHORIAS & MALDIÇÕES) -->
+  <div class="modal-backdrop" id="modal-workshop" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-workshop-body"></div>
+  </div>
+
+  <!-- MODAL: CONJURAÇÃO DE RITUAL -->
+  <div class="modal-backdrop" id="modal-ritual-cast" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-ritual-cast-body"></div>
+  </div>
+
+  <!-- MODAL: CONFIGURAÇÃO FIREBASE -->
+  <div class="modal-backdrop" id="modal-firebase" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-firebase-body"></div>
+  </div>
+
+  <!-- MODAL: CONFIRMAÇÃO -->
+  <div class="modal-backdrop" id="modal-item-config" role="dialog" aria-modal="true">
+  <div class="modal-dialog" style="max-width:480px" id="modal-item-config-body"></div>
+</div>
+<div class="modal-backdrop" id="modal-interlude" role="dialog" aria-modal="true">
+  <div class="modal-dialog" style="max-width:540px" id="modal-interlude-body"></div>
+</div>
+<div class="modal-backdrop" id="modal-gm-screen" role="dialog" aria-modal="true">
+  <div class="modal-dialog" style="max-width:680px" id="modal-gm-screen-body"></div>
+</div>
+<div class="modal-backdrop" id="modal-picker" role="dialog" aria-modal="true">
+  <div class="modal-dialog" style="max-width:780px" id="modal-picker-body"></div>
+</div>
+<div class="modal-backdrop" id="modal-confirm" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width:440px" id="modal-confirm-body"></div>
+  </div>
+
+  <!-- TERMINAL DE ROLAGENS (POPOVER NO TOPO DIREITO) -->
+  <aside class="dice-drawer collapsed" id="dice-drawer">
+    <div class="dice-drawer-head">
+      <strong class="mono" style="font-size:12px;">REGISTRO DE ROLAGENS</strong>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-xs" id="dice-drawer-clear" title="Limpar histórico">Limpar</button>
+        <button class="btn btn-xs" id="dice-drawer-close" title="Fechar" aria-label="Fechar histórico de rolagens">✕</button>
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;padding:6px 12px;border-bottom:1px solid var(--border-subtle);cursor:pointer;color:var(--text-secondary);">
+      <input type="checkbox" id="dice-secret-chk" style="width:auto;" /> Rolagem Secreta (oculta na mesa)
+    </label>
+    <div class="dice-filter-bar" id="dice-drawer-filters">
+      <button type="button" class="dice-filter-pill active" data-dice-filter="all">Todos</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="ataque">Ataque</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="pericia">Perícia</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="ritual">Ritual</button>
+      <button type="button" class="dice-filter-pill" data-dice-filter="dano">Dano</button>
+    </div>
+    <div class="dice-drawer-body" id="dice-drawer-body" aria-live="polite" aria-atomic="false">
+      <div class="muted" style="font-size:12px;">Clique em qualquer atributo, perícia ou ataque para rolar os dados.</div>
+    </div>
+  </aside>
+
+  <!-- TOASTS -->
+  <div class="toast-stack" id="toast-stack" role="status" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="firebase.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
