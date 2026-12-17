@@ -791,6 +791,12 @@ export function renderCreator() {
       <hr class="wiz-rule-dashed" />
       ${renderPentagramSvg(cr.attrs, false)}
 
+      ${cr.classId === 'ocultista' && (cr.selectedRituals || []).length < 3 ? `
+        <div class="wiz-fixed-row" style="justify-content:space-between;margin-top:8px;border-color:#8b1e1e;background:rgba(139,30,30,0.09);">
+          <span class="wiz-fixed-lbl" style="color:#8b1e1e;">Ocultista precisa escolher 3 rituais iniciais (${(cr.selectedRituals || []).length}/3).</span>
+          <button type="button" class="wiz-mini-toggle active" data-go-step="5">Escolher Rituais</button>
+        </div>
+      ` : ''}
       <div class="wiz-sign-wrap">
         <button type="button" class="wiz-sign-btn" id="cr-submit">
           <span>${esc(cr.name.trim() || 'Assinar Documento')}</span>
@@ -1023,6 +1029,12 @@ export function renderCreator() {
   const submitBtn = container.querySelector('#cr-submit');
   if (submitBtn) {
     submitBtn.onclick = async () => {
+      if (cr.classId === 'ocultista' && (cr.selectedRituals || []).length < 3) {
+        toast(`Ocultistas precisam escolher 3 rituais iniciais (${(cr.selectedRituals || []).length}/3).`, 'error');
+        cr.step = 5;
+        renderCreator();
+        return;
+      }
       const finalName = (cr.name || '').trim() || 'Agente Sem Nome';
       const skills = makeEmptySkills();
       for (const s of sb.grantedSet) if (skills[s]) skills[s].tier = 5;
