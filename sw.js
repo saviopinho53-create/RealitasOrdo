@@ -1,4 +1,4 @@
-const CACHE_NAME = 'realitas-ordo-v2';
+const CACHE_NAME = 'realitas-ordo-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './ficha-em-branco.pdf',
   './js/main.js',
   './js/state.js',
   './js/rules.js',
