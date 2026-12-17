@@ -6011,3 +6011,214 @@ body::before {
     height: 40px !important;
   }
 }
+
+/* =========================================================================
+   v9: CAMPANHA EM SUBSEÇÕES (ABAS) + MOBILE ESPAÇOSO + MEUS AGENTES
+   ========================================================================= */
+.library-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.camp-top-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.camp-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.camp-header-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.camp-subtabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1.5px solid rgba(26, 18, 12, 0.42);
+  padding-bottom: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.camp-subtab {
+  font-family: 'Special Elite', 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 9px 14px;
+  background: rgba(235, 222, 194, 0.65);
+  color: #4a3524;
+  border: 1px solid rgba(26, 18, 12, 0.35);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.camp-subtab:hover {
+  background: rgba(247, 238, 218, 0.92);
+  color: #1a120c;
+}
+
+.camp-subtab.active {
+  background: #1a120c;
+  color: #f4e6c8;
+  border-color: #1a120c;
+}
+
+.camp-tab-cnt {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(26, 18, 12, 0.12);
+  color: inherit;
+}
+
+.camp-subtab.active .camp-tab-cnt {
+  background: rgba(244, 230, 200, 0.22);
+}
+
+.camp-section-body {
+  display: block;
+}
+
+.camp-tab-pane.hidden {
+  display: none !important;
+}
+
+@media (max-width: 919px) {
+  .library-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .library-filters {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .library-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .library-actions .btn {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 8px 6px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .library-actions #lib-new-agent,
+  .library-actions #lib-print-blank {
+    grid-column: span 2;
+  }
+
+  #view-campaigns {
+    padding: 8px 6px 28px !important;
+  }
+
+  #view-campaigns .panel {
+    padding: 14px 12px !important;
+  }
+
+  #view-campaigns .panel-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  #camp-invite-link-inp {
+    display: none !important;
+  }
+
+  .camp-header-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .camp-header-actions .btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 8px 6px !important;
+  }
+
+  .camp-subtabs {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 4px !important;
+    border-bottom: none !important;
+    margin-bottom: 10px !important;
+  }
+
+  .camp-subtab {
+    justify-content: center !important;
+    padding: 8px 6px !important;
+    font-size: 0.72rem !important;
+    border: 1px solid rgba(26, 18, 12, 0.38) !important;
+    border-radius: 2px !important;
+  }
+
+  #view-campaigns select,
+  #view-campaigns input[type="text"],
+  #view-campaigns input[type="number"] {
+    max-width: 100% !important;
+  }
+
+  #camp-add-agent-sel,
+  #cmb-threat-sel {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .camp-agent-bars {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  #view-campaigns .ability-card {
+    padding: 12px 10px !important;
+  }
+
+  #view-campaigns .ability-card-head {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+
+  #view-campaigns .ability-card-head > div:last-child {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
