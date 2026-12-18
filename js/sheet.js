@@ -1870,20 +1870,23 @@ export function openNexUpgradeModal(targetNex) {
         ? (() => {
             const otherTracks = (cls.tracks || []).filter((t) => t.id !== ch.trackId && t.abilities && t.abilities['10']);
             if (!state._upVersTab) state._upVersTab = 'cp';
+            const vq = (state._upVersQuery || '').toLowerCase();
             return `
               <div class="ability-card" style="border-left:3px solid var(--accent);margin-bottom:16px;">
                 <div class="ability-card-head">
                   <h4>Versatilidade (NEX 50%)</h4>
                   <span class="tag ${ch.versatility ? 'tag-accent' : 'tag-warn'}">${ch.versatility ? `✓ ${esc(ch.versatility.abilityName || ch.versatility.label)}` : 'Escolha Obrigatória'}</span>
                 </div>
-                <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center;">
                   <button class="filter-pill ${state._upVersTab === 'cp' ? 'active' : ''}" data-up-vers-tab="cp">Poder de ${esc(cls.name)}</button>
                   <button class="filter-pill ${state._upVersTab === 'tr' ? 'active' : ''}" data-up-vers-tab="tr">Outra Trilha (10%)</button>
+                  <button class="filter-pill ${state._upVersTab === 'pp' ? 'active' : ''}" data-up-vers-tab="pp">✦ Transcender</button>
+                  ${state._upVersTab === 'pp' ? `<input type="text" id="up-vers-pp-search" placeholder="Filtrar poder paranormal..." value="${esc(state._upVersQuery || '')}" style="flex:1;min-width:150px;" />` : ''}
                 </div>
-                <div class="quick-pick-list" style="max-height:220px;">
+                <div class="quick-pick-list" style="max-height:240px;" id="up-vers-list">
                   ${
                     state._upVersTab === 'cp'
-                      ? (cls.powers || []).map((pw) => {
+                      ? (cls.powers || []).filter((pw) => !pw.isTranscend).map((pw) => {
                           const isSel = ch.versatility?.type === 'class_power' && ch.versatility?.id === pw.id;
                           return `
                             <button class="quick-pick-card ${isSel ? 'selected' : ''}" data-up-vers-cp="${pw.id}">
@@ -1895,18 +1898,43 @@ export function openNexUpgradeModal(targetNex) {
                             </button>
                           `;
                         }).join('')
-                      : otherTracks.map((tr) => {
-                          const isSel = ch.versatility?.type === 'track_power' && ch.versatility?.trackId === tr.id;
-                          return `
-                            <button class="quick-pick-card ${isSel ? 'selected' : ''}" data-up-vers-tr="${tr.id}">
-                              <div class="quick-pick-head">
-                                <strong>${esc(tr.name)} — ${esc(tr.abilities['10'].name)}</strong>
-                                <span class="tag ${isSel ? 'tag-accent' : ''}">${isSel ? '✓ Escolhido' : '+ Escolher'}</span>
-                              </div>
-                              <span class="muted" style="font-size:11.5px;">${esc(tr.abilities['10'].desc)}</span>
-                            </button>
-                          `;
-                        }).join('')
+                      : state._upVersTab === 'tr'
+                        ? otherTracks.map((tr) => {
+                            const isSel = ch.versatility?.type === 'track_power' && ch.versatility?.trackId === tr.id;
+                            return `
+                              <button class="quick-pick-card ${isSel ? 'selected' : ''}" data-up-vers-tr="${tr.id}">
+                                <div class="quick-pick-head">
+                                  <strong>${esc(tr.name)} — ${esc(tr.abilities['10'].name)}</strong>
+                                  <span class="tag ${isSel ? 'tag-accent' : ''}">${isSel ? '✓ Escolhido' : '+ Escolher'}</span>
+                                </div>
+                                <span class="muted" style="font-size:11.5px;">${esc(tr.abilities['10'].desc)}</span>
+                              </button>
+                            `;
+                          }).join('')
+                        : D.PARANORMAL_POWERS
+                            .filter((p) => !vq || p.name.toLowerCase().includes(vq) || (p.desc || '').toLowerCase().includes(vq) || (p.element || '').toLowerCase().includes(vq))
+                            .map((p) => {
+                              const isSel = ch.versatility?.type === 'transcend' && ch.versatility?.id === p.id;
+                              const livePp = (liveCh.paranormalPowers || []).find((x) => x.id === p.id);
+                              const canAff = Boolean(livePp && !livePp.affinity && !p.repeatable && ch.nex >= 50 && ch.affinity && ch.affinity !== 'none' && p.element === ch.affinity && p.affinity);
+                              const alreadyMaxed = Boolean(livePp && !p.repeatable && !canAff);
+                              const reqMet = checkPowerRequirement(ch, p.req);
+                              const reqTxt = formatPowerReq(p.req);
+                              const badgeTxt = isSel ? '✓ Escolhido' : canAff ? '✦ Aprimorar (Afinidade)' : alreadyMaxed ? (livePp?.affinity ? '✦ Com Afinidade' : 'Já possui') : '✦ Transcender';
+                              return `
+                                <button class="quick-pick-card ${isSel || alreadyMaxed ? 'selected' : ''}" data-up-vers-pp="${p.id}" ${alreadyMaxed && !isSel ? 'disabled style="opacity:0.65;cursor:not-allowed;"' : ''}>
+                                  <div class="quick-pick-head">
+                                    <strong>${isSel ? '✓ ' : ''}${esc(p.name)}${p.element ? ` <span class="muted" style="font-size:11px;">(${esc(p.element)})</span>` : ''}</strong>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                      ${reqTxt ? `<span class="tag ${reqMet ? '' : 'tag-danger'}" style="${reqMet ? 'border-color:var(--success);color:var(--success);' : ''}">${reqMet ? '✓' : '⚠'} ${esc(reqTxt)}</span>` : ''}
+                                      <span class="tag tag-accent">${badgeTxt}</span>
+                                    </div>
+                                  </div>
+                                  <span class="muted" style="font-size:11.5px;">${esc(p.desc)}</span>
+                                  ${canAff ? `<span style="display:block;font-size:11px;color:var(--accent);margin-top:3px;"><strong>Afinidade:</strong> ${esc(p.affinity)}</span>` : ''}
+                                </button>
+                              `;
+                            }).join('')
                   }
                 </div>
               </div>
@@ -2085,17 +2113,37 @@ export function openNexUpgradeModal(targetNex) {
       const reqMet = checkPowerRequirement(ch, p.req);
       const reqTxt = formatPowerReq(p.req);
       const isStagedPick = picks.power && picks.power.kind === p._kind && picks.power.id === p.id;
-      const alreadyHas = tab === 'cp' ? (liveCh.classPowers || []).includes(p.id) : tab === 'gp' ? (liveCh.generalPowers || []).includes(p.id) : false;
+      const livePp = tab === 'pp' ? (liveCh.paranormalPowers || []).find((x) => x.id === p.id) : null;
+      const canAffinityUpgrade = Boolean(
+        tab === 'pp' && livePp && !livePp.affinity && !p.repeatable &&
+        ch.nex >= 50 && ch.affinity && ch.affinity !== 'none' &&
+        p.element === ch.affinity && p.affinity
+      );
+      const alreadyHas = tab === 'cp'
+        ? (liveCh.classPowers || []).includes(p.id)
+        : tab === 'gp'
+          ? (liveCh.generalPowers || []).includes(p.id)
+          : Boolean(livePp && !p.repeatable && !canAffinityUpgrade);
+      const badgeTxt = isStagedPick
+        ? '✓ Escolhido'
+        : canAffinityUpgrade
+          ? '✦ Aprimorar (Afinidade)'
+          : alreadyHas && !isRepeatablePower(p)
+            ? (livePp?.affinity ? '✦ Com Afinidade' : 'Já possui')
+            : tab === 'pp'
+              ? '✦ Transcender'
+              : '+ Escolher';
       return `
-        <button class="quick-pick-card ${isStagedPick || (alreadyHas && !isRepeatablePower(p)) ? 'selected' : ''}" data-up-pick-pw="${p._kind}:${p.id}">
+        <button class="quick-pick-card ${isStagedPick || (alreadyHas && !isRepeatablePower(p)) ? 'selected' : ''}" data-up-pick-pw="${p._kind}:${p.id}" ${alreadyHas && !isRepeatablePower(p) && !isStagedPick ? 'disabled style="opacity:0.65;cursor:not-allowed;"' : ''}>
           <div class="quick-pick-head">
             <strong>${isStagedPick ? '✓ ' : ''}${esc(p.name)}${p.element ? ` <span class="muted" style="font-size:11px;">(${esc(p.element)})</span>` : ''}</strong>
             <div style="display:flex;gap:4px;align-items:center;">
               ${reqTxt ? `<span class="tag ${reqMet ? '' : 'tag-danger'}" style="${reqMet ? 'border-color:var(--success);color:var(--success);' : ''}" title="${reqMet ? 'Pré-requisito atendido' : 'Pré-requisito não atendido'}">${reqMet ? '✓' : '⚠'} ${esc(reqTxt)}</span>` : ''}
-              <span class="tag tag-accent">${isStagedPick ? '✓ Escolhido' : alreadyHas && !isRepeatablePower(p) ? 'Já possui' : tab === 'pp' ? '✦ Transcender' : '+ Escolher'}</span>
+              <span class="tag tag-accent">${badgeTxt}</span>
             </div>
           </div>
           <span class="muted" style="font-size:11.5px;">${esc(p.desc)}</span>
+          ${canAffinityUpgrade ? `<span style="display:block;font-size:11px;color:var(--accent);margin-top:3px;"><strong>Afinidade:</strong> ${esc(p.affinity)}</span>` : ''}
         </button>
       `;
     }).join('') || `<p class="muted" style="font-size:12px;margin:6px;">Nenhum poder encontrado.</p>`;
@@ -2104,9 +2152,14 @@ export function openNexUpgradeModal(targetNex) {
       btn.onclick = () => {
         const [kind, pid] = btn.dataset.upPickPw.split(':');
         if (kind === 'cp') {
+          const pwObj = (cls.powers || []).find((x) => x.id === pid);
+          if (pwObj?.isTranscend) {
+            state._upPwTab = 'pp';
+            openNexUpgradeModal(targetNex);
+            return;
+          }
           revertStagedPower();
           if (!ch.classPowers) ch.classPowers = [];
-          const pwObj = (cls.powers || []).find((x) => x.id === pid);
           if (!ch.classPowers.includes(pid) || isRepeatablePower(pwObj)) ch.classPowers.push(pid);
           if (ch.transcendedNex) ch.transcendedNex = ch.transcendedNex.filter((n) => n !== targetNex);
           picks.power = { kind: 'cp', id: pid };
@@ -2160,15 +2213,27 @@ export function openNexUpgradeModal(targetNex) {
           if (!ch.transcendedNex.includes(targetNex)) ch.transcendedNex.push(targetNex);
           if (!ch.paranormalPowers) ch.paranormalPowers = [];
           const existingPp = !pp.repeatable ? ch.paranormalPowers.find((x) => x.id === pid) : null;
-          if (existingPp && ch.nex >= 50 && ch.affinity !== 'none' && !existingPp.affinity) {
-            existingPp.affinity = true;
+          let upgradedAff = false;
+          if (existingPp) {
+            if (ch.nex >= 50 && ch.affinity && ch.affinity !== 'none' && pp.element === ch.affinity && !existingPp.affinity) {
+              existingPp.affinity = true;
+              upgradedAff = true;
+            } else {
+              toast(`Você já possui "${pp.name}".`);
+              openNexUpgradeModal(targetNex);
+              return;
+            }
           } else {
             ch.paranormalPowers.push({ id: pid, element: pp.element, ritualId: null, affinity: false });
           }
           const newD = computeDerived(ch);
           ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
           picks.power = { kind: 'pp', id: pid };
-          openNexUpgradeModal(targetNex);
+          if (!upgradedAff && ['expansao_conhecimento', 'resistir_elemento'].includes(pid)) {
+            promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
+          } else {
+            openNexUpgradeModal(targetNex);
+          }
         }
       };
     });
@@ -2198,22 +2263,56 @@ export function openNexUpgradeModal(targetNex) {
     };
   });
 
+  const revertStagedVersatility = () => {
+    if (picks.versPowerId && !(liveCh.classPowers || []).includes(picks.versPowerId)) {
+      ch.classPowers = (ch.classPowers || []).filter((x) => x !== picks.versPowerId);
+    }
+    picks.versPowerId = null;
+    if (picks.versPp) {
+      ch.paranormalPowers = JSON.parse(JSON.stringify(liveCh.paranormalPowers || []));
+      ch.transcendedNex = JSON.parse(JSON.stringify(liveCh.transcendedNex || []));
+      if (picks.versPp.ritualAddedId && !(picks.rituals || []).includes(picks.versPp.ritualAddedId) && !(liveCh.rituals || []).includes(picks.versPp.ritualAddedId)) {
+        ch.rituals = (ch.rituals || []).filter((x) => x !== picks.versPp.ritualAddedId);
+      }
+      const newD = computeDerived(ch);
+      ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
+    }
+    picks.versPp = null;
+  };
+
   body.querySelectorAll('[data-up-vers-tab]').forEach((b) => {
     b.onclick = () => { state._upVersTab = b.dataset.upVersTab; openNexUpgradeModal(targetNex); };
   });
+  const versSearch = body.querySelector('#up-vers-pp-search');
+  if (versSearch) {
+    versSearch.oninput = (e) => {
+      state._upVersQuery = e.target.value;
+      const q = (state._upVersQuery || '').trim().toLowerCase();
+      const list = body.querySelector('#up-vers-list');
+      if (!list) return;
+      list.querySelectorAll('[data-up-vers-pp]').forEach((btn) => {
+        const p = D.PARANORMAL_POWERS.find((x) => x.id === btn.dataset.upVersPp);
+        if (!p) return;
+        const ok = !q || p.name.toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q) || (p.element || '').toLowerCase().includes(q);
+        btn.style.display = ok ? '' : 'none';
+      });
+    };
+  }
   body.querySelectorAll('[data-up-vers-cp]').forEach((b) => {
     b.onclick = () => {
       const pid = b.dataset.upVersCp;
       const pw = (cls.powers || []).find((x) => x.id === pid);
       if (!pw) return;
-      if (picks.versPowerId && picks.versPowerId !== pid && !(liveCh.classPowers || []).includes(picks.versPowerId)) {
-        ch.classPowers = (ch.classPowers || []).filter((x) => x !== picks.versPowerId);
-      }
+      revertStagedVersatility();
       if (!ch.classPowers) ch.classPowers = [];
       if (!ch.classPowers.includes(pid) || isRepeatablePower(pw)) ch.classPowers.push(pid);
       picks.versPowerId = pid;
       ch.versatility = { type: 'class_power', id: pid, abilityName: pw.name, abilityDesc: pw.desc };
-      openNexUpgradeModal(targetNex);
+      if (['treinamento_militarizado', 'treinamento_pericia', 'mochila_utilidades', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(pid)) {
+        promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
+      } else {
+        openNexUpgradeModal(targetNex);
+      }
     };
   });
   body.querySelectorAll('[data-up-vers-tr]').forEach((b) => {
@@ -2221,13 +2320,75 @@ export function openNexUpgradeModal(targetNex) {
       const tid = b.dataset.upVersTr;
       const tr = (cls.tracks || []).find((x) => x.id === tid);
       if (!tr || !tr.abilities?.['10']) return;
-      if (picks.versPowerId && !(liveCh.classPowers || []).includes(picks.versPowerId)) {
-        ch.classPowers = (ch.classPowers || []).filter((x) => x !== picks.versPowerId);
-        picks.versPowerId = null;
-      }
+      revertStagedVersatility();
       ch.versatility = { type: 'track_power', trackId: tr.id, trackName: tr.name, abilityName: tr.abilities['10'].name, abilityDesc: tr.abilities['10'].desc };
       if (['monstruoso', 'monstruoso_es', 'monstruoso_oc'].includes(tr.id) && !ch.customChoices?.monstruosoElement) {
         openMonstruosoElementModal(ch, () => openNexUpgradeModal(targetNex));
+      } else {
+        openNexUpgradeModal(targetNex);
+      }
+    };
+  });
+  body.querySelectorAll('[data-up-vers-pp]').forEach((b) => {
+    b.onclick = () => {
+      const pid = b.dataset.upVersPp;
+      const pp = D.PARANORMAL_POWERS.find((x) => x.id === pid);
+      if (!pp) return;
+      if (pid === 'aprender_ritual') {
+        openLearnRitualModal({
+          maxCircle: learnableMaxCircle,
+          title: '✦ Versatilidade — Transcender (Aprender Ritual)',
+          subtitle: `Escolha um ritual de até ${learnableMaxCircle}º círculo:`,
+          onSelect: (r, chosenEl) => {
+            revertStagedVersatility();
+            if (!ch.transcendedNex) ch.transcendedNex = [];
+            if (!ch.transcendedNex.includes(targetNex)) ch.transcendedNex.push(targetNex);
+            if (!ch.paranormalPowers) ch.paranormalPowers = [];
+            ch.paranormalPowers.push({ id: 'aprender_ritual', element: chosenEl || r.element, ritualId: r.id, affinity: false });
+            if (!ch.rituals) ch.rituals = [];
+            if (!ch.rituals.includes(r.id)) ch.rituals.push(r.id);
+            if (r.id === 'amaldiçoar_arma') {
+              if (!ch.ritualElements) ch.ritualElements = {};
+              ch.ritualElements[r.id] = chosenEl;
+            }
+            const newD = computeDerived(ch);
+            ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
+            picks.versPp = { id: 'aprender_ritual', ritualAddedId: r.id };
+            ch.versatility = { type: 'transcend', id: 'aprender_ritual', abilityName: `Transcender: Aprender Ritual (${r.name})`, abilityDesc: r.desc || pp.desc };
+            openNexUpgradeModal(targetNex);
+          }
+        });
+        return;
+      }
+      revertStagedVersatility();
+      if (!ch.transcendedNex) ch.transcendedNex = [];
+      if (!ch.transcendedNex.includes(targetNex)) ch.transcendedNex.push(targetNex);
+      if (!ch.paranormalPowers) ch.paranormalPowers = [];
+      const existingPp = !pp.repeatable ? ch.paranormalPowers.find((x) => x.id === pid) : null;
+      let upgradedAff = false;
+      if (existingPp) {
+        if (ch.nex >= 50 && ch.affinity && ch.affinity !== 'none' && pp.element === ch.affinity && !existingPp.affinity) {
+          existingPp.affinity = true;
+          upgradedAff = true;
+        } else {
+          toast(`Você já possui "${pp.name}".`);
+          openNexUpgradeModal(targetNex);
+          return;
+        }
+      } else {
+        ch.paranormalPowers.push({ id: pid, element: pp.element, ritualId: null, affinity: false });
+      }
+      const newD = computeDerived(ch);
+      ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
+      picks.versPp = { id: pid };
+      ch.versatility = {
+        type: 'transcend',
+        id: pid,
+        abilityName: upgradedAff ? `Transcender: ${pp.name} (Afinidade)` : `Transcender: ${pp.name}`,
+        abilityDesc: upgradedAff && pp.affinity ? pp.affinity : pp.desc
+      };
+      if (!upgradedAff && ['expansao_conhecimento', 'resistir_elemento'].includes(pid)) {
+        promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
       } else {
         openNexUpgradeModal(targetNex);
       }
