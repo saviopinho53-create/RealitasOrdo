@@ -541,30 +541,45 @@ export function promptPowerChoice(ch, id, onDone, isAppend = false) {
         });
       }
     }
-    const curExp = ch.customChoices.expansao_conhecimento;
-    const curVal = curExp && curExp.classId && curExp.id ? `${curExp.classId}:${curExp.id}` : '';
+    const expPp = (ch.paranormalPowers || []).find((x) => x.id === 'expansao_conhecimento');
+    const hasExpAffinity = Boolean(expPp?.affinity && ch.nex >= 50 && ch.affinity === 'conhecimento');
+    const maxExp = hasExpAffinity ? 2 : 1;
+    const rawCur = ch.customChoices.expansao_conhecimento;
+    const curList = Array.isArray(rawCur) ? rawCur : (rawCur?.id ? [rawCur] : []);
+    const initialVals = curList.filter((x) => x?.classId && x?.id).map((x) => `${x.classId}:${x.id}`).slice(0, maxExp);
     openChoiceModal({
       title: 'Expansão de Conhecimento — Poder de Outra Classe',
-      subtitle: 'Escolha 1 poder de classe que não pertença à sua classe atual:',
+      subtitle: maxExp === 2
+        ? 'Com Afinidade, escolha até 2 poderes de classe que não pertençam à sua classe atual:'
+        : 'Escolha 1 poder de classe que não pertença à sua classe atual:',
       options: otherClassOpts,
-      maxSelect: 1,
-      initial: curVal ? [curVal] : [],
+      maxSelect: maxExp,
+      initial: initialVals,
       onConfirm: async (val) => {
-        const [cid, pid] = String(val).split(':');
-        const cObj = D.CLASSES[cid];
-        const pwObj = (cObj?.powers || []).find((x) => x.id === pid);
-        if (pwObj) {
-          ch.customChoices.expansao_conhecimento = {
-            id: pwObj.id,
-            classId: cid,
-            className: cObj.name,
-            name: pwObj.name,
-            desc: pwObj.desc
-          };
+        const vals = (Array.isArray(val) ? val : val ? [val] : []).filter(Boolean);
+        const picked = [];
+        for (const v of vals) {
+          const [cid, pid] = String(v).split(':');
+          const cObj = D.CLASSES[cid];
+          const pwObj = (cObj?.powers || []).find((x) => x.id === pid);
+          if (pwObj) {
+            picked.push({
+              id: pwObj.id,
+              classId: cid,
+              className: cObj.name,
+              name: pwObj.name,
+              desc: pwObj.desc
+            });
+          }
+        }
+        if (picked.length > 0) {
+          ch.customChoices.expansao_conhecimento = picked;
           if (!(state._nexUpgradeDraft && ch === state._nexUpgradeDraft.draft)) await saveActiveChar(true);
-          toast(`Expansão de Conhecimento: "${pwObj.name}" (${cObj.name})!`);
-          if (['flashback', 'treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'especialista_elemento', 'ritual_predileto', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'].includes(pwObj.id)) {
-            promptPowerChoice(ch, pwObj.id, onDone, true);
+          toast(`Expansão de Conhecimento: ${picked.map((p) => `"${p.name}" (${p.className})`).join(' e ')}!`);
+          const subChoiceIds = ['flashback', 'treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'especialista_elemento', 'ritual_predileto', 'foco_em_pericia', 'parceiro', 'habilidade_aprimorada'];
+          const needsSub = picked.find((p) => subChoiceIds.includes(p.id) && !ch.customChoices[p.id]);
+          if (needsSub) {
+            promptPowerChoice(ch, needsSub.id, onDone, true);
             return;
           }
         }
@@ -713,7 +728,10 @@ export function renderPowersTab(root, ch, d) {
   const pView = state.filters.powersView || 'all';
   const cc = ch.customChoices || {};
   const cpSet = new Set(ch.classPowers || []);
-  if (cc.expansao_conhecimento?.id) cpSet.add(cc.expansao_conhecimento.id);
+  const expPickedList = Array.isArray(cc.expansao_conhecimento)
+    ? cc.expansao_conhecimento.filter((x) => x?.id)
+    : (cc.expansao_conhecimento?.id ? [cc.expansao_conhecimento] : []);
+  expPickedList.forEach((ex) => cpSet.add(ex.id));
   const gpSet = new Set(ch.generalPowers || []);
   const ppList = ch.paranormalPowers || [];
   const spList = ch.sacrificePowers || [];
@@ -733,7 +751,9 @@ export function renderPowersTab(root, ch, d) {
   if (cpSet.has('especialista_elemento') && !cc.especialista_elemento) pendingChoices.push({ id: 'especialista_elemento', name: 'Especialista em Elemento' });
   if (cpSet.has('ritual_predileto') && !cc.ritual_predileto) pendingChoices.push({ id: 'ritual_predileto', name: 'Ritual Predileto' });
   if ((cpSet.has('acostumado_maldicao') || gpSet.has('acostumado_maldicao')) && !cc.acostumado_maldicao) pendingChoices.push({ id: 'acostumado_maldicao', name: 'Acostumado a Maldição' });
-  if (ppList.some((x) => x.id === 'expansao_conhecimento') && !cc.expansao_conhecimento?.name) pendingChoices.push({ id: 'expansao_conhecimento', name: 'Expansão de Conhecimento' });
+  const expPpObj = ppList.find((x) => x.id === 'expansao_conhecimento');
+  const expNeeded = expPpObj?.affinity && ch.nex >= 50 && ch.affinity === 'conhecimento' ? 2 : 1;
+  if (expPpObj && expPickedList.length < expNeeded) pendingChoices.push({ id: 'expansao_conhecimento', name: expNeeded === 2 && expPickedList.length === 1 ? 'Expansão de Conhecimento (2º Poder)' : 'Expansão de Conhecimento' });
   if (ppList.some((x) => x.id === 'resistir_elemento') && !(cc.resistir_elemento || []).length) pendingChoices.push({ id: 'resistir_elemento', name: 'Resistir a Elemento' });
   if (d.isMonstruoso && !d.monEl) pendingChoices.push({ id: 'monstruoso_el', name: 'Monstruoso (Elemento)' });
 
@@ -882,6 +902,34 @@ export function renderPowersTab(root, ch, d) {
         </div>
       `);
     });
+
+    if (ppList.some((x) => x.id === 'expansao_conhecimento') && expPickedList.length > 0) {
+      expPickedList.forEach((ex) => {
+        if (!ex?.id) return;
+        const cObj = D.CLASSES[ex.classId];
+        const pwFull = (cObj?.powers || []).find((x) => x.id === ex.id) || ex;
+        const cVal = cc[ex.id];
+        const cLabel = ex.id === 'treinamento_militarizado'
+          ? (cVal === 'armas_pesadas' ? 'Armas Pesadas' : cVal === 'tatica_iniciativa' ? '+2 Tática/Inic.' : '')
+          : (Array.isArray(cVal) ? cVal.map(skillName).join(', ') : cVal);
+        const hasChoice = ['treinamento_militarizado', 'mochila_utilidades', 'treinamento_pericia', 'acostumado_maldicao', 'flashback', 'especialista_elemento', 'ritual_predileto'].includes(ex.id);
+        const c = extractPeCost(pwFull.desc || ex.desc || '');
+        cards.push(`
+          <div class="ability-card" style="border-left:3px solid ${D.ELEMENTS.conhecimento?.color || 'var(--accent)'};">
+            <div class="ability-card-head">
+              <h4>${esc(pwFull.name || ex.name)}</h4>
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                <span class="tag tag-accent">Expansão · ${esc(ex.className || cObj?.name || 'Outra Classe')}</span>
+                ${c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(pwFull.name || ex.name)}">⚡ -${c} ${d.usePD ? 'PD' : 'PE'}</button>` : ''}
+                ${hasChoice ? `<button class="btn btn-xs ${cLabel ? '' : 'btn-primary'}" data-choice-pw="${ex.id}">⚙ ${cLabel ? esc(cLabel) : 'Escolher'}</button>` : ''}
+                <button class="btn btn-xs" data-choice-pp="expansao_conhecimento" title="Alterar poder de Expansão de Conhecimento">⚙ Trocar</button>
+              </div>
+            </div>
+            <p>${esc(pwFull.desc || ex.desc || '')}</p>
+          </div>
+        `);
+      });
+    }
   }
 
   if (pView === 'all' || pView === 'general') {
@@ -929,9 +977,9 @@ export function renderPowersTab(root, ch, d) {
       const ownedCount = ppList.filter((x) => x.id === pp.id).length;
       const elObj = D.ELEMENTS[ownedObj.element || pp.element] || { color: 'var(--accent)', name: 'Variável' };
       let extraNote = '';
-      if (pp.id === 'expansao_conhecimento' && cc.expansao_conhecimento) {
-        const ex = cc.expansao_conhecimento;
-        extraNote = `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:4px;">Poder: <strong>${esc(ex.name)}</strong> (${esc(ex.className)})</div>`;
+      if (pp.id === 'expansao_conhecimento' && expPickedList.length > 0) {
+        const label = expPickedList.length > 1 ? 'Poderes' : 'Poder';
+        extraNote = `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:4px;">${label}: ${expPickedList.map((ex) => `<strong>${esc(ex.name)}</strong> (${esc(ex.className)})`).join(' · ')}</div>`;
       } else if (pp.id === 'resistir_elemento') {
         const els = ppList.filter((x) => x.id === 'resistir_elemento' && (x.choice || (x.element && x.element !== 'variavel'))).map((x) => {
           const elKey = x.choice || x.element;
@@ -1511,7 +1559,7 @@ export function openPowerPickerModal() {
           ch.paranormalPowers.push({ id, element: pp.element, affinity: false });
         }
         await saveActiveChar(true);
-        if (adding && ['expansao_conhecimento', 'resistir_elemento'].includes(id)) {
+        if ((adding && ['expansao_conhecimento', 'resistir_elemento'].includes(id)) || (canUpgradeAffinity && id === 'expansao_conhecimento')) {
           modal.classList.remove('open');
           promptPowerChoice(ch, id, () => renderSheet(), true);
           return;
@@ -2907,7 +2955,7 @@ export function openCastRitualModal(ritualId, forcedEl = '') {
   const effEl = forcedEl || getRitualElement(r, ch);
   const elName = D.ELEMENTS[effEl]?.name || effEl;
   const elLabel = effEl !== 'variavel' ? ` (${elName})` : '';
-  const hasClassPw = (pid) => (ch.classPowers || []).includes(pid) || ch.customChoices?.expansao_conhecimento?.id === pid;
+  const hasClassPw = (pid) => (ch.classPowers || []).includes(pid) || (Array.isArray(ch.customChoices?.expansao_conhecimento) ? ch.customChoices.expansao_conhecimento : [ch.customChoices?.expansao_conhecimento]).some((x) => x?.id === pid);
   const isEspEl = hasClassPw('especialista_elemento') && ch.customChoices?.especialista_elemento === elName;
   const isMestreEl = hasClassPw('mestre_elemento') && ch.customChoices?.especialista_elemento === elName;
   const isPredileto = hasClassPw('ritual_predileto') && ch.customChoices?.ritual_predileto === r.name;
