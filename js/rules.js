@@ -100,7 +100,10 @@ export function getCharacterProficiencies(char) {
   const profs = new Set(cls.proficiencies || ['Armas simples']);
   const cp = new Set(char.classPowers || []);
   const gp = new Set(char.generalPowers || []);
-  if (char.customChoices?.expansao_conhecimento?.id) cp.add(char.customChoices.expansao_conhecimento.id);
+  const expList = Array.isArray(char.customChoices?.expansao_conhecimento)
+    ? char.customChoices.expansao_conhecimento
+    : (char.customChoices?.expansao_conhecimento?.id ? [char.customChoices.expansao_conhecimento] : []);
+  expList.forEach((ex) => { if (ex?.id) cp.add(ex.id); });
   if (cp.has('armamento_pesado') || ((cp.has('treinamento_militarizado') || gp.has('treinamento_militarizado')) && char.customChoices?.treinamento_militarizado === 'armas_pesadas')) profs.add('Armas pesadas');
   if (cp.has('protecao_pesada')) profs.add('Proteções pesadas');
   if (cp.has('balistica_avancada')) profs.add('Armas táticas de fogo');
@@ -155,7 +158,8 @@ export function checkPowerRequirement(char, req) {
       continue;
     }
     if (low.includes('especialista em elemento')) {
-      if (!(char.classPowers || []).includes('especialista_elemento') && char.customChoices?.expansao_conhecimento?.id !== 'especialista_elemento') return false;
+      const hasExpEl = (Array.isArray(char.customChoices?.expansao_conhecimento) ? char.customChoices.expansao_conhecimento : [char.customChoices?.expansao_conhecimento]).some((x) => x?.id === 'especialista_elemento');
+      if (!(char.classPowers || []).includes('especialista_elemento') && !hasExpEl) return false;
       continue;
     }
     const vetM = part.match(/Veterano\s+em\s+(.+)/i);
@@ -611,7 +615,8 @@ export function getEquipSkillBonus(char, skillId) {
       bonus += 2;
     }
   }
-  if (((char.classPowers || []).includes('treinamento_militarizado') || (char.generalPowers || []).includes('treinamento_militarizado') || char.customChoices?.expansao_conhecimento?.id === 'treinamento_militarizado') && char.customChoices?.treinamento_militarizado === 'tatica_iniciativa') {
+  const hasExpTm = (Array.isArray(char.customChoices?.expansao_conhecimento) ? char.customChoices.expansao_conhecimento : [char.customChoices?.expansao_conhecimento]).some((x) => x?.id === 'treinamento_militarizado');
+  if (((char.classPowers || []).includes('treinamento_militarizado') || (char.generalPowers || []).includes('treinamento_militarizado') || hasExpTm) && char.customChoices?.treinamento_militarizado === 'tatica_iniciativa') {
     if (skillId === 'tatica' || skillId === 'iniciativa') bonus += 2;
   }
   return bonus;
