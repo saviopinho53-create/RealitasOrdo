@@ -276,7 +276,7 @@ export function renderSheet() {
                   <button class="btn btn-xs btn-danger" id="sh-rem-custom-bar" title="Remover barra extra">✕</button>
                 </div>
               </div>
-              <div class="vital-bar-track" id="vital-track-${key}">
+              <div class="vital-bar-track" id="vital-track-custom">
                 <div class="vital-bar-fill" style="width:${cPct}%;background:var(--accent);"></div>
               </div>
             </div>
@@ -919,7 +919,7 @@ export function renderVitalRow(key, label, cur, max, color, statusClass = '') {
           <button class="btn btn-xs" data-vital-delta="${key}" data-delta="5">+5</button>
         </div>
       </div>
-      <div class="vital-bar-track">
+      <div class="vital-bar-track" id="vital-track-${key}">
         <div class="vital-bar-fill" style="width:${pct}%;background:${color};"></div>
       </div>
     </div>
