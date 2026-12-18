@@ -2,7 +2,7 @@
  * js/sheet-tabs.js — Módulo do C.R.I.S. // Ordem Paranormal RPG.
  */
 import { getWeaponCombatProfile, rollDamageFormula, rollOrdemDice, rollWeaponDamage, weaponUsesAmmo } from './dice.js';
-import { CONFIGURABLE_ACCESSORY_IDS, checkPowerRequirement, computeDerived, extractPeCost, findMaldObj, findModName, formatPowerReq, getCatRoman, getEquipSkillBonus, getItemFinalCategory, getProfLabel, getRitualElement, getRitualElementsList, hasKitForSkill, isProficientWithItem, isRepeatablePower, skillName, syncMonstruosoAffinity } from './rules.js';
+import { CONFIGURABLE_ACCESSORY_IDS, checkPowerRequirement, computeDerived, extractPeCost, findMaldObj, findModName, formatPowerReq, getCatRoman, getEquipSkillBonus, getItemFinalCategory, getItemFinalSpaces, getProfLabel, getRitualElement, getRitualElementsList, hasKitForSkill, isProficientWithItem, isRepeatablePower, skillName, syncMonstruosoAffinity } from './rules.js';
 import { renderSheet } from './sheet.js';
 import { D, downloadJson, esc, state, uid } from './state.js';
 import { getActiveChar, openChoiceModal, renderAvatarThumb, saveActiveChar, toast, updateThemeForActive } from './ui.js';
@@ -1807,6 +1807,8 @@ export function renderInventoryTab(root, ch, d) {
             : (ch.inventory || [])
                 .map((item) => {
                   const finalCat = getItemFinalCategory(item, ch);
+                  const finalSpaces = getItemFinalSpaces(item, ch);
+                  const fmtSpaces = String(finalSpaces).replace('.', ',');
                   const catRoman = getCatRoman(finalCat);
                   const isOverCatLimit = catRoman !== '0' && (d.catCounts[catRoman] || 0) > (d.patente.limits[catRoman] || 0);
                   const modNames = (item.mods || []).map((mid) => findModName(mid)).filter(Boolean);
@@ -1851,7 +1853,7 @@ export function renderInventoryTab(root, ch, d) {
                           }
                           ${hasFuncAdic && secSkillObj ? `<span class="tag tag-accent" style="margin-left:4px;">+2 ${esc(secSkillObj.name)}</span>` : ''}
                           <div class="mono muted" style="font-size:11px;margin-top:2px;">
-                            Cat ${getCatRoman(finalCat)} · ${item.spaces} esp. · Qtd: ${item.qty || 1}
+                            Cat ${getCatRoman(finalCat)} · ${fmtSpaces} esp.${finalSpaces < (Number(item.spaces) || 0) ? ` <span style="color:var(--accent);">(reduzido)</span>` : ''} · Qtd: ${item.qty || 1}
                             ${item.dmg ? ` · Dano ${esc(item.dmg)}` : ''}
                             ${d.useAmmoCount && item.type === 'municao' ? ` · 🔫 ${item.ammoCurrent ?? item.ammoMax ?? 20}/${item.ammoMax ?? 20}` : ''}
                           </div>
