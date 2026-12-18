@@ -1,4 +1,4 @@
-const CACHE_NAME = 'realitas-ordo-v4';
+const CACHE_NAME = 'realitas-ordo-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
