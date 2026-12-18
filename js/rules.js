@@ -468,7 +468,7 @@ export function computeDerived(char) {
     if (pp.id === 'resistir_elemento') {
       const el = pp.choice || pp.element;
       const elName = D.ELEMENTS[el]?.name || 'Elemental';
-      const val = pp.affinity && hasAffinity(el) ? 15 : 10;
+      const val = pp.affinity && hasAffinity(el) ? 20 : 10;
       addRd(elName, val, 'Resistir a Elemento');
     }
   }
