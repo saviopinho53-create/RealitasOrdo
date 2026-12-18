@@ -170,7 +170,7 @@ export async function bootstrap() {
         if (!stack || stack.querySelector('.toast-pwa-update')) return;
         const el = document.createElement('div');
         el.className = 'toast toast-pwa-update';
-        el.innerHTML = `<span>Nova versão do C.R.I.S. disponível.</span> <button type="button" class="btn btn-xs btn-primary" style="margin-left:8px;">Atualizar</button>`;
+        el.innerHTML = `<span>Nova versão do OrdemFichas disponível.</span> <button type="button" class="btn btn-xs btn-primary" style="margin-left:8px;">Atualizar</button>`;
         el.querySelector('button').onclick = () => {
           worker.postMessage({ type: 'SKIP_WAITING' });
         };
