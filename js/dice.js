@@ -307,7 +307,10 @@ export function getWeaponCombatProfile(w, ch, opts = {}) {
 
   const cpSet = new Set(ch.classPowers || []);
   const gpSet = new Set(ch.generalPowers || []);
-  if (ch.customChoices?.expansao_conhecimento?.id) cpSet.add(ch.customChoices.expansao_conhecimento.id);
+  const expListDice = Array.isArray(ch.customChoices?.expansao_conhecimento)
+    ? ch.customChoices.expansao_conhecimento
+    : (ch.customChoices?.expansao_conhecimento?.id ? [ch.customChoices.expansao_conhecimento] : []);
+  expListDice.forEach((ex) => { if (ex?.id) cpSet.add(ex.id); });
   if (ch.classId === 'combatente' && ch.trackId === 'aniquilador' && effNex >= 40 && w.isFavorite) {
     critMult += 1;
   }
