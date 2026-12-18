@@ -251,7 +251,7 @@ export function renderLibrary() {
   if (expBackupBtn) {
     expBackupBtn.onclick = () => {
       const payload = {
-        app: 'C.R.I.S. // Ordem Paranormal',
+        app: 'OrdemFichas // Ordem Paranormal',
         version: 1,
         exportedAt: new Date().toISOString(),
         characters: state.characters || [],
