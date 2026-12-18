@@ -2,7 +2,7 @@
  * js/sheet-tabs.js — Módulo do C.R.I.S. // Ordem Paranormal RPG.
  */
 import { getWeaponCombatProfile, rollDamageFormula, rollOrdemDice, rollWeaponDamage, weaponUsesAmmo } from './dice.js';
-import { CONFIGURABLE_ACCESSORY_IDS, checkPowerRequirement, computeDerived, extractPeCost, findMaldObj, findModName, formatPowerReq, getCatRoman, getEquipSkillBonus, getItemFinalCategory, getItemFinalSpaces, getProfLabel, getRitualElement, getRitualElementsList, hasKitForSkill, isProficientWithItem, isRepeatablePower, skillName, syncMonstruosoAffinity } from './rules.js';
+import { CONFIGURABLE_ACCESSORY_IDS, checkPowerRequirement, computeDerived, extractPeCost, findMaldObj, findModName, formatPowerReq, getCatRoman, getEquipSkillBonus, getItemFinalCategory, getItemFinalSpaces, resolveFlashbackOrigin, getProfLabel, getRitualElement, getRitualElementsList, hasKitForSkill, isProficientWithItem, isRepeatablePower, skillName, syncMonstruosoAffinity } from './rules.js';
 import { renderSheet } from './sheet.js';
 import { D, downloadJson, esc, state, uid } from './state.js';
 import { getActiveChar, openChoiceModal, renderAvatarThumb, saveActiveChar, toast, updateThemeForActive } from './ui.js';
@@ -455,7 +455,46 @@ export function promptPowerChoice(ch, id, onDone, isAppend = false) {
       options: D.ORIGENS.map((o) => ({ value: o.name + ' (' + o.power + ')', label: o.name, tag: o.power, desc: o.desc })),
       maxSelect: 1,
       initial: ch.customChoices.flashback ? [ch.customChoices.flashback] : [],
-      onConfirm: async (val) => { ch.customChoices.flashback = val; if (!(state._nexUpgradeDraft && ch === state._nexUpgradeDraft.draft)) await saveActiveChar(true); onDone(); }
+      onConfirm: async (val) => {
+        ch.customChoices.flashback = val;
+        if (!(state._nexUpgradeDraft && ch === state._nexUpgradeDraft.draft)) await saveActiveChar(true);
+        const fbOrig = resolveFlashbackOrigin(ch);
+        if (fbOrig && ['exorcizado', 'treinado_hell_hunters'].includes(fbOrig.id)) {
+          promptPowerChoice(ch, fbOrig.id, onDone, true);
+          return;
+        }
+        onDone();
+      }
+    });
+  } else if (id === 'exorcizado') {
+    openChoiceModal({
+      title: 'Exorcizado — Elemento da Resistência (RD 10)',
+      subtitle: 'Escolha o elemento contra o qual você recebe RD 10:',
+      options: ['conhecimento', 'energia', 'morte', 'sangue'].map((el) => ({ value: el, label: D.ELEMENTS[el].name, tag: 'RD 10', desc: D.ELEMENTS[el].motto })),
+      maxSelect: 1,
+      initial: ch.customChoices.exorcizado ? [ch.customChoices.exorcizado] : [],
+      onConfirm: async (val) => {
+        ch.customChoices.exorcizado = val;
+        if (!(state._nexUpgradeDraft && ch === state._nexUpgradeDraft.draft)) await saveActiveChar(true);
+        toast(`Exorcizado: RD 10 contra ${D.ELEMENTS[val]?.name || val}!`);
+        onDone();
+      }
+    });
+  } else if (id === 'treinado_hell_hunters') {
+    openChoiceModal({
+      title: 'Treinado pelos Hell Hunters — Foco de Treinamento',
+      subtitle: 'Escolha o foco do treinamento:',
+      options: [
+        { value: 'luta_fortitude', label: 'Luta & Fortitude (+PV)', tag: '+PV', desc: 'Recebe +2 PV (+1 PV a cada 10% NEX).' },
+        { value: 'pontaria_reflexos', label: 'Pontaria & Reflexos (+PE)', tag: '+PE', desc: 'Recebe +1 PE (+1 PE a cada 10% NEX).' }
+      ],
+      maxSelect: 1,
+      initial: ch.customChoices.treinado_hell_hunters ? [ch.customChoices.treinado_hell_hunters] : [],
+      onConfirm: async (val) => {
+        ch.customChoices.treinado_hell_hunters = val;
+        if (!(state._nexUpgradeDraft && ch === state._nexUpgradeDraft.draft)) await saveActiveChar(true);
+        onDone();
+      }
     });
   } else if (id === 'perito_base') {
     const maxP = 2;
@@ -770,9 +809,35 @@ export function renderPowersTab(root, ch, d) {
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span class="tag">${esc(d.origem.name)}</span>
               ${origChoiceId ? `<button class="btn btn-xs ${origChoiceVal ? '' : 'btn-primary'}" data-choice-pw="${origChoiceId}">⚙ ${origChoiceVal ? esc(origChoiceVal) : 'Escolher'}</button>` : ''}
+              ${['exorcizado', 'treinado_hell_hunters'].includes(d.origem.id) && origChoiceId !== d.origem.id ? `<button class="btn btn-xs ${cc[d.origem.id] ? '' : 'btn-primary'}" data-choice-pw="${d.origem.id}">⚙ ${d.origem.id === 'exorcizado' ? (cc.exorcizado ? esc(D.ELEMENTS[cc.exorcizado]?.name || cc.exorcizado) : 'Elemento') : (cc.treinado_hell_hunters === 'luta_fortitude' ? '+PV' : cc.treinado_hell_hunters === 'pontaria_reflexos' ? '+PE' : 'Foco')}</button>` : ''}
             </div>
           </div>
           <p>${esc(d.origem.desc)}</p>
+        </div>
+      `);
+    }
+
+    const fbOrig = resolveFlashbackOrigin(ch);
+    if (fbOrig) {
+      const fbPe = extractPeCost(fbOrig.desc);
+      const fbHasSub = ['exorcizado', 'treinado_hell_hunters'].includes(fbOrig.id);
+      const fbSubLbl = fbOrig.id === 'exorcizado'
+        ? (cc.exorcizado ? (D.ELEMENTS[cc.exorcizado]?.name || cc.exorcizado) : '')
+        : fbOrig.id === 'treinado_hell_hunters'
+          ? (cc.treinado_hell_hunters === 'luta_fortitude' ? '+PV' : cc.treinado_hell_hunters === 'pontaria_reflexos' ? '+PE' : '')
+          : '';
+      cards.push(`
+        <div class="ability-card" style="border-left:3px solid var(--accent);">
+          <div class="ability-card-head">
+            <h4>${esc(fbOrig.power)}</h4>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span class="tag tag-accent">Flashback · ${esc(fbOrig.name)}</span>
+              ${fbPe > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${fbPe}" data-spend-name="${esc(fbOrig.power)}">⚡ -${fbPe} ${d.usePD ? 'PD' : 'PE'}</button>` : ''}
+              ${fbHasSub ? `<button class="btn btn-xs ${fbSubLbl ? '' : 'btn-primary'}" data-choice-pw="${fbOrig.id}">⚙ ${fbSubLbl ? esc(fbSubLbl) : 'Escolher'}</button>` : ''}
+              <button class="btn btn-xs" data-choice-pw="flashback" title="Trocar origem do Flashback">⚙ Trocar</button>
+            </div>
+          </div>
+          <p>${esc(fbOrig.desc)}</p>
         </div>
       `);
     }
