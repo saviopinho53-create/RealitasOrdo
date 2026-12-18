@@ -73,6 +73,26 @@ function _charHasClassPower(char, pid) {
   return list.some((x) => x?.id === pid);
 }
 
+export function resolveFlashbackOrigin(char) {
+  const hasFb = _charHasClassPower(char, 'flashback') || (char?.generalPowers || []).includes('flashback');
+  if (!hasFb) return null;
+  const raw = String(char?.customChoices?.flashback || '').trim();
+  if (!raw) return null;
+  const low = raw.toLowerCase();
+  return (D.ORIGENS || []).find((o) =>
+    o.id === raw ||
+    o.name.toLowerCase() === low ||
+    `${o.name} (${o.power})`.toLowerCase() === low
+  ) || null;
+}
+
+function _charHasOrigin(char, origId) {
+  if (!char || !origId) return false;
+  if (char.origemId === origId) return true;
+  const fb = resolveFlashbackOrigin(char);
+  return Boolean(fb && fb.id === origId);
+}
+
 function _charHasTrackAt(char, trackId, minNex = 10) {
   const nex = Number(char?.nex) || 0;
   if (char?.trackId === trackId && nex >= minNex) return true;
@@ -187,7 +207,7 @@ export function getCharacterProficiencies(char) {
   if (cp.has('balistica_avancada')) profs.add('Armas táticas de fogo');
   if (cp.has('ninja_urbano')) profs.add('Armas táticas CaC/disparo');
   if (cp.has('especialista_protecao_leve')) profs.add('Proteções leves');
-  if (char.origemId === 'operario') profs.add('Ferramenta de Trabalho (1 arma)');
+  if (_charHasOrigin(char, 'operario')) profs.add('Ferramenta de Trabalho (1 arma)');
   return [...profs];
 }
 
@@ -324,13 +344,13 @@ export function computeDerived(char) {
   } else {
     pvMax = pvBaseEff + attrs.vig + levelSteps * (pvPerEff + attrs.vig) + transPv;
   }
-  if (char.origemId === 'desgarrado') pvMax += fiveSteps * 1;
-  if (char.origemId === 'mergulhador') pvMax += 5;
+  if (_charHasOrigin(char, 'desgarrado')) pvMax += fiveSteps * 1;
+  if (_charHasOrigin(char, 'mergulhador')) pvMax += 5;
   if (_charHasTrackAt(char, 'tropa_choque', 10)) pvMax += fiveSteps * 1;
   if (hasParanormal('sangue_ferro') || hasParanormal('sangue_de_ferro')) pvMax += fiveSteps * 2;
   if (hasGeneralPower('vitalidade_reforcada')) pvMax += (isSurvivor ? stage : fiveSteps) * 1;
   if ((char.inventory || []).some((i) => i.catalogId === 'vitalidade')) pvMax += 15;
-  if (char.origemId === 'treinado_hell_hunters' && char.customChoices?.treinado_hell_hunters === 'luta_fortitude' && effNex >= 5) {
+  if (_charHasOrigin(char, 'treinado_hell_hunters') && char.customChoices?.treinado_hell_hunters === 'luta_fortitude' && effNex >= 5) {
     pvMax += 2 + Math.floor(effNex / 10);
   }
   pvMax += Number(char.bonusPvMax || 0);
@@ -353,7 +373,7 @@ export function computeDerived(char) {
   }
 
   let extraEnergy = 0;
-  if (char.origemId === 'universitario') {
+  if (_charHasOrigin(char, 'universitario')) {
     extraEnergy += 1;
     for (let n = 15; n <= effNex; n += 10) extraEnergy += 1;
   }
@@ -366,7 +386,7 @@ export function computeDerived(char) {
   if (hasGeneralPower('personalidade_esoterica')) extraEnergy += 3;
   if (hasGeneralPower('vontade_inabalavel')) extraEnergy += Math.floor(effNex / 10);
   if ((char.inventory || []).some((i) => i.catalogId === 'esforco_adicional')) extraEnergy += 5;
-  if (char.origemId === 'treinado_hell_hunters' && char.customChoices?.treinado_hell_hunters === 'pontaria_reflexos' && effNex >= 5) {
+  if (_charHasOrigin(char, 'treinado_hell_hunters') && char.customChoices?.treinado_hell_hunters === 'pontaria_reflexos' && effNex >= 5) {
     extraEnergy += 1 + Math.floor(effNex / 10);
   }
   peMax = Math.max(1, peMax + extraEnergy + Number(char.bonusPeMax || 0));
@@ -385,14 +405,14 @@ export function computeDerived(char) {
     const effectiveSanSteps = separateLevelNex ? levelSteps : Math.max(0, levelSteps - transcendedCount);
     sanMax = baseSan + effectiveSanSteps * sanPerEff + transSan;
   }
-  if (char.origemId === 'vitima' && !usePD) sanMax += fiveSteps * 1;
+  if (_charHasOrigin(char, 'vitima') && !usePD) sanMax += fiveSteps * 1;
   sanMax += Number(char.bonusSanMax || 0);
   sanMax = Math.max(1, sanMax);
 
   // Limite de PE/PD por Turno
   const basePeLimit = isSurvivor ? 1 : getBasePeLimit(effNex);
   let peLimit = basePeLimit;
-  if (char.origemId === 'universitario') peLimit += 1;
+  if (_charHasOrigin(char, 'universitario')) peLimit += 1;
   if (hasParanormal('encarar_morte') || hasParanormal('encarar_a_morte')) {
     const em = getParanormalEntry('encarar_morte') || getParanormalEntry('encarar_a_morte');
     peLimit += em && em.affinity && hasAffinity('morte') ? 3 : 1;
@@ -437,7 +457,7 @@ export function computeDerived(char) {
   const condSet = new Set(char.conditions || []);
   const isMachucado = (Number(char.pv ?? pvMax) || 0) <= Math.floor(pvMax / 2);
   let passiveDefBonus = 0;
-  if (char.origemId === 'policial') passiveDefBonus += 2;
+  if (_charHasOrigin(char, 'policial')) passiveDefBonus += 2;
   if (hasClassPower('reflexos_defensivos')) passiveDefBonus += 2;
   if (hasParanormal('precognicao')) passiveDefBonus += 2;
   if (char.trackId === 'tropa_choque' && effNex >= 99 && isMachucado) passiveDefBonus += 5;
@@ -546,10 +566,10 @@ export function computeDerived(char) {
     resistances.push({ type, value: Number(value), source });
   };
 
-  if (char.origemId === 'experimento') addRd('Físico/Geral', 2, 'Origem: Experimento');
-  if (char.origemId === 'transtornado_arrependido') addRd('Sangue', 2, 'Origem: Transtornado Arrependido');
-  if (char.origemId === 'teorico' && attrs.int > 0) addRd('Mental', attrs.int, 'Origem: Teórico da Conspiração');
-  if (char.origemId === 'exorcizado' && char.customChoices?.exorcizado) {
+  if (_charHasOrigin(char, 'experimento')) addRd('Físico/Geral', 2, 'Origem: Experimento');
+  if (_charHasOrigin(char, 'transtornado_arrependido')) addRd('Sangue', 2, 'Origem: Transtornado Arrependido');
+  if (_charHasOrigin(char, 'teorico') && attrs.int > 0) addRd('Mental', attrs.int, 'Origem: Teórico da Conspiração');
+  if (_charHasOrigin(char, 'exorcizado') && char.customChoices?.exorcizado) {
     const el = char.customChoices.exorcizado;
     addRd(D.ELEMENTS[el]?.name || el, 10, 'Origem: Exorcizado');
   }
@@ -734,8 +754,8 @@ export function getEquipSkillBonus(char, skillId) {
     if (skillId === 'tatica' || skillId === 'iniciativa') bonus += 2;
   }
   // Origens com bônus passivo fixo
-  if (char.origemId === 'diplomata' && skillId === 'diplomacia') bonus += 2;
-  if (char.origemId === 'profetizado' && skillId === 'vontade') bonus += 2;
+  if (_charHasOrigin(char, 'diplomata') && skillId === 'diplomacia') bonus += 2;
+  if (_charHasOrigin(char, 'profetizado') && skillId === 'vontade') bonus += 2;
 
   // Trilhas com bônus passivo fixo
   if (_charHasTrackAt(char, 'operacoes_especiais', 10) && skillId === 'iniciativa') bonus += 5;
