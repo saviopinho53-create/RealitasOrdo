@@ -574,19 +574,39 @@ export function promptPowerChoice(ch, id, onDone, isAppend = false) {
   } else if (id === 'resistir_elemento') {
     const resList = (ch.paranormalPowers || []).filter((x) => x.id === 'resistir_elemento');
     const targetEntry = isAppend ? resList[resList.length - 1] : resList[0];
+    const otherRes = resList.filter((x) => x !== targetEntry);
     openChoiceModal({
       title: 'Resistir a Elemento — Escolher Elemento',
-      subtitle: 'Escolha o elemento contra o qual você recebe RD 10 (15 com afinidade):',
-      options: ['conhecimento', 'energia', 'morte', 'sangue'].map((el) => ({ value: el, label: D.ELEMENTS[el].name, desc: D.ELEMENTS[el].motto })),
+      subtitle: 'Escolha o elemento contra o qual você recebe RD 10 (escolher novamente o elemento da sua Afinidade aumenta para RD 20):',
+      options: ['conhecimento', 'energia', 'morte', 'sangue'].map((el) => {
+        const prev = otherRes.find((x) => (x.choice || x.element) === el);
+        const canAff = Boolean(prev && !prev.affinity && ch.nex >= 50 && ch.affinity === el);
+        const alreadyAff = Boolean(prev && prev.affinity);
+        return {
+          value: el,
+          label: D.ELEMENTS[el].name,
+          tag: canAff ? '✦ Aprimorar (RD 20)' : alreadyAff ? 'Já possui RD 20' : prev ? 'Já possui RD 10' : 'RD 10',
+          desc: D.ELEMENTS[el].motto
+        };
+      }),
       maxSelect: 1,
       initial: targetEntry?.choice ? [targetEntry.choice] : [],
       onConfirm: async (val) => {
-        if (targetEntry) targetEntry.choice = val;
+        const prev = otherRes.find((x) => (x.choice || x.element) === val);
+        if (isAppend && prev && !prev.affinity && ch.nex >= 50 && ch.affinity === val) {
+          prev.affinity = true;
+          const idx = (ch.paranormalPowers || []).indexOf(targetEntry);
+          if (idx >= 0) ch.paranormalPowers.splice(idx, 1);
+          toast(`Resistir a Elemento (${D.ELEMENTS[val]?.name || val}) aprimorado com Afinidade (RD 20)!`);
+        } else if (targetEntry) {
+          targetEntry.choice = val;
+          targetEntry.element = val;
+          toast(`Resistência elemental definida: ${D.ELEMENTS[val]?.name || val} (RD 10)!`);
+        }
         ch.customChoices.resistir_elemento = (ch.paranormalPowers || [])
           .filter((x) => x.id === 'resistir_elemento' && x.choice)
           .map((x) => D.ELEMENTS[x.choice]?.name || x.choice);
         if (!(state._nexUpgradeDraft && ch === state._nexUpgradeDraft.draft)) await saveActiveChar(true);
-        toast(`Resistência elemental definida: ${D.ELEMENTS[val]?.name || val}!`);
         onDone();
       }
     });
@@ -823,7 +843,7 @@ export function renderPowersTab(root, ch, d) {
           <div class="ability-card-head">
             <h4>✦ Versatilidade: ${esc(ch.versatility.abilityName || ch.versatility.label || '')}</h4>
             <div style="display:flex;gap:6px;align-items:center;">
-              <span class="tag tag-accent">${esc(ch.versatility.type === 'track_power' ? `Trilha: ${ch.versatility.trackName}` : 'Poder de Classe')}</span>
+              <span class="tag tag-accent">${esc(ch.versatility.type === 'track_power' ? `Trilha: ${ch.versatility.trackName}` : ch.versatility.type === 'transcend' ? 'Transcender' : 'Poder de Classe')}</span>
               ${c > 0 ? `<button class="btn btn-xs btn-accent-outline" data-spend-pe="${c}" data-spend-name="${esc(ch.versatility.abilityName || 'Versatilidade')}">⚡ -${c} ${d.usePD ? 'PD' : 'PE'}</button>` : ''}
             </div>
           </div>
@@ -913,28 +933,34 @@ export function renderPowersTab(root, ch, d) {
         const ex = cc.expansao_conhecimento;
         extraNote = `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:4px;">Poder: <strong>${esc(ex.name)}</strong> (${esc(ex.className)})</div>`;
       } else if (pp.id === 'resistir_elemento') {
-        const els = ppList.filter((x) => x.id === 'resistir_elemento' && x.choice).map((x) => D.ELEMENTS[x.choice]?.name || x.choice);
+        const els = ppList.filter((x) => x.id === 'resistir_elemento' && (x.choice || (x.element && x.element !== 'variavel'))).map((x) => {
+          const elKey = x.choice || x.element;
+          const elNm = D.ELEMENTS[elKey]?.name || elKey;
+          const hasElAff = x.affinity && ch.nex >= 50 && ch.affinity === elKey;
+          return hasElAff ? `${elNm} (✦ Afinidade · RD 20)` : `${elNm} (RD 10)`;
+        });
         if (els.length) extraNote = `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:4px;">Elementos: ${esc(els.join(', '))}</div>`;
       } else if (pp.id === 'aprender_ritual' && ownedObj.ritualId) {
         const rNames = ppList.filter((x) => x.id === 'aprender_ritual' && x.ritualId).map((x) => D.RITUAIS.find((r) => r.id === x.ritualId)?.name).filter(Boolean);
         if (rNames.length) extraNote = `<div class="mono" style="font-size:11px;color:var(--accent);margin-top:4px;">Rituais: ${esc(rNames.join(', '))}</div>`;
       }
+      const hasAnyAffinity = pp.id === 'resistir_elemento'
+        ? ppList.some((x) => x.id === 'resistir_elemento' && x.affinity)
+        : Boolean(ownedObj.affinity);
       cards.push(`
         <div class="ability-card" style="--el-color:${elObj.color};border-left:3px solid ${elObj.color};">
           <div class="ability-card-head">
             <h4>✦ ${esc(pp.name)}${ownedCount > 1 ? ` <span class="tag tag-accent">${ownedCount}x</span>` : ''}</h4>
             <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
               <span class="tag" style="color:${elObj.color};border-color:${elObj.color};">${esc(elObj.name)}</span>
+              ${hasAnyAffinity ? `<span class="tag tag-accent" title="Aprimorado com Afinidade ao escolher o poder novamente">✦ Afinidade</span>` : ''}
               ${['expansao_conhecimento', 'resistir_elemento'].includes(pp.id) ? `<button class="btn btn-xs" data-choice-pp="${pp.id}">⚙</button>` : ''}
-              ${ch.nex >= 50 && ch.affinity !== 'none' && (pp.element === ch.affinity || pp.element === 'variavel')
-                ? `<button class="btn btn-xs ${ownedObj.affinity ? 'btn-primary' : 'btn-accent-outline'}" data-toggle-pp-aff="${pp.id}">${ownedObj.affinity ? '✦ Afinidade' : '+ Afinidade'}</button>`
-                : ''}
               ${pp.repeatable ? `<button class="btn btn-xs btn-accent-outline" data-add-pp-rep="${pp.id}">+1</button>` : ''}
               <button class="btn btn-xs btn-danger" data-toggle-pp="${pp.id}">${pp.repeatable && ownedCount > 1 ? '−1' : '✕'}</button>
             </div>
           </div>
           <p>${esc(pp.desc)}</p>
-          ${ownedObj.affinity && pp.affinity ? `<p style="margin-top:4px;color:${elObj.color};font-size:11.5px;"><strong>Afinidade:</strong> ${esc(pp.affinity)}</p>` : ''}
+          ${hasAnyAffinity && pp.affinity ? `<p style="margin-top:4px;color:${elObj.color};font-size:11.5px;"><strong>Afinidade:</strong> ${esc(pp.affinity)}</p>` : ''}
           ${extraNote}
         </div>
       `);
@@ -960,7 +986,7 @@ export function renderPowersTab(root, ch, d) {
     });
   }
 
-  const nexMilestones = [15, 30, 45, 60, 75, 90].filter((n) => n <= ch.nex);
+  const nexMilestones = [15, 30, 45, 50, 60, 75, 90].filter((n) => n <= ch.nex);
 
   root.innerHTML = `
     <div class="powers-toolbar">
@@ -1178,7 +1204,41 @@ export function renderPowersTab(root, ch, d) {
     btn.onclick = () => {
       const id = btn.dataset.addPpRep;
       const pp = D.PARANORMAL_POWERS.find((x) => x.id === id);
-      if (pp && pp.element === 'variavel') {
+      if (pp && pp.id === 'resistir_elemento') {
+        const resList = (ch.paranormalPowers || []).filter((x) => x.id === 'resistir_elemento');
+        openChoiceModal({
+          title: `${pp.name} — Escolher Elemento`,
+          subtitle: 'Escolha um novo elemento (RD 10) ou escolha novamente o elemento da sua Afinidade para aumentar para RD 20:',
+          options: ['sangue', 'morte', 'conhecimento', 'energia'].map((el) => {
+            const prev = resList.find((x) => (x.choice || x.element) === el);
+            const canAff = Boolean(prev && !prev.affinity && ch.nex >= 50 && ch.affinity === el);
+            return {
+              value: el,
+              label: D.ELEMENTS[el].name,
+              tag: canAff ? '✦ Aprimorar (RD 20)' : prev?.affinity ? 'Já possui RD 20' : prev ? 'Já possui RD 10' : 'RD 10',
+              desc: D.ELEMENTS[el].motto
+            };
+          }),
+          maxSelect: 1,
+          initial: [],
+          onConfirm: async (el) => {
+            if (!ch.paranormalPowers) ch.paranormalPowers = [];
+            const prev = ch.paranormalPowers.find((x) => x.id === 'resistir_elemento' && (x.choice || x.element) === el);
+            if (prev && !prev.affinity && ch.nex >= 50 && ch.affinity === el) {
+              prev.affinity = true;
+              toast(`Resistir a Elemento (${D.ELEMENTS[el].name}) aprimorado com Afinidade (RD 20)!`);
+            } else if (prev) {
+              toast(`Você já possui Resistir a Elemento (${D.ELEMENTS[el].name}).`);
+              return;
+            } else {
+              ch.paranormalPowers.push({ id, element: el, choice: el, affinity: false });
+              toast(`Resistir a Elemento (${D.ELEMENTS[el].name}) adicionado (RD 10)!`);
+            }
+            await saveActiveChar(true);
+            renderSheet();
+          }
+        });
+      } else if (pp && pp.element === 'variavel') {
         openChoiceModal({
           title: `${pp.name} — Escolher Elemento`,
           subtitle: 'Escolha o elemento ao qual este poder se aplica.',
@@ -1226,16 +1286,6 @@ export function renderPowersTab(root, ch, d) {
 
   root.querySelectorAll('[data-choice-pp]').forEach((btn) => {
     btn.onclick = () => promptPowerChoice(ch, btn.dataset.choicePp, () => renderSheet(), false);
-  });
-
-  root.querySelectorAll('[data-toggle-pp-aff]').forEach((btn) => {
-    btn.onclick = async () => {
-      const id = btn.dataset.togglePpAff;
-      const obj = (ch.paranormalPowers || []).find((x) => x.id === id);
-      if (obj) obj.affinity = !obj.affinity;
-      await saveActiveChar(true);
-      renderSheet();
-    };
   });
 }
 
@@ -1310,20 +1360,30 @@ export function openPowerPickerModal() {
     } else {
       const list = (D.PARANORMAL_POWERS || []).filter((pp) => !q || pp.name.toLowerCase().includes(q) || (pp.desc || '').toLowerCase().includes(q) || (pp.element || '').toLowerCase().includes(q));
       itemsHtml = list.length === 0 ? '<p class="muted">Nenhum poder paranormal encontrado.</p>' : list.map((pp) => {
-        const owned = (ch.paranormalPowers || []).some((x) => x.id === pp.id);
+        const existingEntry = (ch.paranormalPowers || []).find((x) => x.id === pp.id);
+        const owned = Boolean(existingEntry);
+        const canUpgradeAffinity = Boolean(
+          existingEntry && !existingEntry.affinity && !pp.repeatable &&
+          ch.nex >= 50 && ch.affinity && ch.affinity !== 'none' &&
+          pp.element === ch.affinity && pp.affinity
+        );
+        const hasAffinityNow = Boolean(existingEntry && existingEntry.affinity);
         const met = checkPowerRequirement(ch, pp.req);
         const elObj = D.ELEMENTS[pp.element] || {};
+        const btnClass = canUpgradeAffinity ? 'btn-primary' : (owned && !pp.repeatable ? 'btn-danger' : 'btn-primary');
+        const btnLabel = canUpgradeAffinity ? '✦ Aprimorar (Afinidade)' : (owned && !pp.repeatable ? 'Remover' : '+ Aprender');
         return `
           <div class="ability-card" style="--el-color:${elObj.color || 'var(--accent)'};">
             <div class="ability-card-head">
-              <h4>${esc(pp.name)}</h4>
-              <div style="display:flex;gap:6px;align-items:center;">
+              <h4>${esc(pp.name)}${hasAffinityNow ? ' <span class="tag tag-accent">✦ Afinidade</span>' : ''}</h4>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                 <span class="tag" style="color:${elObj.color || 'var(--accent)'};">${esc(elObj.name || pp.element)}</span>
                 ${formatPowerReq(pp.req) ? `<span class="tag ${met ? '' : 'tag-danger'}" style="${met ? 'border-color:var(--success);color:var(--success);' : ''}">${met ? '✓ ' : '⚠ '}${esc(formatPowerReq(pp.req))}</span>` : ''}
-                <button class="btn btn-xs ${owned && !pp.repeatable ? 'btn-danger' : 'btn-primary'}" data-pk-pp="${pp.id}">${owned && !pp.repeatable ? 'Remover' : '+ Aprender'}</button>
+                <button class="btn btn-xs ${btnClass}" data-pk-pp="${pp.id}">${btnLabel}</button>
               </div>
             </div>
             <p>${esc(pp.desc)}</p>
+            ${(canUpgradeAffinity || hasAffinityNow) && pp.affinity ? `<p style="margin-top:4px;color:${elObj.color || 'var(--accent)'};font-size:11.5px;"><strong>Afinidade:</strong> ${esc(pp.affinity)}</p>` : ''}
           </div>
         `;
       }).join('');
@@ -1434,9 +1494,22 @@ export function openPowerPickerModal() {
         }
         if (!ch.paranormalPowers) ch.paranormalPowers = [];
         const idx = ch.paranormalPowers.findIndex((x) => x.id === id);
-        const adding = idx < 0 || pp.repeatable;
-        if (idx >= 0 && !pp.repeatable) ch.paranormalPowers.splice(idx, 1);
-        else ch.paranormalPowers.push({ id, element: pp.element, affinity: false });
+        const existingEntry = idx >= 0 ? ch.paranormalPowers[idx] : null;
+        const canUpgradeAffinity = Boolean(
+          existingEntry && !existingEntry.affinity && !pp.repeatable &&
+          ch.nex >= 50 && ch.affinity && ch.affinity !== 'none' &&
+          pp.element === ch.affinity && pp.affinity
+        );
+        let adding = false;
+        if (canUpgradeAffinity) {
+          existingEntry.affinity = true;
+          toast(`✦ "${pp.name}" aprimorado com Afinidade!`);
+        } else if (idx >= 0 && !pp.repeatable) {
+          ch.paranormalPowers.splice(idx, 1);
+        } else {
+          adding = true;
+          ch.paranormalPowers.push({ id, element: pp.element, affinity: false });
+        }
         await saveActiveChar(true);
         if (adding && ['expansao_conhecimento', 'resistir_elemento'].includes(id)) {
           modal.classList.remove('open');
