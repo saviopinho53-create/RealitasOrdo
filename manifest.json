@@ -1,6 +1,6 @@
 {
-  "name": "C.R.I.S. // Ordem Paranormal RPG",
-  "short_name": "C.R.I.S. OPRPG",
+  "name": "OrdemFichas // Ordem Paranormal RPG",
+  "short_name": "OrdemFichas",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
