@@ -66,6 +66,34 @@ export function getRitualElement(ritual, char) {
 }
 
 
+function _charHasClassPower(char, pid) {
+  if ((char?.classPowers || []).includes(pid)) return true;
+  const raw = char?.customChoices?.expansao_conhecimento;
+  const list = Array.isArray(raw) ? raw : (raw?.id ? [raw] : []);
+  return list.some((x) => x?.id === pid);
+}
+
+function _charHasTrackAt(char, trackId, minNex = 10) {
+  const nex = Number(char?.nex) || 0;
+  if (char?.trackId === trackId && nex >= minNex) return true;
+  if (minNex <= 10 && char?.versatility?.type === 'track_power' && char.versatility.trackId === trackId) return true;
+  return false;
+}
+
+function _isGrenadeItem(item) {
+  if (!item) return false;
+  const nm = String(item.name || '').toLowerCase();
+  const cid = String(item.catalogId || '').toLowerCase();
+  return item.type === 'explosivo' || nm.includes('granada') || cid.includes('granada');
+}
+
+function _matchesMochilaUtilidades(item, char) {
+  if (!_charHasClassPower(char, 'mochila_utilidades')) return false;
+  const choice = String(char?.customChoices?.mochila_utilidades || '').trim().toLowerCase();
+  if (!choice || !item) return false;
+  return String(item.name || '').toLowerCase() === choice || String(item.catalogId || '').toLowerCase() === choice;
+}
+
 export function getItemFinalCategory(invItem, char) {
   const base = invItem.cat || 0;
   const modsCount = (invItem.mods || []).length;
@@ -73,12 +101,62 @@ export function getItemFinalCategory(invItem, char) {
   const maldCat = maldCount > 0 ? 2 + (maldCount - 1) : 0;
 
   let reduction = 0;
-  if (invItem.isFavorite && char.classId === 'combatente' && char.trackId === 'aniquilador') {
-    if (char.nex >= 99) reduction = 3;
-    else if (char.nex >= 40) reduction = 2;
-    else if (char.nex >= 10) reduction = 1;
+  if (invItem.isFavorite && _charHasTrackAt(char, 'aniquilador', 10)) {
+    const isMainTrack = char.trackId === 'aniquilador';
+    if (isMainTrack && char.nex >= 99) reduction += 3;
+    else if (isMainTrack && char.nex >= 40) reduction += 2;
+    else reduction += 1;
+  }
+  if (_matchesMochilaUtilidades(invItem, char)) {
+    reduction += 1;
+  }
+  if (_charHasClassPower(char, 'ferramentas_paranormais')) {
+    const isParaItem = invItem.type === 'paranormal' || invItem.type === 'especial_amaldicoado' || (invItem.maldicoes || []).length > 0;
+    if (isParaItem) {
+      const firstPara = (char.inventory || []).find((i) => i.type === 'paranormal' || i.type === 'especial_amaldicoado' || (i.maldicoes || []).length > 0);
+      if (firstPara && (firstPara === invItem || (firstPara.uid && firstPara.uid === invItem.uid))) {
+        reduction += 1;
+      }
+    }
   }
   return Math.max(0, base + modsCount + maldCat - reduction);
+}
+
+export function getItemFinalSpaces(invItem, char) {
+  let sp = Number(invItem?.spaces) || 0;
+  const mods = invItem?.mods || [];
+  if (mods.includes('discreta') && sp > 1) {
+    sp = Math.max(1, sp - 1);
+  }
+  if (_matchesMochilaUtilidades(invItem, char)) {
+    sp = Math.max(0, sp - 1);
+  }
+  if (_charHasTrackAt(char, 'granadeiro_blaster', 10) && _isGrenadeItem(invItem)) {
+    const intVal = Math.max(0, Number(char?.attrs?.int) || 0);
+    if (intVal > 0) {
+      let grenIdx = 0;
+      for (const it of char.inventory || []) {
+        if (it === invItem || (it.uid && invItem.uid && it.uid === invItem.uid)) {
+          if (grenIdx < intVal) {
+            sp = Math.max(0.5, sp - 1);
+          }
+          break;
+        }
+        if (_isGrenadeItem(it)) grenIdx += Number(it.qty) || 1;
+      }
+    }
+  }
+  if ((char?.generalPowers || []).includes('sintonizacao_protecao') && invItem?.type === 'protecao') {
+    sp = Math.max(0, sp - 1);
+  }
+  if ((char?.generalPowers || []).includes('pratica_materiais_ritualisticos')) {
+    const cid = String(invItem?.catalogId || '').toLowerCase();
+    const nm = String(invItem?.name || '').toLowerCase();
+    if (cid === 'componentes_ritualisticos' || cid.includes('catalisador') || nm.includes('componente') || nm.includes('catalisador')) {
+      sp = Math.round((sp / 2) * 100) / 100;
+    }
+  }
+  return Math.max(0, Math.round(sp * 100) / 100);
 }
 
 
@@ -248,8 +326,8 @@ export function computeDerived(char) {
   }
   if (char.origemId === 'desgarrado') pvMax += fiveSteps * 1;
   if (char.origemId === 'mergulhador') pvMax += 5;
-  if (char.classId === 'combatente' && char.trackId === 'tropa_de_choque' && effNex >= 10) pvMax += fiveSteps * 1;
-  if (hasParanormal('sangue_de_ferro')) pvMax += fiveSteps * 2;
+  if (_charHasTrackAt(char, 'tropa_choque', 10)) pvMax += fiveSteps * 1;
+  if (hasParanormal('sangue_ferro') || hasParanormal('sangue_de_ferro')) pvMax += fiveSteps * 2;
   if (hasGeneralPower('vitalidade_reforcada')) pvMax += (isSurvivor ? stage : fiveSteps) * 1;
   if ((char.inventory || []).some((i) => i.catalogId === 'vitalidade')) pvMax += 15;
   if (char.origemId === 'treinado_hell_hunters' && char.customChoices?.treinado_hell_hunters === 'luta_fortitude' && effNex >= 5) {
@@ -315,8 +393,8 @@ export function computeDerived(char) {
   const basePeLimit = isSurvivor ? 1 : getBasePeLimit(effNex);
   let peLimit = basePeLimit;
   if (char.origemId === 'universitario') peLimit += 1;
-  if (hasParanormal('encarar_a_morte')) {
-    const em = getParanormalEntry('encarar_a_morte');
+  if (hasParanormal('encarar_morte') || hasParanormal('encarar_a_morte')) {
+    const em = getParanormalEntry('encarar_morte') || getParanormalEntry('encarar_a_morte');
     peLimit += em && em.affinity && hasAffinity('morte') ? 3 : 1;
   }
   peLimit = Math.max(1, peLimit + Number(char.bonusPeLimit || 0));
@@ -331,13 +409,13 @@ export function computeDerived(char) {
 
   // Capacidade de Carga
   let carryMax = attrs.for <= 0 ? 2 : 5 * attrs.for;
-  if (char.classId === 'especialista' && char.trackId === 'tecnico' && effNex >= 10) carryMax += Math.max(0, attrs.int);
-  if (char.classId === 'especialista' && char.trackId === 'muambeiro' && effNex >= 10) carryMax += 5;
+  if (_charHasTrackAt(char, 'tecnico', 10)) carryMax += Math.max(0, attrs.int);
+  if (_charHasTrackAt(char, 'muambeiro', 10)) carryMax += 5;
   if (hasClassPower('mochileiro')) carryMax += 5;
   if (hasGeneralPower('inventario_organizado')) carryMax += Math.max(0, attrs.int);
   if ((char.inventory || []).some((i) => i.catalogId === 'mochila_militar')) carryMax += 2;
 
-  const carryUsed = (char.inventory || []).reduce((sum, item) => sum + (Number(item.spaces) || 0) * (Number(item.qty) || 1), 0);
+  const carryUsed = Math.round((char.inventory || []).reduce((sum, item) => sum + getItemFinalSpaces(item, char) * (Number(item.qty) || 1), 0) * 100) / 100;
   const overburdened = carryUsed > carryMax && carryUsed <= carryMax * 2;
   const overMaxCarry = carryUsed > carryMax * 2;
 
@@ -357,11 +435,25 @@ export function computeDerived(char) {
     armorDef += 2;
   }
   const condSet = new Set(char.conditions || []);
-  let defense = 10 + attrs.agi + armorDef + shieldDef + Number(char.bonusDef || 0);
+  const isMachucado = (Number(char.pv ?? pvMax) || 0) <= Math.floor(pvMax / 2);
+  let passiveDefBonus = 0;
+  if (char.origemId === 'policial') passiveDefBonus += 2;
+  if (hasClassPower('reflexos_defensivos')) passiveDefBonus += 2;
+  if (hasParanormal('precognicao')) passiveDefBonus += 2;
+  if (char.trackId === 'tropa_choque' && effNex >= 99 && isMachucado) passiveDefBonus += 5;
+  if (hasParanormal('placas_sanguinolentas') && isMachucado) {
+    const ps = getParanormalEntry('placas_sanguinolentas');
+    passiveDefBonus += ps && ps.affinity && hasAffinity('sangue') ? 4 : 2;
+  }
+  const immuneDesprevenido = Boolean(
+    (hasParanormal('precognicao') && getParanormalEntry('precognicao')?.affinity && hasAffinity('conhecimento')) ||
+    (hasParanormal('instintos_sanguinarios') && getParanormalEntry('instintos_sanguinarios')?.affinity && hasAffinity('sangue'))
+  );
+  let defense = 10 + attrs.agi + armorDef + shieldDef + passiveDefBonus + Number(char.bonusDef || 0);
   if (overburdened || overMaxCarry) defense -= 5;
   if (condSet.has('indefeso') || condSet.has('paralisado') || condSet.has('inconsciente')) {
     defense -= 10;
-  } else if (condSet.has('desprevenido') || condSet.has('agarrado') || condSet.has('atordoado') || condSet.has('cego') || condSet.has('surpreendido')) {
+  } else if ((condSet.has('desprevenido') && !immuneDesprevenido) || condSet.has('agarrado') || condSet.has('atordoado') || condSet.has('cego') || condSet.has('surpreendido')) {
     defense -= 5;
   }
   if (condSet.has('vulneravel') || condSet.has('enredado') || condSet.has('exausto') || condSet.has('fatigado')) {
@@ -465,6 +557,18 @@ export function computeDerived(char) {
   if (char.trackId === 'monstruoso' && monEl && effNex >= 10) {
     const monRd = effNex >= 99 ? 20 : effNex >= 65 ? 15 : effNex >= 40 ? 10 : 5;
     addRd(D.ELEMENTS[monEl]?.name || monEl, monRd, 'Trilha: Monstruoso');
+  }
+  if (char.trackId === 'intuitivo' && effNex >= 65) {
+    addRd('Mental', 10, 'Trilha: Intuitivo (Inabalável)');
+    addRd('Paranormal', 10, 'Trilha: Intuitivo (Inabalável)');
+  }
+  if (char.trackId === 'tropa_choque' && effNex >= 99 && isMachucado) {
+    addRd('Geral', 5, 'Trilha: Tropa de Choque (Inquebrável)');
+  }
+  if (hasParanormal('placas_sanguinolentas') && isMachucado) {
+    const ps = getParanormalEntry('placas_sanguinolentas');
+    const val = ps && ps.affinity && hasAffinity('sangue') ? 5 : 2;
+    addRd('Físico', val, 'Placas Sanguinolentas');
   }
   if (hasGeneralPower('cicatrizes_expostas')) addRd('Físico', 1, 'Cicatrizes Expostas');
   if (hasClassPower('parede_de_carne')) addRd('Físico', 2, 'Parede de Carne');
@@ -615,10 +719,83 @@ export function getEquipSkillBonus(char, skillId) {
       bonus += 2;
     }
   }
-  const hasExpTm = (Array.isArray(char.customChoices?.expansao_conhecimento) ? char.customChoices.expansao_conhecimento : [char.customChoices?.expansao_conhecimento]).some((x) => x?.id === 'treinamento_militarizado');
-  if (((char.classPowers || []).includes('treinamento_militarizado') || (char.generalPowers || []).includes('treinamento_militarizado') || hasExpTm) && char.customChoices?.treinamento_militarizado === 'tatica_iniciativa') {
+  const hasCp = (pid) => _charHasClassPower(char, pid);
+  const hasGp = (pid) => (char.generalPowers || []).includes(pid);
+  const ppEntry = (pid) => (char.paranormalPowers || []).find((x) => x.id === pid);
+  const hasPp = (pid) => Boolean(ppEntry(pid));
+  const hasPpAff = (pid, el) => {
+    const e = ppEntry(pid);
+    return Boolean(e && e.affinity && (Number(char.nex) || 0) >= 50 && char.affinity === el);
+  };
+  const nex = Number(char.nex) || 0;
+  const skillTier = Number(char.skills?.[skillId]?.tier) || 0;
+
+  if ((hasCp('treinamento_militarizado') || hasGp('treinamento_militarizado')) && char.customChoices?.treinamento_militarizado === 'tatica_iniciativa') {
     if (skillId === 'tatica' || skillId === 'iniciativa') bonus += 2;
   }
+  // Origens com bônus passivo fixo
+  if (char.origemId === 'diplomata' && skillId === 'diplomacia') bonus += 2;
+  if (char.origemId === 'profetizado' && skillId === 'vontade') bonus += 2;
+
+  // Trilhas com bônus passivo fixo
+  if (_charHasTrackAt(char, 'operacoes_especiais', 10) && skillId === 'iniciativa') bonus += 5;
+  if (char.trackId === 'infiltrador' && nex >= 40 && (skillId === 'atletismo' || skillId === 'crime')) bonus += 5;
+  if (char.trackId === 'agente_secreto' && nex >= 40 && (skillId === 'diplomacia' || skillId === 'enganacao')) bonus += 2;
+
+  // Poderes de Classe & Gerais com bônus passivo fixo
+  if (hasCp('reflexos_defensivos') && ['fortitude', 'reflexos', 'vontade'].includes(skillId)) bonus += 2;
+  if (hasCp('profissao_perigo') && (skillId === 'reflexos' || skillId === 'acrobacia')) bonus += 2;
+  if (hasGp('corpo_fechado') && skillId === 'fortitude') bonus += 2;
+  if (hasGp('adaptacao_climatica') && skillId === 'fortitude') bonus += 2;
+  if (hasGp('muito_sorrateiro') && skillId === 'furtividade') bonus += 3;
+  if (hasGp('observador') && skillId === 'intuicao') bonus += Math.max(0, Number(char.attrs?.int) || 0);
+
+  // Poderes Gerais de "Treinado / +2 se já treinado"
+  const trainedPlus2Map = {
+    acrobatico: 'acrobacia',
+    as_do_volante: 'pilotagem',
+    dedos_ageis: 'crime',
+    detector_de_mentiras: 'intuicao',
+    especialista_emergencias: 'medicina',
+    informado: 'atualidades',
+    interrogador: 'intimidacao',
+    mentiroso_nato: 'enganacao',
+    observador: 'investigacao',
+    pai_de_pet: 'adestramento',
+    palavras_de_devocao: 'religiao',
+    pensamento_tatico: 'tatica',
+    persuasivo: 'diplomacia',
+    pesquisador_cientifico: 'ciencias',
+    proativo: 'iniciativa',
+    rato_de_computador: 'tecnologia',
+    resposta_rapida: 'reflexos',
+    talentoso: 'artes',
+    teimosia_obstinada: 'vontade',
+    tenacidade: 'fortitude',
+    sentidos_agucados: 'percepcao',
+    sobrevivencialista: 'sobrevivencia',
+    sorrateiro: 'furtividade',
+    instintos_urbanos: 'crime',
+    apaixonado_por_veiculos: 'pilotagem',
+    direcao_defensiva: 'pilotagem'
+  };
+  if (skillTier >= 5) {
+    for (const [gpId, sk] of Object.entries(trainedPlus2Map)) {
+      if (sk === skillId && hasGp(gpId)) bonus += 2;
+    }
+  }
+
+  // Poderes Paranormais com bônus passivo fixo
+  if (hasPp('precognicao') && ['fortitude', 'reflexos', 'vontade'].includes(skillId)) bonus += 2;
+  if (hasPp('sensitivo') && ['diplomacia', 'intimidacao', 'intuicao'].includes(skillId)) bonus += 5;
+  if (hasPp('visao_oculto') && skillId === 'percepcao') bonus += 5;
+  if (hasPp('espreitar_da_besta') && skillId === 'furtividade') bonus += hasPpAff('espreitar_da_besta', 'sangue') ? 10 : 5;
+  if (hasPpAff('sangue_ferro', 'sangue') && skillId === 'fortitude') bonus += 5;
+  if (hasPpAff('campo_protetor', 'energia') && skillId === 'reflexos') bonus += 5;
+  if (hasPpAff('conhecimento_direcao_precognitiva', 'conhecimento') && skillId === 'iniciativa') bonus += 5;
+  if (hasPpAff('zona_dos_sussurros', 'conhecimento') && skillId === 'percepcao') bonus += 2;
+  if (hasPp('paralinguistica_ampliada') && (skillId === 'diplomacia' || skillId === 'intuicao')) bonus += 2;
+
   return bonus;
 }
 
