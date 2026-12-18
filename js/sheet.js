@@ -2229,7 +2229,7 @@ export function openNexUpgradeModal(targetNex) {
           const newD = computeDerived(ch);
           ch.san = Math.min(ch.san ?? newD.sanMax, newD.sanMax);
           picks.power = { kind: 'pp', id: pid };
-          if (!upgradedAff && ['expansao_conhecimento', 'resistir_elemento'].includes(pid)) {
+          if ((!upgradedAff && ['expansao_conhecimento', 'resistir_elemento'].includes(pid)) || (upgradedAff && pid === 'expansao_conhecimento')) {
             promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
           } else {
             openNexUpgradeModal(targetNex);
@@ -2387,7 +2387,7 @@ export function openNexUpgradeModal(targetNex) {
         abilityName: upgradedAff ? `Transcender: ${pp.name} (Afinidade)` : `Transcender: ${pp.name}`,
         abilityDesc: upgradedAff && pp.affinity ? pp.affinity : pp.desc
       };
-      if (!upgradedAff && ['expansao_conhecimento', 'resistir_elemento'].includes(pid)) {
+      if ((!upgradedAff && ['expansao_conhecimento', 'resistir_elemento'].includes(pid)) || (upgradedAff && pid === 'expansao_conhecimento')) {
         promptPowerChoice(ch, pid, () => openNexUpgradeModal(targetNex), true);
       } else {
         openNexUpgradeModal(targetNex);
